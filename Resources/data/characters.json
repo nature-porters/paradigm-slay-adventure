@@ -1,0 +1,38 @@
+[
+  {
+    "id": "ironwall",
+    "name": "铁壁",
+    "mechanic_text": "护盾在回合开始时不消失，可以跨回合累积。",
+    "max_hp": 80,
+    "max_energy": 3,
+    "retain_block": true,
+    "starting_deck": [
+      "strike", "strike", "strike", "strike", "strike",
+      "defend", "defend", "defend", "defend",
+      "heavy_blow"
+    ],
+    "starting_relics": ["iron_heart"],
+    "card_pool": [
+      "heavy_blow", "iron_wall", "brace", "iron_slam", "twin_strike",
+      "bandage"
+    ]
+  },
+  {
+    "id": "poisonblade",
+    "name": "毒刃",
+    "mechanic_text": "引爆可以消耗目标全部中毒层数，每层造成额外伤害。",
+    "max_hp": 65,
+    "max_energy": 3,
+    "retain_block": false,
+    "starting_deck": [
+      "strike", "strike", "strike", "strike", "strike",
+      "defend", "defend", "defend",
+      "poison_needle", "detonate"
+    ],
+    "starting_relics": ["ember"],
+    "card_pool": [
+      "poison_needle", "detonate", "venom_strike", "quick_draw",
+      "adrenaline", "guard_stance"
+    ]
+  }
+]

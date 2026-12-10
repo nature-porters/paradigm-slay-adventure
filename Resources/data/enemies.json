@@ -1,0 +1,88 @@
+[
+  {
+    "id": "slime",
+    "name": "酸液史莱姆",
+    "max_hp": 28,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 50 },
+        "intent": {
+          "kind": "attack_defend", "damage": 5, "hits": 1, "block": 5,
+          "label": "硬化撞击"
+        }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 7, "hits": 1, "label": "酸液喷射" }
+      }
+    ]
+  },
+  {
+    "id": "cultist",
+    "name": "邪教徒",
+    "max_hp": 32,
+    "rules": [
+      {
+        "when": { "kind": "round_at_least", "value": 2 },
+        "intent": { "kind": "attack", "damage": 6, "hits": 1, "label": "暗影打击" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": {
+          "kind": "debuff", "status": "poison", "stacks": 2,
+          "label": "诅咒低语"
+        }
+      }
+    ]
+  },
+  {
+    "id": "miner",
+    "name": "矿工",
+    "max_hp": 24,
+    "rules": [
+      {
+        "when": { "kind": "round_at_least", "value": 3 },
+        "intent": { "kind": "defend", "block": 8, "label": "架起矿车" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 5, "hits": 1, "label": "镐击" }
+      }
+    ]
+  },
+  {
+    "id": "forge_sentry",
+    "name": "熔炉卫兵",
+    "max_hp": 55,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 40 },
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "过载" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 9, "hits": 1, "label": "灼热劈砍" }
+      }
+    ]
+  },
+  {
+    "id": "forge_guardian",
+    "name": "熔炉守卫",
+    "max_hp": 90,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 50 },
+        "intent": {
+          "kind": "attack", "damage": 12, "hits": 1, "label": "熔火重锤"
+        }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": {
+          "kind": "attack_defend", "damage": 8, "hits": 1, "block": 6,
+          "label": "铁壁冲撞"
+        }
+      }
+    ]
+  }
+]

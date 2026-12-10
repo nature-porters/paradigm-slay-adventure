@@ -1,0 +1,32 @@
+[
+  {
+    "id": "encounter_slime",
+    "name": "酸液史莱姆",
+    "enemies": ["slime"],
+    "boss": false
+  },
+  {
+    "id": "encounter_cultist",
+    "name": "邪教徒",
+    "enemies": ["cultist"],
+    "boss": false
+  },
+  {
+    "id": "encounter_slimes",
+    "name": "史莱姆群",
+    "enemies": ["slime", "slime"],
+    "boss": false
+  },
+  {
+    "id": "encounter_sentry",
+    "name": "熔炉卫兵",
+    "enemies": ["forge_sentry"],
+    "boss": false
+  },
+  {
+    "id": "encounter_guardian",
+    "name": "熔炉守卫",
+    "enemies": ["forge_guardian"],
+    "boss": true
+  }
+]
