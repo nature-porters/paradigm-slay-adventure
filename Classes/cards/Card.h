@@ -52,6 +52,8 @@ class Card {
   // 子类一般不需要重写，除非有特殊逻辑（比如能力牌）。
   virtual void Apply(BattleContext& ctx, int owner_id,
                      const CardTarget& target) const;
+  // 深拷贝当前卡牌及其所有效果
+  virtual std::unique_ptr<Card> Clone() const;
 
   // 生成完整描述（如果 description_ 为空，用效果拼一个）。
   std::string Describe() const;

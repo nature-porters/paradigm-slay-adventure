@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/adventure/RelicManager.cpp
 // 负责人：C
 //
@@ -16,7 +16,7 @@
 #include <fstream>
 #include <utility>
 
-#include <json.hpp>
+#include <nlohmann_json/json.hpp>
 
 namespace ccg {
 

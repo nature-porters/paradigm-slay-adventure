@@ -18,6 +18,7 @@
 #pragma once
 
 #include <string>
+#include <memory>
 
 #include "common/Interfaces.h"
 #include "common/Types.h"
@@ -44,6 +45,8 @@ class CardEffect {
 
   // 生成中文描述，用于卡牌详情/日志。例如"造成 6 点伤害"。
   virtual std::string Describe() const = 0;
+  // 深拷贝当前效果
+  virtual std::unique_ptr<CardEffect> Clone() const = 0;
 };
 
 // 直接伤害。times > 1 时由 BattleContext 分段结算。
@@ -53,6 +56,7 @@ class DamageEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int amount_;
@@ -66,6 +70,7 @@ class BlockEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int amount_;
@@ -78,6 +83,7 @@ class PoisonEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int stacks_;
@@ -90,6 +96,7 @@ class DrawEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int count_;
@@ -102,6 +109,7 @@ class EnergyEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int amount_;
@@ -114,6 +122,7 @@ class HealEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int amount_;
@@ -127,6 +136,7 @@ class ConsumePoisonEffect : public CardEffect {
   void Execute(BattleContext& ctx, int owner_id,
                const CardTarget& target) const override;
   std::string Describe() const override;
+  std::unique_ptr<CardEffect> Clone() const override;
 
  private:
   int per_stack_;

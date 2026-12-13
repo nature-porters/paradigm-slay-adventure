@@ -12,6 +12,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $script:failed = 0
 
 $checks = @(
+  @{ Name = '源码编码';       File = 'check_encoding.ps1' },
   @{ Name = '头文件编译';     File = 'check_headers.ps1' },
   @{ Name = '源文件编译';     File = 'check_sources.ps1' },
   @{ Name = '基础公式冒烟';   File = 'run_smoke.ps1' },

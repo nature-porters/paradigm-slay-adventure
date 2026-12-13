@@ -1,4 +1,4 @@
-
+ï»¿
 #include "CardManager.h"
 #include "Card.h"
 #include "CardEffect.h"
@@ -6,6 +6,7 @@
 #include "battle/Player.h"
 #include "battle/GameState.h"
 #include "cards/DeckManager.h"
+#include "cards/Character.h"
 
 #include <algorithm>
 #include "cards/CardFactory.h"
@@ -16,10 +17,10 @@
 
 #include <nlohmann_json/json.hpp>
 
-namespace ccg 
+namespace ccg {
 
 
-    // ´Ó JSON ÎÄ¼ş¼ÓÔØËùÓĞ¿¨ÅÆ¶¨Òå
+    // ä» JSON æ–‡ä»¶åŠ è½½æ‰€æœ‰å¡ç‰Œå®šä¹‰
     bool CardManager::LoadFromJson(
         const std::string& path,
         std::string* error
@@ -28,12 +29,12 @@ namespace ccg
         error->clear();
     }
 
-    // ´ò¿ª JSON ÎÄ¼ş
+    // æ‰“å¼€ JSON æ–‡ä»¶
     std::ifstream file(path);
 
     if (!file.is_open()) {
         if (error != nullptr) {
-            *error = "ÎŞ·¨´ò¿ª¿¨ÅÆÎÄ¼ş£º" + path;
+            *error = "æ— æ³•æ‰“å¼€å¡ç‰Œæ–‡ä»¶ï¼š" + path;
         }
         return false;
     }
@@ -44,15 +45,15 @@ namespace ccg
         json data;
         file >> data;
 
-        // ×îÍâ²ã±ØĞëÊÇÊı×é
+        // æœ€å¤–å±‚å¿…é¡»æ˜¯æ•°ç»„
         if (!data.is_array()) {
             if (error != nullptr) {
-                *error = path + "£º×îÍâ²ã±ØĞëÊÇ JSON Êı×é";
+                *error = path + "ï¼šæœ€å¤–å±‚å¿…é¡»æ˜¯ JSON æ•°ç»„";
             }
             return false;
         }
 
-        // Ôİ´æĞÂ¿¨ÅÆ£¬È«²¿³É¹¦ºóÔÙÌæ»»Ô­ÓĞÊı¾İ
+        // æš‚å­˜æ–°å¡ç‰Œï¼Œå…¨éƒ¨æˆåŠŸåå†æ›¿æ¢åŸæœ‰æ•°æ®
         std::map<CardDefId, std::unique_ptr<Card>> new_prototypes;
 
         for (std::size_t i = 0; i < data.size(); ++i) {
@@ -60,34 +61,34 @@ namespace ccg
 
             if (!item.is_object()) {
                 if (error != nullptr) {
-                    *error = path + "£ºµÚ " + std::to_string(i + 1)
-                        + " ÕÅ¿¨ÅÆ²»ÊÇ JSON ¶ÔÏó";
+                    *error = path + "ï¼šç¬¬ " + std::to_string(i + 1)
+                        + " å¼ å¡ç‰Œä¸æ˜¯ JSON å¯¹è±¡";
                 }
                 return false;
             }
 
             CardDef def;
 
-            // ¶ÁÈ¡»ù±¾ĞÅÏ¢
+            // è¯»å–åŸºæœ¬ä¿¡æ¯
             def.id = item.at("id").get<std::string>();
             def.name = item.at("name").get<std::string>();
             def.text = item.at("text").get<std::string>();
             def.cost = item.at("cost").get<int>();
 
-            // exhaust ºÍ unplayable ÊÇ¿ÉÑ¡×Ö¶Î
+            // exhaust å’Œ unplayable æ˜¯å¯é€‰å­—æ®µ
             def.exhaust = item.value("exhaust", false);
             def.unplayable = item.value("unplayable", false);
 
-            // ¼ì²é»ù±¾ĞÅÏ¢
+            // æ£€æŸ¥åŸºæœ¬ä¿¡æ¯
             if (def.id.empty() || def.name.empty() || def.cost < 0) {
                 if (error != nullptr) {
-                    *error = path + "£ºµÚ " + std::to_string(i + 1)
-                        + " ÕÅ¿¨ÅÆµÄ»ù±¾ĞÅÏ¢²»ºÏ·¨";
+                    *error = path + "ï¼šç¬¬ " + std::to_string(i + 1)
+                        + " å¼ å¡ç‰Œçš„åŸºæœ¬ä¿¡æ¯ä¸åˆæ³•";
                 }
                 return false;
             }
 
-            // ½âÎö¿¨ÅÆÀàĞÍ
+            // è§£æå¡ç‰Œç±»å‹
             const std::string type =
                 item.at("type").get<std::string>();
 
@@ -108,13 +109,13 @@ namespace ccg
             }
             else {
                 if (error != nullptr) {
-                    *error = path + "£º¿¨ÅÆ " + def.id
-                        + " µÄÀàĞÍ²»ºÏ·¨£º" + type;
+                    *error = path + "ï¼šå¡ç‰Œ " + def.id
+                        + " çš„ç±»å‹ä¸åˆæ³•ï¼š" + type;
                 }
                 return false;
             }
 
-            // ½âÎöÄ¿±êÀàĞÍ
+            // è§£æç›®æ ‡ç±»å‹
             const std::string target =
                 item.at("target").get<std::string>();
 
@@ -138,19 +139,19 @@ namespace ccg
             }
             else {
                 if (error != nullptr) {
-                    *error = path + "£º¿¨ÅÆ " + def.id
-                        + " µÄÄ¿±êÀàĞÍ²»ºÏ·¨£º" + target;
+                    *error = path + "ï¼šå¡ç‰Œ " + def.id
+                        + " çš„ç›®æ ‡ç±»å‹ä¸åˆæ³•ï¼š" + target;
                 }
                 return false;
             }
 
-            // ½âÎöĞ§¹ûÁĞ±í
+            // è§£ææ•ˆæœåˆ—è¡¨
             const json& effects = item.at("effects");
 
             if (!effects.is_array()) {
                 if (error != nullptr) {
-                    *error = path + "£º¿¨ÅÆ " + def.id
-                        + " µÄ effects ±ØĞëÊÇÊı×é";
+                    *error = path + "ï¼šå¡ç‰Œ " + def.id
+                        + " çš„ effects å¿…é¡»æ˜¯æ•°ç»„";
                 }
                 return false;
             }
@@ -182,21 +183,21 @@ namespace ccg
                 def.effects.push_back(std::move(effect));
             }
 
-            // ¼ì²é¿¨ÅÆ ID ÊÇ·ñÖØ¸´
+            // æ£€æŸ¥å¡ç‰Œ ID æ˜¯å¦é‡å¤
             if (new_prototypes.find(def.id) != new_prototypes.end()) {
                 if (error != nullptr) {
-                    *error = path + "£º¿¨ÅÆ ID ÖØ¸´£º" + def.id;
+                    *error = path + "ï¼šå¡ç‰Œ ID é‡å¤ï¼š" + def.id;
                 }
                 return false;
             }
 
-            // Ê¹ÓÃ CardFactory ´´½¨¿¨ÅÆ
+            // ä½¿ç”¨ CardFactory åˆ›å»ºå¡ç‰Œ
             auto card = CardFactory::CreateCard(def);
 
             if (card == nullptr) {
                 if (error != nullptr) {
-                    *error = path + "£º¿¨ÅÆ " + def.id
-                        + " ´´½¨Ê§°Ü£¬¿ÉÄÜ°üº¬²»Ö§³ÖµÄĞ§¹û";
+                    *error = path + "ï¼šå¡ç‰Œ " + def.id
+                        + " åˆ›å»ºå¤±è´¥ï¼Œå¯èƒ½åŒ…å«ä¸æ”¯æŒçš„æ•ˆæœ";
                 }
                 return false;
             }
@@ -204,20 +205,20 @@ namespace ccg
             new_prototypes.emplace(def.id, std::move(card));
         }
 
-        // È«²¿³É¹¦ºóÌæ»»Ô­ÓĞ¿¨ÅÆ¿â
+        // å…¨éƒ¨æˆåŠŸåæ›¿æ¢åŸæœ‰å¡ç‰Œåº“
         prototypes_ = std::move(new_prototypes);
 
         return true;
     }
     catch (const std::exception& e) {
         if (error != nullptr) {
-            *error = path + "£ºJSON ¶ÁÈ¡Ê§°Ü£¬Ô­Òò£º" + e.what();
+            *error = path + "ï¼šJSON è¯»å–å¤±è´¥ï¼ŒåŸå› ï¼š" + e.what();
         }
         return false;
     }
 }
 
-    // ¸ù¾İ¿¨ÅÆ¶¨Òå ID ²éÕÒ¿¨ÅÆÔ­ĞÍ
+    // æ ¹æ®å¡ç‰Œå®šä¹‰ ID æŸ¥æ‰¾å¡ç‰ŒåŸå‹
     const Card* CardManager::GetPrototype(const CardDefId& id) const {
         auto it = prototypes_.find(id);
 
@@ -228,16 +229,16 @@ namespace ccg
         return it->second.get();
     }
 
-    // ¸ù¾İ¿¨ÅÆ¶¨Òå ID ´´½¨Ò»ÕÅĞÂµÄ¿¨ÅÆ
+    // æ ¹æ®å¡ç‰Œå®šä¹‰ ID åˆ›å»ºä¸€å¼ æ–°çš„å¡ç‰Œ
     std::unique_ptr<Card> CardManager::Create(const CardDefId& id) const {
         const Card* prototype = GetPrototype(id);
 
-        // ÕÒ²»µ½¶ÔÓ¦µÄ¿¨ÅÆ¶¨Òå
+        // æ‰¾ä¸åˆ°å¯¹åº”çš„å¡ç‰Œå®šä¹‰
         if (prototype == nullptr) {
             return nullptr;
         }
 
-        // Éî¿½±´Ô­ĞÍ£¬µÃµ½¶ÀÁ¢µÄ¿¨ÅÆ¶ÔÏó
+        // æ·±æ‹·è´åŸå‹ï¼Œå¾—åˆ°ç‹¬ç«‹çš„å¡ç‰Œå¯¹è±¡
         return prototype->Clone();
     }
 
@@ -249,7 +250,7 @@ namespace ccg
     ) const {
 
         // ---------------------------------------------------------
-        // 1. ¼ì²éÕ½¶·ÊÇ·ñÒÑ¾­½áÊø
+        // 1. æ£€æŸ¥æˆ˜æ–—æ˜¯å¦å·²ç»ç»“æŸ
         // ---------------------------------------------------------
         if (state.result != BattleResult::kNone ||
             state.phase == Phase::kBattleEnd) {
@@ -257,7 +258,7 @@ namespace ccg
         }
 
         // ---------------------------------------------------------
-        // 2. ¼ì²éÊÇ·ñÂÖµ½µ±Ç°Íæ¼ÒĞĞ¶¯
+        // 2. æ£€æŸ¥æ˜¯å¦è½®åˆ°å½“å‰ç©å®¶è¡ŒåŠ¨
         // ---------------------------------------------------------
         if (state.phase != Phase::kPlayerTurn ||
             state.active_player != player.id()) {
@@ -265,7 +266,7 @@ namespace ccg
         }
 
         // ---------------------------------------------------------
-        // 3. ¼ì²é¿¨ÅÆÊÇ·ñÔÚ×Ô¼ºµÄÊÖÅÆÖĞ
+        // 3. æ£€æŸ¥å¡ç‰Œæ˜¯å¦åœ¨è‡ªå·±çš„æ‰‹ç‰Œä¸­
         // ---------------------------------------------------------
         if (card_instance_id == kNoCard || player.deck() == nullptr) {
             return RejectReason::kCardNotInHand;
@@ -273,10 +274,10 @@ namespace ccg
 
         CardInstance instance;
 
-        // ÔÚ×Ô¼ºµÄÊÖÅÆÖĞ²éÕÒ¿¨ÅÆÊµÀı
+        // åœ¨è‡ªå·±çš„æ‰‹ç‰Œä¸­æŸ¥æ‰¾å¡ç‰Œå®ä¾‹
         if (!player.deck()->FindInHand(card_instance_id, &instance)) {
 
-            // ×Ô¼ºÃ»ÓĞÕâÕÅÅÆ£¬ÔÙ¼ì²éÊÇ·ñÔÚ¶ÓÓÑÊÖÖĞ
+            // è‡ªå·±æ²¡æœ‰è¿™å¼ ç‰Œï¼Œå†æ£€æŸ¥æ˜¯å¦åœ¨é˜Ÿå‹æ‰‹ä¸­
             for (const auto& teammate : state.players) {
 
                 if (teammate.player_id == player.id()) {
@@ -293,7 +294,7 @@ namespace ccg
             return RejectReason::kCardNotInHand;
         }
 
-        // ¸ù¾İ¿¨ÅÆ¶¨Òå ID ²éÕÒ¿¨ÅÆÔ­ĞÍ
+        // æ ¹æ®å¡ç‰Œå®šä¹‰ ID æŸ¥æ‰¾å¡ç‰ŒåŸå‹
         const Card* card = GetPrototype(instance.def_id);
 
         if (card == nullptr) {
@@ -301,10 +302,10 @@ namespace ccg
         }
 
         // ---------------------------------------------------------
-        // 4. ¼ì²éÄÜÁ¿ÊÇ·ñ×ã¹»
+        // 4. æ£€æŸ¥èƒ½é‡æ˜¯å¦è¶³å¤Ÿ
         // ---------------------------------------------------------
-        // Êµ¼Ê·ÑÓÃ = »ù´¡·ÑÓÃ + µ±Ç°¿¨ÅÆÊµÀıµÄ·ÑÓÃ±ä»¯
-        // ·ÑÓÃ×îµÍÎª 0
+        // å®é™…è´¹ç”¨ = åŸºç¡€è´¹ç”¨ + å½“å‰å¡ç‰Œå®ä¾‹çš„è´¹ç”¨å˜åŒ–
+        // è´¹ç”¨æœ€ä½ä¸º 0
         const int actual_cost = std::max(
             0, card->cost() + instance.cost_delta
         );
@@ -314,11 +315,11 @@ namespace ccg
         }
 
         // ---------------------------------------------------------
-        // 5. ¼ì²éÄ¿±êÊÇ·ñºÏ·¨
+        // 5. æ£€æŸ¥ç›®æ ‡æ˜¯å¦åˆæ³•
         // ---------------------------------------------------------
         const TargetType target_type = card->target_type();
 
-        // ¼ì²éÖ¸¶¨Íæ¼ÒÊÇ·ñ´æÔÚÇÒ´æ»î
+        // æ£€æŸ¥æŒ‡å®šç©å®¶æ˜¯å¦å­˜åœ¨ä¸”å­˜æ´»
         auto is_alive_player = [&](int player_id) -> bool {
             for (const auto& p : state.players) {
                 if (p.player_id == player_id) {
@@ -328,7 +329,7 @@ namespace ccg
             return false;
             };
 
-        // ¼ì²éÖ¸¶¨µĞÈËÊÇ·ñ´æÔÚÇÒ´æ»î
+        // æ£€æŸ¥æŒ‡å®šæ•Œäººæ˜¯å¦å­˜åœ¨ä¸”å­˜æ´»
         auto is_alive_enemy = [&](int enemy_id) -> bool {
             for (const auto& e : state.enemies) {
                 if (e.enemy_id == enemy_id) {
@@ -343,14 +344,14 @@ namespace ccg
         switch (target_type) {
 
         case TargetType::kNone:
-            // ÎŞÄ¿±êÅÆ£ºÁ½¸öÄ¿±ê±àºÅ¶¼±ØĞëÎª¿Õ
+            // æ— ç›®æ ‡ç‰Œï¼šä¸¤ä¸ªç›®æ ‡ç¼–å·éƒ½å¿…é¡»ä¸ºç©º
             valid_target =
                 target.enemy_id == kNoEnemy &&
                 target.player_id == kNoPlayer;
             break;
 
         case TargetType::kSelf:
-            // ÒÔ×Ô¼ºÎªÄ¿±ê
+            // ä»¥è‡ªå·±ä¸ºç›®æ ‡
             valid_target =
                 target.enemy_id == kNoEnemy &&
                 target.player_id == player.id() &&
@@ -358,7 +359,7 @@ namespace ccg
             break;
 
         case TargetType::kSingleEnemy:
-            // Ö¸¶¨Ò»¸ö´æ»îµÄµĞÈË
+            // æŒ‡å®šä¸€ä¸ªå­˜æ´»çš„æ•Œäºº
             valid_target =
                 target.player_id == kNoPlayer &&
                 target.enemy_id != kNoEnemy &&
@@ -366,14 +367,14 @@ namespace ccg
             break;
 
         case TargetType::kAllEnemies:
-            // È«ÌåµĞÈË£º²»ĞèÒªÖ¸¶¨¾ßÌåµĞÈË
+            // å…¨ä½“æ•Œäººï¼šä¸éœ€è¦æŒ‡å®šå…·ä½“æ•Œäºº
             valid_target =
                 target.enemy_id == kNoEnemy &&
                 target.player_id == kNoPlayer;
             break;
 
         case TargetType::kSingleAlly:
-            // Ö¸¶¨Ò»¸ö´æ»îµÄ¶ÓÓÑ£¨°üÀ¨×Ô¼º£©
+            // æŒ‡å®šä¸€ä¸ªå­˜æ´»çš„é˜Ÿå‹ï¼ˆåŒ…æ‹¬è‡ªå·±ï¼‰
             valid_target =
                 target.enemy_id == kNoEnemy &&
                 target.player_id != kNoPlayer &&
@@ -381,7 +382,7 @@ namespace ccg
             break;
 
         case TargetType::kAllAllies:
-            // È«Ìå¶ÓÓÑ£º²»ĞèÒªÖ¸¶¨¾ßÌåÍæ¼Ò
+            // å…¨ä½“é˜Ÿå‹ï¼šä¸éœ€è¦æŒ‡å®šå…·ä½“ç©å®¶
             valid_target =
                 target.enemy_id == kNoEnemy &&
                 target.player_id == kNoPlayer;
@@ -397,7 +398,7 @@ namespace ccg
         }
 
         // ---------------------------------------------------------
-        // 6. ¼ì²é¿¨ÅÆÊÇ·ñ¿ÉÒÔ´ò³ö
+        // 6. æ£€æŸ¥å¡ç‰Œæ˜¯å¦å¯ä»¥æ‰“å‡º
         // ---------------------------------------------------------
         if (card->unplayable() ||
             card->type() == CardType::kStatus ||
@@ -405,16 +406,16 @@ namespace ccg
             return RejectReason::kCardUnplayable;
         }
 
-        // ËùÓĞ¼ì²éÍ¨¹ı
+        // æ‰€æœ‰æ£€æŸ¥é€šè¿‡
         return RejectReason::kNone;
     }
 
 
-    // »ñÈ¡¿¨ÅÆ¿âÖĞËùÓĞ¿¨ÅÆµÄ¶¨Òå ID
+    // è·å–å¡ç‰Œåº“ä¸­æ‰€æœ‰å¡ç‰Œçš„å®šä¹‰ ID
     std::vector<CardDefId> CardManager::AllCardIds() const {
         std::vector<CardDefId> ids;
 
-        // ±éÀú¿¨ÅÆÔ­ĞÍ±í£¬ÊÕ¼¯ËùÓĞ¿¨ÅÆ ID
+        // éå†å¡ç‰ŒåŸå‹è¡¨ï¼Œæ”¶é›†æ‰€æœ‰å¡ç‰Œ ID
         for (const auto& pair : prototypes_) {
             ids.push_back(pair.first);
         }
@@ -429,20 +430,20 @@ namespace ccg
     std::vector<CardDefId> CardManager::CardsForCharacter(
         const CharacterId& id
     ) const {
-        // ÉĞÎ´ÉèÖÃ½ÇÉ«Êı¾İ¿â£¬·µ»Ø¿ÕÁĞ±í
+        // å°šæœªè®¾ç½®è§’è‰²æ•°æ®åº“ï¼Œè¿”å›ç©ºåˆ—è¡¨
         if (character_db_ == nullptr) {
             return {};
         }
 
-        // ¸ù¾İ½ÇÉ« ID ²éÕÒ½ÇÉ«¶¨Òå
+        // æ ¹æ®è§’è‰² ID æŸ¥æ‰¾è§’è‰²å®šä¹‰
         const CharacterDef* character = character_db_->Get(id);
 
-        // Ã»ÓĞÕÒµ½¶ÔÓ¦½ÇÉ«
+        // æ²¡æœ‰æ‰¾åˆ°å¯¹åº”è§’è‰²
         if (character == nullptr) {
             return {};
         }
 
-        // ·µ»Ø¸Ã½ÇÉ«¿ÉÒÔÊ¹ÓÃµÄ¿¨ÅÆ ID ÁĞ±í
+        // è¿”å›è¯¥è§’è‰²å¯ä»¥ä½¿ç”¨çš„å¡ç‰Œ ID åˆ—è¡¨
         return character->card_pool;
     }
 
@@ -454,42 +455,42 @@ namespace ccg
             error->clear();
         }
 
-        // ±ØĞëÏÈÉèÖÃ½ÇÉ«Êı¾İ¿â
+        // å¿…é¡»å…ˆè®¾ç½®è§’è‰²æ•°æ®åº“
         if (character_db_ == nullptr) {
             if (error) {
-                *error = "ÉĞÎ´ÉèÖÃ CharacterDatabase";
+                *error = "å°šæœªè®¾ç½® CharacterDatabase";
             }
             return false;
         }
 
-        // ²éÕÒ½ÇÉ«
+        // æŸ¥æ‰¾è§’è‰²
         const CharacterDef* character = character_db_->Get(id);
 
         if (character == nullptr) {
             if (error) {
-                *error = "ÕÒ²»µ½½ÇÉ«£º" + id;
+                *error = "æ‰¾ä¸åˆ°è§’è‰²ï¼š" + id;
             }
             return false;
         }
 
-        // ¼ì²é³õÊ¼ÅÆ×éÖĞµÄ¿¨ÅÆ
+        // æ£€æŸ¥åˆå§‹ç‰Œç»„ä¸­çš„å¡ç‰Œ
         for (const auto& card_id : character->starting_deck) {
             if (GetPrototype(card_id) == nullptr) {
                 if (error) {
-                    *error = "½ÇÉ« " + character->name
-                        + " µÄ³õÊ¼ÅÆ×éÒıÓÃÁË²»´æÔÚµÄ¿¨ÅÆ£º"
+                    *error = "è§’è‰² " + character->name
+                        + " çš„åˆå§‹ç‰Œç»„å¼•ç”¨äº†ä¸å­˜åœ¨çš„å¡ç‰Œï¼š"
                         + card_id;
                 }
                 return false;
             }
         }
 
-        // ¼ì²é½ÇÉ«¿¨ÅÆ³ØÖĞµÄ¿¨ÅÆ
+        // æ£€æŸ¥è§’è‰²å¡ç‰Œæ± ä¸­çš„å¡ç‰Œ
         for (const auto& card_id : character->card_pool) {
             if (GetPrototype(card_id) == nullptr) {
                 if (error) {
-                    *error = "½ÇÉ« " + character->name
-                        + " µÄ¿¨ÅÆ³ØÒıÓÃÁË²»´æÔÚµÄ¿¨ÅÆ£º"
+                    *error = "è§’è‰² " + character->name
+                        + " çš„å¡ç‰Œæ± å¼•ç”¨äº†ä¸å­˜åœ¨çš„å¡ç‰Œï¼š"
                         + card_id;
                 }
                 return false;

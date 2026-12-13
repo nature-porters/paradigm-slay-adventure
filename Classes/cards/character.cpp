@@ -1,8 +1,8 @@
-
+ï»¿
 // =============================================================================
-// ÎÄ¼ş£ºClasses/cards/Character.cpp
-// Ä£¿é£ºcards£¨½ÇÉ«¶¨Òå£©
-// ¹¦ÄÜ£º¶ÁÈ¡ characters.json£¬¹ÜÀí½ÇÉ«¶¨Òå
+// æ–‡ä»¶ï¼šClasses/cards/Character.cpp
+// æ¨¡å—ï¼šcardsï¼ˆè§’è‰²å®šä¹‰ï¼‰
+// åŠŸèƒ½ï¼šè¯»å– characters.jsonï¼Œç®¡ç†è§’è‰²å®šä¹‰
 // =============================================================================
 
 #include "Character.h"
@@ -18,62 +18,62 @@ namespace ccg {
     using json = nlohmann::json;
 
     // -----------------------------------------------------------------------------
-    // ´Ó JSON ÎÄ¼ş¼ÓÔØËùÓĞ½ÇÉ«
+    // ä» JSON æ–‡ä»¶åŠ è½½æ‰€æœ‰è§’è‰²
     // -----------------------------------------------------------------------------
     bool CharacterDatabase::LoadFromJson(
         const std::string& path,
         std::string* error
     ) {
-        // Çå¿Õ´íÎóĞÅÏ¢
+        // æ¸…ç©ºé”™è¯¯ä¿¡æ¯
         if (error != nullptr) {
             error->clear();
         }
 
-        // ´ò¿ª JSON ÎÄ¼ş
+        // æ‰“å¼€ JSON æ–‡ä»¶
         std::ifstream file(path);
 
         if (!file.is_open()) {
             if (error != nullptr) {
-                *error = "ÎŞ·¨´ò¿ª½ÇÉ«ÎÄ¼ş£º" + path;
+                *error = "æ— æ³•æ‰“å¼€è§’è‰²æ–‡ä»¶ï¼š" + path;
             }
             return false;
         }
 
         try {
-            // ½âÎö JSON
+            // è§£æ JSON
             json data;
             file >> data;
 
-            // ×îÍâ²ã±ØĞëÊÇÊı×é
+            // æœ€å¤–å±‚å¿…é¡»æ˜¯æ•°ç»„
             if (!data.is_array()) {
                 if (error != nullptr) {
-                    *error = path + "£º×îÍâ²ã±ØĞëÊÇ JSON Êı×é";
+                    *error = path + "ï¼šæœ€å¤–å±‚å¿…é¡»æ˜¯ JSON æ•°ç»„";
                 }
                 return false;
             }
 
-            // Ôİ´æ½âÎö½á¹û£¬È«²¿³É¹¦ºóÔÙÌæ»»Ô­Êı¾İ
+            // æš‚å­˜è§£æç»“æœï¼Œå…¨éƒ¨æˆåŠŸåå†æ›¿æ¢åŸæ•°æ®
             std::vector<CharacterDef> new_characters;
 
-            // ÓÃÓÚ¼ì²é½ÇÉ« ID ÊÇ·ñÖØ¸´
+            // ç”¨äºæ£€æŸ¥è§’è‰² ID æ˜¯å¦é‡å¤
             std::set<CharacterId> used_ids;
 
-            // Öğ¸ö¶ÁÈ¡½ÇÉ«
+            // é€ä¸ªè¯»å–è§’è‰²
             for (std::size_t i = 0; i < data.size(); ++i) {
                 const json& item = data[i];
 
-                // Ã¿Ò»Ïî±ØĞëÊÇ¶ÔÏó
+                // æ¯ä¸€é¡¹å¿…é¡»æ˜¯å¯¹è±¡
                 if (!item.is_object()) {
                     if (error != nullptr) {
-                        *error = path + "£ºµÚ " + std::to_string(i + 1)
-                            + " ¸ö½ÇÉ«²»ÊÇ JSON ¶ÔÏó";
+                        *error = path + "ï¼šç¬¬ " + std::to_string(i + 1)
+                            + " ä¸ªè§’è‰²ä¸æ˜¯ JSON å¯¹è±¡";
                     }
                     return false;
                 }
 
                 CharacterDef character;
 
-                // ¶ÁÈ¡¸÷¸ö×Ö¶Î
+                // è¯»å–å„ä¸ªå­—æ®µ
                 character.id = item.at("id").get<std::string>();
                 character.name = item.at("name").get<std::string>();
                 character.mechanic_text =
@@ -94,62 +94,62 @@ namespace ccg {
                 character.card_pool =
                     item.at("card_pool").get<std::vector<CardDefId>>();
 
-                // ¼ì²é½ÇÉ« ID ºÍÃû³Æ
+                // æ£€æŸ¥è§’è‰² ID å’Œåç§°
                 if (character.id.empty() || character.name.empty()) {
                     if (error != nullptr) {
-                        *error = path + "£ºµÚ " + std::to_string(i + 1)
-                            + " ¸ö½ÇÉ«µÄ ID »òÃû³Æ²»ÄÜÎª¿Õ";
+                        *error = path + "ï¼šç¬¬ " + std::to_string(i + 1)
+                            + " ä¸ªè§’è‰²çš„ ID æˆ–åç§°ä¸èƒ½ä¸ºç©º";
                     }
                     return false;
                 }
 
-                // ¼ì²é½ÇÉ« ID ÊÇ·ñÖØ¸´
+                // æ£€æŸ¥è§’è‰² ID æ˜¯å¦é‡å¤
                 if (!used_ids.insert(character.id).second) {
                     if (error != nullptr) {
-                        *error = path + "£º½ÇÉ« ID ÖØ¸´£º" + character.id;
+                        *error = path + "ï¼šè§’è‰² ID é‡å¤ï¼š" + character.id;
                     }
                     return false;
                 }
 
-                // ¼ì²éÉúÃüÖµºÍÄÜÁ¿
+                // æ£€æŸ¥ç”Ÿå‘½å€¼å’Œèƒ½é‡
                 if (character.max_hp <= 0 || character.max_energy < 0) {
                     if (error != nullptr) {
-                        *error = path + "£º½ÇÉ« " + character.id
-                            + " µÄÉúÃüÖµ»òÄÜÁ¿ÉèÖÃ²»ºÏ·¨";
+                        *error = path + "ï¼šè§’è‰² " + character.id
+                            + " çš„ç”Ÿå‘½å€¼æˆ–èƒ½é‡è®¾ç½®ä¸åˆæ³•";
                     }
                     return false;
                 }
 
-                // ¼ì²é³õÊ¼ÅÆ×éÊıÁ¿
+                // æ£€æŸ¥åˆå§‹ç‰Œç»„æ•°é‡
                 if (character.starting_deck.size() != 10) {
                     if (error != nullptr) {
-                        *error = path + "£º½ÇÉ« " + character.id
-                            + " µÄ³õÊ¼ÅÆ×é±ØĞëÇ¡ºÃÓĞ 10 ÕÅÅÆ";
+                        *error = path + "ï¼šè§’è‰² " + character.id
+                            + " çš„åˆå§‹ç‰Œç»„å¿…é¡»æ°å¥½æœ‰ 10 å¼ ç‰Œ";
                     }
                     return false;
                 }
 
-                // ±£´æµ±Ç°½ÇÉ«
+                // ä¿å­˜å½“å‰è§’è‰²
                 new_characters.push_back(std::move(character));
             }
 
-            // È«²¿¶ÁÈ¡³É¹¦ºó£¬Ìæ»»Êı¾İ¿âÖĞµÄ½ÇÉ«Êı¾İ
+            // å…¨éƒ¨è¯»å–æˆåŠŸåï¼Œæ›¿æ¢æ•°æ®åº“ä¸­çš„è§’è‰²æ•°æ®
             characters_ = std::move(new_characters);
 
             return true;
         }
         catch (const std::exception& e) {
-            // JSON ½âÎöÊ§°Ü¡¢×Ö¶ÎÈ±Ê§»ò×Ö¶ÎÀàĞÍ´íÎóµÈÇé¿ö
+            // JSON è§£æå¤±è´¥ã€å­—æ®µç¼ºå¤±æˆ–å­—æ®µç±»å‹é”™è¯¯ç­‰æƒ…å†µ
             if (error != nullptr) {
-                *error = path + "£ºJSON ¶ÁÈ¡Ê§°Ü£¬Ô­Òò£º" + e.what();
+                *error = path + "ï¼šJSON è¯»å–å¤±è´¥ï¼ŒåŸå› ï¼š" + e.what();
             }
             return false;
         }
     }
 
     // -----------------------------------------------------------------------------
-    // ¸ù¾İ½ÇÉ« ID ²éÕÒ½ÇÉ«
-    // ²é²»µ½·µ»Ø nullptr
+    // æ ¹æ®è§’è‰² ID æŸ¥æ‰¾è§’è‰²
+    // æŸ¥ä¸åˆ°è¿”å› nullptr
     // -----------------------------------------------------------------------------
     const CharacterDef* CharacterDatabase::Get(
         const CharacterId& id
@@ -164,7 +164,7 @@ namespace ccg {
     }
 
     // -----------------------------------------------------------------------------
-    // »ñÈ¡ËùÓĞ½ÇÉ« ID
+    // è·å–æ‰€æœ‰è§’è‰² ID
     // -----------------------------------------------------------------------------
     std::vector<CharacterId> CharacterDatabase::ids() const {
         std::vector<CharacterId> result;

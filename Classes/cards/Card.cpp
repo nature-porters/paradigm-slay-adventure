@@ -1,9 +1,9 @@
-// =============================================================================
-// ÎÄ¼ş£ºClasses/cards/Card.cpp
-// ¸ºÔğÈË£ºB
+ï»¿// =============================================================================
+// æ–‡ä»¶ï¼šClasses/cards/Card.cpp
+// è´Ÿè´£äººï¼šB
 //
-// Card »ùÀàµÄÊµÏÖ£º´æÊı¾İ¡¢°´Ë³ĞòÖ´ĞĞĞ§¹û¡¢Éú³ÉÃèÊö¡£
-// ¾ßÌå¿¨ÅÆ£¨¹¥»÷/¼¼ÄÜ/ÄÜÁ¦£©²»ĞèÒªÖØĞ´ÕâĞ©£¬Ö±½ÓÓÃ¡£
+// Card åŸºç±»çš„å®ç°ï¼šå­˜æ•°æ®ã€æŒ‰é¡ºåºæ‰§è¡Œæ•ˆæœã€ç”Ÿæˆæè¿°ã€‚
+// å…·ä½“å¡ç‰Œï¼ˆæ”»å‡»/æŠ€èƒ½/èƒ½åŠ›ï¼‰ä¸éœ€è¦é‡å†™è¿™äº›ï¼Œç›´æ¥ç”¨ã€‚
 // =============================================================================
 #include "cards/Card.h"
 
@@ -33,32 +33,32 @@ namespace ccg {
 
     void Card::Apply(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
-        // °´Ìí¼ÓË³ĞòÖ´ĞĞ¡£Ë³Ğò»áÓ°Ïì½á¹û£¬ËùÒÔ JSON Àï effects µÄÊı×éË³Ğò²»ÄÜÂÒ¡£
+        // æŒ‰æ·»åŠ é¡ºåºæ‰§è¡Œã€‚é¡ºåºä¼šå½±å“ç»“æœï¼Œæ‰€ä»¥ JSON é‡Œ effects çš„æ•°ç»„é¡ºåºä¸èƒ½ä¹±ã€‚
         for (const auto& effect : effects_) {
             effect->Execute(ctx, owner_id, target);
         }
     }
 
     std::string Card::Describe() const {
-        // ÅäÖÃÀïĞ´ÁËÃèÊö¾ÍÖ±½ÓÓÃ£»Ã»Ğ´¾ÍÓÃĞ§¹ûÆ´Ò»¸ö¡£
+        // é…ç½®é‡Œå†™äº†æè¿°å°±ç›´æ¥ç”¨ï¼›æ²¡å†™å°±ç”¨æ•ˆæœæ‹¼ä¸€ä¸ªã€‚
         if (!description_.empty()) {
             return description_;
         }
         std::string out;
         for (const auto& effect : effects_) {
             if (!out.empty()) {
-                out += "£¬";
+                out += "ï¼Œ";
             }
             out += effect->Describe();
         }
         return out;
     }
 
-    // Éî¿½±´µ±Ç°¿¨ÅÆ
+    // æ·±æ‹·è´å½“å‰å¡ç‰Œ
     std::unique_ptr<Card> Card::Clone() const {
         std::unique_ptr<Card> new_card;
 
-        // ¸ù¾İ¿¨ÅÆÀàĞÍ´´½¨¶ÔÓ¦µÄ×ÓÀà
+        // æ ¹æ®å¡ç‰Œç±»å‹åˆ›å»ºå¯¹åº”çš„å­ç±»
         switch (type_) {
         case CardType::kAttack:
             new_card = std::make_unique<AttackCard>(
@@ -86,7 +86,7 @@ namespace ccg {
             break;
         }
 
-        // Öğ¸öÉî¿½±´Ğ§¹û
+        // é€ä¸ªæ·±æ‹·è´æ•ˆæœ
         for (const auto& effect : effects_) {
             new_card->AddEffect(effect->Clone());
         }
