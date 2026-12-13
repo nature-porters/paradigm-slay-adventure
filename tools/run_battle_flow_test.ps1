@@ -38,8 +38,11 @@ $sources = @(
   "Classes\battle\BattleManager.cpp",
   "Classes\cards\Card.cpp",
   "Classes\cards\CardEffect.cpp",
-  "tests\stubs_cards.cpp",
-  "tests\battle_flow_test.cpp"
+"Classes\cards\DeckManager.cpp",
+"Classes\cards\CardManager.cpp",
+"Classes\cards\CardFactory.cpp",
+"Classes\cards\Character.cpp",
+"tests\battle_flow_test.cpp"
 )
 
 $buildDir = Join-Path $root "build"
@@ -69,8 +72,10 @@ if ($code -ne 0) {
 }
 
 Write-Host ""
+Push-Location $root
 & (Join-Path $buildDir "battle_flow_test.exe")
 $run = $LASTEXITCODE
+Pop-Location
 Write-Host ""
 if ($run -eq 0) {
   Write-Host "[OK] 端到端战斗测试通过" -ForegroundColor Green

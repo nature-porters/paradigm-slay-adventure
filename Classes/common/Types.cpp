@@ -1,7 +1,7 @@
-// =============================================================================
-// ÎÄ¼ş£ºClasses/common/Types.cpp
-// ËùÓĞÕß£ºA
-// ×÷ÓÃ£º°Ñ RejectReason ×ª³É¸øÍæ¼Ò¿´µÄÖĞÎÄ¡£
+ï»¿// =============================================================================
+// æ–‡ä»¶ï¼šClasses/common/Types.cpp
+// æ‰€æœ‰è€…ï¼šA
+// ä½œç”¨ï¼šæŠŠ RejectReason è½¬æˆç»™ç©å®¶çœ‹çš„ä¸­æ–‡ã€‚
 // =============================================================================
 #include "common/Types.h"
 
@@ -9,18 +9,18 @@ namespace ccg {
 
     const char* ToString(RejectReason reason) {
         switch (reason) {
-        case RejectReason::kNone:            return "³É¹¦";
-        case RejectReason::kNotYourTurn:     return "»¹Ã»ÂÖµ½Äã";
-        case RejectReason::kNotYourCard:     return "ÕâÊÇ¶ÓÓÑµÄÅÆ";
-        case RejectReason::kCardNotInHand:   return "ÕâÕÅÅÆ²»ÔÚÊÖÅÆ";
-        case RejectReason::kNotEnoughEnergy: return "ÄÜÁ¿²»×ã";
-        case RejectReason::kInvalidTarget:   return "ÇëÑ¡ÔñÓĞĞ§Ä¿±ê";
-        case RejectReason::kCardUnplayable:  return "ÕâÕÅÅÆÎŞ·¨´ò³ö";
-        case RejectReason::kBattleOver:      return "Õ½¶·ÒÑ½áÊø";
-        case RejectReason::kStaleSeq:        return "×´Ì¬ÒÑ¸üĞÂ£¬ÇëÖØÊÔ";
-        case RejectReason::kUnknownCard:     return "Î´Öª¿¨ÅÆ";
+        case RejectReason::kNone:            return "æˆåŠŸ";
+        case RejectReason::kNotYourTurn:     return "è¿˜æ²¡è½®åˆ°ä½ ";
+        case RejectReason::kNotYourCard:     return "è¿™æ˜¯é˜Ÿå‹çš„ç‰Œ";
+        case RejectReason::kCardNotInHand:   return "è¿™å¼ ç‰Œä¸åœ¨æ‰‹ç‰Œ";
+        case RejectReason::kNotEnoughEnergy: return "èƒ½é‡ä¸è¶³";
+        case RejectReason::kInvalidTarget:   return "è¯·é€‰æ‹©æœ‰æ•ˆç›®æ ‡";
+        case RejectReason::kCardUnplayable:  return "è¿™å¼ ç‰Œæ— æ³•æ‰“å‡º";
+        case RejectReason::kBattleOver:      return "æˆ˜æ–—å·²ç»“æŸ";
+        case RejectReason::kStaleSeq:        return "çŠ¶æ€å·²æ›´æ–°ï¼Œè¯·é‡è¯•";
+        case RejectReason::kUnknownCard:     return "æœªçŸ¥å¡ç‰Œ";
         }
-        return "Î´Öª´íÎó";
+        return "æœªçŸ¥é”™è¯¯";
     }
 
 }  // namespace ccg

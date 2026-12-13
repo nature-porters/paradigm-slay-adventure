@@ -1,5 +1,7 @@
-cmake_minimum_required(VERSION 3.16)
+﻿cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES CXX)
+
+enable_testing()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,3 +57,53 @@ endif()
 # target_include_directories(paradigm-slay-adventure PRIVATE Classes ${COCOS2DX_ROOT})
 # target_link_libraries(paradigm-slay-adventure PRIVATE cocos2d)
 # -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# 测试目标
+# -----------------------------------------------------------------------------
+enable_testing()
+
+add_executable(battle_test
+  Classes/common/Types.cpp
+  Classes/battle/BattleLog.cpp
+  Classes/battle/Player.cpp
+  Classes/battle/Enemy.cpp
+  Classes/battle/EnemyAI.cpp
+  Classes/battle/StatusEffect.cpp
+  Classes/battle/Intent.cpp
+  tests/battle_logic_test.cpp)
+target_include_directories(battle_test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/Classes
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+add_executable(battle_flow_test
+  Classes/common/Types.cpp
+  Classes/battle/BattleLog.cpp
+  Classes/battle/Player.cpp
+  Classes/battle/Enemy.cpp
+  Classes/battle/EnemyAI.cpp
+  Classes/battle/StatusEffect.cpp
+  Classes/battle/Intent.cpp
+  Classes/battle/TurnManager.cpp
+  Classes/battle/BattleManager.cpp
+  Classes/cards/Card.cpp
+  Classes/cards/CardEffect.cpp
+  Classes/cards/DeckManager.cpp
+  Classes/cards/CardManager.cpp
+  Classes/cards/CardFactory.cpp
+  Classes/cards/Character.cpp
+  tests/battle_flow_test.cpp)
+target_include_directories(battle_flow_test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/Classes
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+# 关键：VS 里按 F5 时，工作目录默认是 build 输出目录，
+# 不加这一行，battle_flow_test 找不到 Resources/data/cards.json
+set_target_properties(battle_flow_test PROPERTIES
+  VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_test(NAME smoke COMMAND smoke
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME battle_test COMMAND battle_test
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME battle_flow_test COMMAND battle_flow_test
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
