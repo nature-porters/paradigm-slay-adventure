@@ -15,10 +15,10 @@
 #pragma once
 
 #include <cstdint>
-#include <map>
 #include <string>
 #include <vector>
 
+#include "adventure/ContentDatabase.h"
 #include "adventure/EventManager.h"
 #include "adventure/MapManager.h"
 #include "adventure/RewardManager.h"
@@ -98,9 +98,8 @@ class RunManager {
   RewardManager rewards_;
   EventManager events_;
 
-  // 遭遇表：encounter_id -> 该遭遇包含的敌人 def_id 列表。
-  // StartNewRun 时从 encounters.json 加载，MakeBattleConfig 用来拼敌人。
-  std::map<EncounterId, std::vector<std::string>> encounters_;
+  // 内容注册表：enemies.json + encounters.json，MakeBattleConfig 用来拼敌人。
+  ContentDatabase content_;
 };
 
 }  // namespace ccg

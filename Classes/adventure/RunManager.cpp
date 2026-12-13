@@ -21,28 +21,10 @@ namespace {
 
 // 数据文件默认路径（相对工作目录）。以后可以改成从配置/启动参数读。
 constexpr const char* kMapPath = "Resources/data/maps/chapter1.json";
+constexpr const char* kEnemiesPath = "Resources/data/enemies.json";
 constexpr const char* kEncountersPath = "Resources/data/encounters.json";
 constexpr const char* kRelicsPath = "Resources/data/relics.json";
 constexpr const char* kChapterId = "chapter1";
-
-// 从 encounters.json 读 encounter_id -> 该遭遇的敌人 def_id 列表。
-bool LoadEncounters(const std::string& path,
-                    std::map<EncounterId, std::vector<std::string>>* out) {
-  std::ifstream in(path);
-  if (!in.is_open()) return false;
-  nlohmann::json j;
-  try {
-    in >> j;
-  } catch (const std::exception&) {
-    return false;
-  }
-  out->clear();
-  for (const auto& item : j) {
-    const std::string id = item.value("id", "");
-    (*out)[id] = item.value("enemies", std::vector<std::string>{});
-  }
-  return true;
-}
 
 // 从 relics.json 读全部遗物 id（战后遗物奖励池）。
 bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
@@ -84,9 +66,10 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
     map_.Generate(seed);
   }
 
-  // 2. 遭遇表（MakeBattleConfig 用）+ 遗物池（奖励抽取用）。
-  if (!LoadEncounters(kEncountersPath, &encounters_)) {
-    return fail(std::string("加载遭遇表失败: ") + kEncountersPath);
+  // 2. 内容注册表（敌人 + 遭遇）+ 遗物池（奖励抽取用）。
+  std::string content_err;
+  if (!content_.Load(kEnemiesPath, kEncountersPath, &content_err)) {
+    return fail("加载内容注册表失败: " + content_err);
   }
   std::vector<RelicDefId> all_relics;
   if (!LoadRelicIds(kRelicsPath, &all_relics)) {
@@ -157,20 +140,23 @@ BattleConfig RunManager::MakeBattleConfig() const {
   player.max_energy = run_.max_energy;
   player.deck = run_.deck;
   player.relics = run_.relics;
-  // TODO(doc20)：接口变更后补 player.retain_block = 角色定义的 retain_block。
+  const CharacterDef* char_def = characters_.Get(run_.character);
+  player.retain_block = (char_def != nullptr) ? char_def->retain_block : false;
   config.players.push_back(player);
 
   const MapNode* node = map_.Get(run_.current_node);
   if (node != nullptr && !node->encounter.empty()) {
-    auto it = encounters_.find(node->encounter);
-    if (it != encounters_.end()) {
+    const EncounterDef* enc = content_.Encounter(node->encounter);
+    if (enc != nullptr) {
       int enemy_id = 0;
-      for (const auto& def_id : it->second) {
+      for (const auto& def_id : enc->enemies) {
+        const EnemyDef* def = content_.Enemy(def_id);
+        if (def == nullptr) continue;  // 配置错误，跳过这个敌人
         EnemySetup enemy;
         enemy.enemy_id = enemy_id++;
         enemy.def_id = def_id;
         enemy.max_hp = 0;  // 0 表示用 EnemyDef 里的默认血量
-        // TODO(doc20)：接口变更后补 enemy.def = 内容注册表里的 EnemyDef*。
+        enemy.def = def;
         config.enemies.push_back(enemy);
       }
     }

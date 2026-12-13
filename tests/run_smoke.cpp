@@ -5,6 +5,7 @@
 //   g++ -std=c++17 -finput-charset=UTF-8 -fexec-charset=UTF-8
 //       -I Classes -I third_party/nlohmann_json
 //       tests\run_smoke.cpp Classes\adventure\RunManager.cpp
+//       Classes\adventure\ContentDatabase.cpp
 //       Classes\adventure\RewardManager.cpp Classes\adventure\MapManager.cpp
 //       -o run_smoke.exe
 // 运行：
@@ -106,8 +107,12 @@ int main() {
     check(cfg.players.size() == 1, "单机 1 名玩家");
     check(cfg.players[0].character == "ironwall", "玩家是 ironwall");
     check(cfg.players[0].deck.size() == 10, "战斗配置带 10 张牌");
+    check(cfg.players[0].retain_block, "铁壁 retain_block=true");
     check(cfg.enemies.size() == 1 && cfg.enemies[0].def_id == "cultist",
           "encounter_cultist -> 1 个 cultist");
+    check(!cfg.enemies.empty() && cfg.enemies[0].def != nullptr &&
+              cfg.enemies[0].def->id == "cultist",
+          "敌人带 EnemyDef 指针（内容注册表）");
   }
 
   // 4. 战斗结果 + 奖励 + 休息
