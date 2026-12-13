@@ -107,3 +107,22 @@ add_test(NAME battle_test COMMAND battle_test
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME battle_flow_test COMMAND battle_flow_test
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+# -----------------------------------------------------------------------------
+# 网络测试目标：直接链接 game_logic，不用重复列源文件
+# -----------------------------------------------------------------------------
+foreach(net_test
+    network_protocol_test
+    game_state_codec_test
+    room_manager_test
+    network_tcp_test)
+  add_executable(${net_test} tests/${net_test}.cpp)
+  target_link_libraries(${net_test} PRIVATE game_logic)
+  target_include_directories(${net_test} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Classes
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+  set_target_properties(${net_test} PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME ${net_test} COMMAND ${net_test}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+endforeach()
