@@ -987,21 +987,73 @@ namespace ccg
         int target_enemy_id,
         int target_player_id)
     {
+        if (is_host_)
+        {
+            last_error_ = "主机战斗模块尚未接入";
+            return;
+        }
 
-        (void)card_instance_id;
-        (void)target_enemy_id;
-        (void)target_player_id;
+        if (!CanAct())
+        {
+            last_error_ = "当前不能出牌";
+            return;
+        }
 
-        last_error_ = "联机战斗模块尚未接入";
+        network_.Send(MakeMessage(
+            MessageType::kPlayCard,
+            {{"player_id", local_player_},
+             {"card_instance_id", card_instance_id},
+             {"target_enemy_id", target_enemy_id},
+             {"target_player_id", target_player_id},
+             {"seq", state_.seq}},
+            state_.seq));
+
+        last_error_.clear();
     }
 
     void RoomManager::SubmitEndTurn()
     {
-        last_error_ = "联机战斗模块尚未接入";
+        if (is_host_)
+        {
+            last_error_ = "主机战斗模块尚未接入";
+            return;
+        }
+
+        if (!CanAct())
+        {
+            last_error_ = "当前不能结束回合";
+            return;
+        }
+
+        network_.Send(MakeMessage(
+            MessageType::kEndTurn,
+            {{"player_id", local_player_},
+             {"seq", state_.seq}},
+            state_.seq));
+
+        last_error_.clear();
     }
 
     bool RoomManager::CanAct() const
     {
+        if (is_host_ ||
+            !network_.connected() ||
+            room_.phase != RoomPhase::kInBattle ||
+            state_.phase != Phase::kPlayerTurn ||
+            state_.result != BattleResult::kNone ||
+            state_.active_player != local_player_)
+        {
+            return false;
+        }
+
+        for (const auto &player : state_.players)
+        {
+            if (player.player_id == local_player_)
+            {
+                return player.alive && player.connected;
+            }
+        }
+
         return false;
     }
 

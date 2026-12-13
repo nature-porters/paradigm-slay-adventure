@@ -162,6 +162,11 @@ int main()
     std::string error;
     bool join_received = false;
     uint32_t last_pong = 0;
+    int play_received = 0;
+    int end_turn_received = 0;
+
+    Json play_payload;
+    Json end_turn_payload;
 
     // 模拟主机收到加入房间请求后返回房间信息。
     host.SetMessageHandler([&](const Message &msg)
@@ -199,7 +204,17 @@ int main()
 
         if (msg.type == MessageType::kPong) {
             last_pong = msg.seq;
-        } });
+        }
+    
+    if (msg.type == MessageType::kPlayCard) {
+    ++play_received;
+    play_payload = Json::parse(msg.payload);
+}
+
+if (msg.type == MessageType::kEndTurn) {
+    ++end_turn_received;
+    end_turn_payload = Json::parse(msg.payload);
+} });
 
     // 1. 建立真实 TCP 连接。
     bool hosted = host.Host(0, &error);
@@ -265,6 +280,80 @@ int main()
     Check(GameStateCodec::Encode(client.state()) ==
               GameStateCodec::Encode(initial),
           "Complete initial state synchronized");
+
+    // 客机操作请求专项测试。
+
+    Check(client.CanAct(),
+          "Client can act during own turn");
+
+    client.SubmitPlayCard(101, 0, kNoPlayer);
+
+    Check(WaitUntil(host, client, [&]
+                    { return play_received == 1; }),
+          "Host receives PLAY_CARD request");
+
+    Check(play_payload == Json({{"player_id", 1},
+                                {"card_instance_id", 101},
+                                {"target_enemy_id", 0},
+                                {"target_player_id", kNoPlayer},
+                                {"seq", 1}}),
+          "PLAY_CARD payload is correct");
+
+    Check(GameStateCodec::Encode(client.state()) ==
+              GameStateCodec::Encode(initial),
+          "Playing card does not modify local state");
+
+    client.SubmitEndTurn();
+
+    Check(WaitUntil(host, client, [&]
+                    { return end_turn_received == 1; }),
+          "Host receives END_TURN request");
+
+    Check(end_turn_payload == Json({{"player_id", 1},
+                                    {"seq", 1}}),
+          "END_TURN payload is correct");
+
+    Check(GameStateCodec::Encode(client.state()) ==
+              GameStateCodec::Encode(initial),
+          "Ending turn does not modify local state");
+
+    // 模拟轮到主机行动。
+    GameState host_turn = initial;
+    host_turn.active_player = 0;
+
+    SendState(host, host_turn);
+
+    Check(WaitUntil(host, client, [&]
+                    { return client.state().active_player == 0; }),
+          "Host turn synchronized");
+
+    Check(!client.CanAct(),
+          "Client cannot act during host turn");
+
+    client.SubmitPlayCard(101, 0, kNoPlayer);
+
+    Check(client.LastError() == "当前不能出牌",
+          "Out-of-turn card request blocked");
+
+    client.SubmitEndTurn();
+
+    Check(client.LastError() == "当前不能结束回合",
+          "Out-of-turn end turn blocked");
+
+    Check(FlushMessages(host, client, 2001, last_pong) &&
+              play_received == 1 &&
+              end_turn_received == 1,
+          "Blocked actions are not transmitted");
+
+    // 恢复初始状态，继续原有测试。
+    SendState(host, initial);
+
+    Check(WaitUntil(host, client, [&]
+                    { return client.state().active_player == 1; }),
+          "Client turn restored");
+
+    Check(client.CanAct(),
+          "Client can act again");
 
     // 4. 模拟主机完成一次出牌结算。
     GameState updated = initial;
