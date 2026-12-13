@@ -3,12 +3,5 @@
 ################################################################################
 
 /.vs
-/tests
-
-# 编译产物与测试临时文件
-*.exe
-run_save_test.json
-
-# VS 本地 IntelliSense 配置（自动生成）
-CppProperties.json
-/Classes
+/out/build/x64-Debug
+/build
