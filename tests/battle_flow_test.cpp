@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：tests/battle_flow_test.cpp
 // 用途：A 的端到端测试 —— 用测试替身（tests/stubs_cards.cpp）跑完整一局。
 //
@@ -121,7 +121,11 @@ int main() {
   using namespace ccg;
 
   CardManager cards;
-  cards.LoadFromJson("", nullptr);
+  std::string load_error;
+  if (!cards.LoadFromJson("Resources/data/cards.json", &load_error)) {
+      std::printf("[X ] 加载 cards.json 失败：%s\n", load_error.c_str());
+      return 1;
+  }
 
   // ---------------------------------------------------------------------------
   // 1. 开局 + 出牌 + 能量不足 + 结束回合 + 胜利

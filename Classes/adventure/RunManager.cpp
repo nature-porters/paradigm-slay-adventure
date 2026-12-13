@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/adventure/RunManager.cpp
 // 负责人：C
 //
@@ -13,7 +13,7 @@
 
 #include "cards/Character.h"  // CharacterDatabase / CharacterDef 完整定义
 
-#include <json.hpp>
+#include <nlohmann_json/json.hpp>
 
 namespace ccg {
 

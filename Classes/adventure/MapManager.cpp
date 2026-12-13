@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/adventure/MapManager.cpp
 // 负责人：C
 //
@@ -22,7 +22,7 @@
 // 本仓库把 nlohmann/json 单头文件放在 third_party/nlohmann_json/json.hpp，
 // 所以这里 include <json.hpp>，编译时加 -I third_party/nlohmann_json。
 // 若以后把目录改成标准的 third_party/nlohmann/，请改回 <nlohmann/json.hpp>。
-#include <json.hpp>
+#include <nlohmann_json/json.hpp>
 
 namespace ccg {
 

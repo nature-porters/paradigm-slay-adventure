@@ -2,15 +2,19 @@
 # 此 .gitignore 文件已由 Microsoft(R) Visual Studio 自动创建。
 ################################################################################
 
-/.vs
-/out/build/x64-Debug
-/build
-
-# 编译产物与测试临时文件
+/.vs/
+/build/
+/out/
+/Debug/
+/Release/
+/bin/
+/obj/
+/dist/
+*.obj
+*.pdb
+*.ilk
 *.exe
-run_save_test.json
-
-# VS 本地 IntelliSense 配置（自动生成）
+*.log
 CppProperties.json
 
 
