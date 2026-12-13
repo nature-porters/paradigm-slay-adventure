@@ -1,11 +1,11 @@
-// =============================================================================
-// ÎÄ¼ş£ºClasses/cards/CardEffect.cpp
-// ¸ºÔğÈË£ºB
+ï»¿// =============================================================================
+// æ–‡ä»¶ï¼šClasses/cards/CardEffect.cpp
+// è´Ÿè´£äººï¼šB
 //
-// 7 ÖÖ¿¨ÅÆĞ§¹ûµÄÊµÏÖ¡£
+// 7 ç§å¡ç‰Œæ•ˆæœçš„å®ç°ã€‚
 //
-// ºËĞÄ¹æÔò£ºĞ§¹û²»ÄÜÖ±½Ó¸Ä Player/Enemy£¬Ö»ÄÜµ÷ÓÃ BattleContext µÄ·½·¨¡£
-// ÕâÑùÉËº¦¹«Ê½Ö»ÓĞÒ»·İ£¨ÔÚ DamageCalc.h Àï£©£¬²»»áÃ¿ÕÅ¿¨¸÷Ğ´Ò»±é¡£
+// æ ¸å¿ƒè§„åˆ™ï¼šæ•ˆæœä¸èƒ½ç›´æ¥æ”¹ Player/Enemyï¼Œåªèƒ½è°ƒç”¨ BattleContext çš„æ–¹æ³•ã€‚
+// è¿™æ ·ä¼¤å®³å…¬å¼åªæœ‰ä¸€ä»½ï¼ˆåœ¨ DamageCalc.h é‡Œï¼‰ï¼Œä¸ä¼šæ¯å¼ å¡å„å†™ä¸€éã€‚
 // =============================================================================
 #include "cards/CardEffect.h"
 #include <memory>
@@ -14,50 +14,50 @@
 namespace ccg {
 
     // ---------------------------------------------------------------------------
-    // Ö±½ÓÉËº¦
+    // ç›´æ¥ä¼¤å®³
     // ---------------------------------------------------------------------------
     void DamageEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
-        // target.enemy_id Îª -1 Ê±ÓÉ BattleManager Ğ£Ñé½×¶ÎÀ¹ÏÂ£¬ÕâÀï²»ÖØ¸´ÅĞ¶Ï¡£
+        // target.enemy_id ä¸º -1 æ—¶ç”± BattleManager æ ¡éªŒé˜¶æ®µæ‹¦ä¸‹ï¼Œè¿™é‡Œä¸é‡å¤åˆ¤æ–­ã€‚
         ctx.DealDamageToEnemy(owner_id, target.enemy_id, amount_, times_);
     }
 
     std::string DamageEffect::Describe() const {
-        std::string out = "Ôì³É " + std::to_string(amount_) + " µãÉËº¦";
+        std::string out = "é€ æˆ " + std::to_string(amount_) + " ç‚¹ä¼¤å®³";
         if (times_ > 1) {
-            out += " ¡Á" + std::to_string(times_) + " ¶Î";
+            out += " Ã—" + std::to_string(times_) + " æ®µ";
         }
         return out;
     }
 
     // ---------------------------------------------------------------------------
-    // »¤¶Ü
+    // æŠ¤ç›¾
     // ---------------------------------------------------------------------------
     void BlockEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
-        (void)target;  // »¤¶ÜÓÀÔ¶¼Ó¸ø×Ô¼º£¬²»ĞèÒªÄ¿±ê
+        (void)target;  // æŠ¤ç›¾æ°¸è¿œåŠ ç»™è‡ªå·±ï¼Œä¸éœ€è¦ç›®æ ‡
         ctx.GainBlock(owner_id, amount_);
     }
 
     std::string BlockEffect::Describe() const {
-        return "»ñµÃ " + std::to_string(amount_) + " µã»¤¶Ü";
+        return "è·å¾— " + std::to_string(amount_) + " ç‚¹æŠ¤ç›¾";
     }
 
     // ---------------------------------------------------------------------------
-    // ÖĞ¶¾
+    // ä¸­æ¯’
     // ---------------------------------------------------------------------------
     void PoisonEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
-        (void)owner_id;  // ÖĞ¶¾²»¹ØĞÄË­Ê©¼ÓµÄ£¬Ö»¹ØĞÄ²ãÊı
+        (void)owner_id;  // ä¸­æ¯’ä¸å…³å¿ƒè°æ–½åŠ çš„ï¼Œåªå…³å¿ƒå±‚æ•°
         ctx.ApplyStatusToEnemy(target.enemy_id, "poison", stacks_);
     }
 
     std::string PoisonEffect::Describe() const {
-        return "Ê©¼Ó " + std::to_string(stacks_) + " ²ãÖĞ¶¾";
+        return "æ–½åŠ  " + std::to_string(stacks_) + " å±‚ä¸­æ¯’";
     }
 
     // ---------------------------------------------------------------------------
-    // ³éÅÆ
+    // æŠ½ç‰Œ
     // ---------------------------------------------------------------------------
     void DrawEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
@@ -66,11 +66,11 @@ namespace ccg {
     }
 
     std::string DrawEffect::Describe() const {
-        return "³é " + std::to_string(count_) + " ÕÅÅÆ";
+        return "æŠ½ " + std::to_string(count_) + " å¼ ç‰Œ";
     }
 
     // ---------------------------------------------------------------------------
-    // ÄÜÁ¿
+    // èƒ½é‡
     // ---------------------------------------------------------------------------
     void EnergyEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
@@ -79,29 +79,29 @@ namespace ccg {
     }
 
     std::string EnergyEffect::Describe() const {
-        return "»ñµÃ " + std::to_string(amount_) + " µãÄÜÁ¿";
+        return "è·å¾— " + std::to_string(amount_) + " ç‚¹èƒ½é‡";
     }
 
     // ---------------------------------------------------------------------------
-    // ÖÎÁÆ
+    // æ²»ç–—
     // ---------------------------------------------------------------------------
     void HealEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
         (void)owner_id;
-        // ÖÎÁÆµÄÄ¿±êÊÇÍæ¼Ò£»Èç¹ûÃ»Ö¸¶¨¾ÍÄ¬ÈÏ×Ô¼º
+        // æ²»ç–—çš„ç›®æ ‡æ˜¯ç©å®¶ï¼›å¦‚æœæ²¡æŒ‡å®šå°±é»˜è®¤è‡ªå·±
         const int who = (target.player_id == kNoPlayer) ? owner_id : target.player_id;
         ctx.HealPlayer(who, amount_);
     }
 
     std::string HealEffect::Describe() const {
-        return "»Ø¸´ " + std::to_string(amount_) + " µãÉúÃü";
+        return "å›å¤ " + std::to_string(amount_) + " ç‚¹ç”Ÿå‘½";
     }
 
     // ---------------------------------------------------------------------------
-    // Òı±¬£ºÏûºÄÄ¿±êÈ«²¿ÖĞ¶¾²ãÊı£¬Ã¿²ãÔì³É per_stack ÉËº¦
+    // å¼•çˆ†ï¼šæ¶ˆè€—ç›®æ ‡å…¨éƒ¨ä¸­æ¯’å±‚æ•°ï¼Œæ¯å±‚é€ æˆ per_stack ä¼¤å®³
     //
-    // ÕâÊÇ¶¾ÈĞµÄ×¨Êô»úÖÆ£¬Ò²ÊÇÑéÊÕÏî R1 ÒªÑİÊ¾µÄ¶«Î÷¡£
-    // Ë³ĞòºÜÖØÒª£ºÏÈÈ¡²ãÊı£¨´ËÊ±¶¾ÒÑ¾­±»Çåµô£©£¬ÔÙ°´²ãÊı½áËãÉËº¦¡£
+    // è¿™æ˜¯æ¯’åˆƒçš„ä¸“å±æœºåˆ¶ï¼Œä¹Ÿæ˜¯éªŒæ”¶é¡¹ R1 è¦æ¼”ç¤ºçš„ä¸œè¥¿ã€‚
+    // é¡ºåºå¾ˆé‡è¦ï¼šå…ˆå–å±‚æ•°ï¼ˆæ­¤æ—¶æ¯’å·²ç»è¢«æ¸…æ‰ï¼‰ï¼Œå†æŒ‰å±‚æ•°ç»“ç®—ä¼¤å®³ã€‚
     // ---------------------------------------------------------------------------
     void ConsumePoisonEffect::Execute(BattleContext& ctx, int owner_id,
         const CardTarget& target) const {
@@ -112,10 +112,10 @@ namespace ccg {
     }
 
     std::string ConsumePoisonEffect::Describe() const {
-        return "ÏûºÄÄ¿±êÈ«²¿ÖĞ¶¾£¬Ã¿²ãÔì³É " + std::to_string(per_stack_) + " µãÉËº¦";
+        return "æ¶ˆè€—ç›®æ ‡å…¨éƒ¨ä¸­æ¯’ï¼Œæ¯å±‚é€ æˆ " + std::to_string(per_stack_) + " ç‚¹ä¼¤å®³";
     }
 
-    // Éî¿½±´¸÷ÖÖ¿¨ÅÆĞ§¹û
+    // æ·±æ‹·è´å„ç§å¡ç‰Œæ•ˆæœ
 
     std::unique_ptr<CardEffect> DamageEffect::Clone() const {
         return std::make_unique<DamageEffect>(amount_, times_);

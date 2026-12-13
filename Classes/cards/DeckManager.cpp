@@ -1,4 +1,4 @@
-
+ï»¿
 #include "cards/DeckManager.h"
 
 #include <algorithm>
@@ -10,26 +10,26 @@
 
 namespace ccg {
 
-    // ³õÊ¼»¯ÅÆ¶Ñ
+    // åˆå§‹åŒ–ç‰Œå †
     void DeckManager::Init(const std::vector<CardDefId>& deck,
         CardManager& cards, Rng& rng) {
-        // 1. Çå¿ÕÖ®Ç°µÄÅÆ¶Ñ
+        // 1. æ¸…ç©ºä¹‹å‰çš„ç‰Œå †
         draw_.clear();
         hand_.clear();
         discard_.clear();
         exhaust_.clear();
 
-        // 2. ±£´æÍâ²¿¶ÔÏóµÄµØÖ·£¨²»¸ºÔğÊÍ·Å£©
+        // 2. ä¿å­˜å¤–éƒ¨å¯¹è±¡çš„åœ°å€ï¼ˆä¸è´Ÿè´£é‡Šæ”¾ï¼‰
         cards_ = &cards;
         rng_ = &rng;
 
-        // 3. ÖØÖÃÊµÀı±àºÅ
+        // 3. é‡ç½®å®ä¾‹ç¼–å·
         next_instance_id_ = 1;
 
-        // 4. ¼ì²éËùÓĞ¿¨ÅÆ¶¨ÒåÊÇ·ñ´æÔÚ
+        // 4. æ£€æŸ¥æ‰€æœ‰å¡ç‰Œå®šä¹‰æ˜¯å¦å­˜åœ¨
         for (const auto& id : deck) {
             if (cards.GetPrototype(id) == nullptr) {
-                // ÓĞ¿¨ÅÆ¶¨Òå²»´æÔÚ£¬³õÊ¼»¯Ê§°Ü
+                // æœ‰å¡ç‰Œå®šä¹‰ä¸å­˜åœ¨ï¼Œåˆå§‹åŒ–å¤±è´¥
                 draw_.clear();
                 cards_ = nullptr;
                 rng_ = nullptr;
@@ -37,7 +37,7 @@ namespace ccg {
             }
         }
 
-        // 5. ¸ù¾İ¿¨ÅÆ¶¨Òå´´½¨¾ßÌåÊµÀı
+        // 5. æ ¹æ®å¡ç‰Œå®šä¹‰åˆ›å»ºå…·ä½“å®ä¾‹
         for (const auto& id : deck) {
             CardInstance instance;
 
@@ -48,19 +48,19 @@ namespace ccg {
             draw_.push_back(instance);
         }
 
-        // 6. Ï´ÂÒ³õÊ¼ÅÆ¶Ñ
+        // 6. æ´—ä¹±åˆå§‹ç‰Œå †
         rng_->Shuffle(draw_);
     }
 
 
-    // ³éÈ¡Ö¸¶¨ÊıÁ¿µÄÅÆ
+    // æŠ½å–æŒ‡å®šæ•°é‡çš„ç‰Œ
     bool DeckManager::Draw(int count) {
-        // ³éÈ¡ÊıÁ¿Ğ¡ÓÚµÈÓÚ 0£¬²»ĞèÒª²Ù×÷
+        // æŠ½å–æ•°é‡å°äºç­‰äº 0ï¼Œä¸éœ€è¦æ“ä½œ
         if (count <= 0) {
             return true;
         }
 
-        // ÉĞÎ´³õÊ¼»¯£¬ÎŞ·¨³éÅÆ
+        // å°šæœªåˆå§‹åŒ–ï¼Œæ— æ³•æŠ½ç‰Œ
         if (cards_ == nullptr || rng_ == nullptr) {
             return false;
         }
@@ -68,12 +68,12 @@ namespace ccg {
         int drawn = 0;
 
         while (drawn < count) {
-            // 1. ¼ì²éÊÖÅÆÉÏÏŞ
+            // 1. æ£€æŸ¥æ‰‹ç‰Œä¸Šé™
             if (static_cast<int>(hand_.size()) >= kHandLimit) {
                 break;
             }
 
-            // 2. ³éÅÆ¶ÑÎª¿ÕÊ±£¬³¢ÊÔ½«ÆúÅÆ¶ÑÏ´»Ø³éÅÆ¶Ñ
+            // 2. æŠ½ç‰Œå †ä¸ºç©ºæ—¶ï¼Œå°è¯•å°†å¼ƒç‰Œå †æ´—å›æŠ½ç‰Œå †
             if (draw_.empty()) {
                 if (discard_.empty()) {
                     break;
@@ -82,26 +82,26 @@ namespace ccg {
                 ShuffleDiscardIntoDraw();
             }
 
-            // 3. Èç¹ûÈÔÈ»Ã»ÓĞÅÆ£¬Í£Ö¹³éÈ¡
+            // 3. å¦‚æœä»ç„¶æ²¡æœ‰ç‰Œï¼Œåœæ­¢æŠ½å–
             if (draw_.empty()) {
                 break;
             }
 
-            // 4. È¡³ö³éÅÆ¶Ñ¶¥²¿µÄÅÆ£¨ÏÂ±ê 0£©
+            // 4. å–å‡ºæŠ½ç‰Œå †é¡¶éƒ¨çš„ç‰Œï¼ˆä¸‹æ ‡ 0ï¼‰
             hand_.push_back(draw_.front());
 
-            // 5. ´Ó³éÅÆ¶ÑÖĞÒÆ³ıÕâÕÅÅÆ
+            // 5. ä»æŠ½ç‰Œå †ä¸­ç§»é™¤è¿™å¼ ç‰Œ
             draw_.erase(draw_.begin());
 
             ++drawn;
         }
 
-        // ³éÈ¡ÊıÁ¿²»×ãÊ±·µ»Ø false
+        // æŠ½å–æ•°é‡ä¸è¶³æ—¶è¿”å› false
         return drawn == count;
     }
 
 
-    // »ØºÏ½áÊø£¬½«ËùÓĞÊÖÅÆ·ÅÈëÆúÅÆ¶Ñ
+    // å›åˆç»“æŸï¼Œå°†æ‰€æœ‰æ‰‹ç‰Œæ”¾å…¥å¼ƒç‰Œå †
     void DeckManager::DiscardHand() {
         discard_.insert(discard_.end(), hand_.begin(), hand_.end());
 
@@ -109,7 +109,7 @@ namespace ccg {
     }
 
 
-    // ½«Ö¸¶¨ÊÖÅÆ·ÅÈëÆúÅÆ¶Ñ
+    // å°†æŒ‡å®šæ‰‹ç‰Œæ”¾å…¥å¼ƒç‰Œå †
     bool DeckManager::Discard(int instance_id) {
         auto it = std::find_if(
             hand_.begin(), hand_.end(),
@@ -118,22 +118,22 @@ namespace ccg {
             }
         );
 
-        // Ã»ÕÒµ½ÕâÕÅÅÆ
+        // æ²¡æ‰¾åˆ°è¿™å¼ ç‰Œ
         if (it == hand_.end()) {
             return false;
         }
 
-        // ÒÆ¶¯µ½ÆúÅÆ¶Ñ
+        // ç§»åŠ¨åˆ°å¼ƒç‰Œå †
         discard_.push_back(*it);
 
-        // ´ÓÊÖÅÆÖĞÉ¾³ı
+        // ä»æ‰‹ç‰Œä¸­åˆ é™¤
         hand_.erase(it);
 
         return true;
     }
 
 
-    // ½«Ö¸¶¨ÊÖÅÆ·ÅÈëÏûºÄ¶Ñ
+    // å°†æŒ‡å®šæ‰‹ç‰Œæ”¾å…¥æ¶ˆè€—å †
     bool DeckManager::Exhaust(int instance_id) {
         auto it = std::find_if(
             hand_.begin(), hand_.end(),
@@ -153,7 +153,7 @@ namespace ccg {
     }
 
 
-    // ´ÓÊÖÅÆÖĞÖ±½ÓÒÆ³ıÖ¸¶¨¿¨ÅÆ£¬²»½øÈëÆäËûÅÆ¶Ñ
+    // ä»æ‰‹ç‰Œä¸­ç›´æ¥ç§»é™¤æŒ‡å®šå¡ç‰Œï¼Œä¸è¿›å…¥å…¶ä»–ç‰Œå †
     bool DeckManager::RemoveFromHand(int instance_id) {
         auto it = std::find_if(
             hand_.begin(), hand_.end(),
@@ -172,7 +172,7 @@ namespace ccg {
     }
 
 
-    // ÔÚÊÖÅÆÖĞ²éÕÒÖ¸¶¨ÊµÀı
+    // åœ¨æ‰‹ç‰Œä¸­æŸ¥æ‰¾æŒ‡å®šå®ä¾‹
     bool DeckManager::FindInHand(int instance_id,
         CardInstance* out) const {
         auto it = std::find_if(
@@ -186,7 +186,7 @@ namespace ccg {
             return false;
         }
 
-        // Èç¹ûµ÷ÓÃ·½Ìá¹©ÁËÊä³öÖ¸Õë£¬¾Í¸´ÖÆ¿¨ÅÆÊµÀı
+        // å¦‚æœè°ƒç”¨æ–¹æä¾›äº†è¾“å‡ºæŒ‡é’ˆï¼Œå°±å¤åˆ¶å¡ç‰Œå®ä¾‹
         if (out != nullptr) {
             *out = *it;
         }
@@ -195,25 +195,25 @@ namespace ccg {
     }
 
 
-    // ½«ÆúÅÆ¶ÑÏ´»Ø³éÅÆ¶Ñ
+    // å°†å¼ƒç‰Œå †æ´—å›æŠ½ç‰Œå †
     void DeckManager::ShuffleDiscardIntoDraw() {
-        // Ã»ÓĞÆúÅÆÊ±£¬²»ĞèÒªÏ´ÅÆ
+        // æ²¡æœ‰å¼ƒç‰Œæ—¶ï¼Œä¸éœ€è¦æ´—ç‰Œ
         if (discard_.empty()) {
             return;
         }
 
-        // Ã»ÓĞËæ»úÊıÉú³ÉÆ÷£¬ÎŞ·¨Ö´ĞĞÏ´ÅÆ
+        // æ²¡æœ‰éšæœºæ•°ç”Ÿæˆå™¨ï¼Œæ— æ³•æ‰§è¡Œæ´—ç‰Œ
         if (rng_ == nullptr) {
             return;
         }
 
-        // ½«ÆúÅÆ¶ÑÖĞµÄËùÓĞÅÆÒÆ¶¯µ½³éÅÆ¶Ñ
+        // å°†å¼ƒç‰Œå †ä¸­çš„æ‰€æœ‰ç‰Œç§»åŠ¨åˆ°æŠ½ç‰Œå †
         draw_.insert(draw_.end(), discard_.begin(), discard_.end());
 
-        // Çå¿ÕÆúÅÆ¶Ñ
+        // æ¸…ç©ºå¼ƒç‰Œå †
         discard_.clear();
 
-        // Ê¹ÓÃÍâ²¿Ëæ»úÊıÉú³ÉÆ÷Ï´ÅÆ
+        // ä½¿ç”¨å¤–éƒ¨éšæœºæ•°ç”Ÿæˆå™¨æ´—ç‰Œ
         rng_->Shuffle(draw_);
     }
 

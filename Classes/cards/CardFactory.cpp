@@ -1,15 +1,15 @@
-
+ï»¿
 #include "cards/CardFactory.h"
 
 namespace ccg {
 
     // ============================================================
-    // ¸ù¾İ EffectDef ´´½¨¾ßÌåµÄ¿¨ÅÆĞ§¹û¶ÔÏó
+    // æ ¹æ® EffectDef åˆ›å»ºå…·ä½“çš„å¡ç‰Œæ•ˆæœå¯¹è±¡
     // ============================================================
     std::unique_ptr<CardEffect> CardFactory::CreateEffect(
         const EffectDef& def) {
 
-        // ¸ù¾İ kind ÅĞ¶ÏÓ¦¸Ã´´½¨ÄÄÒ»ÖÖĞ§¹û
+        // æ ¹æ® kind åˆ¤æ–­åº”è¯¥åˆ›å»ºå“ªä¸€ç§æ•ˆæœ
         if (def.kind == "damage") {
             return std::make_unique<DamageEffect>(
                 def.amount, def.times
@@ -23,14 +23,14 @@ namespace ccg {
         }
 
         if (def.kind == "apply_status") {
-            // Ä¿Ç°Ö»ÊµÏÖÁËÖĞ¶¾Ğ§¹û
+            // ç›®å‰åªå®ç°äº†ä¸­æ¯’æ•ˆæœ
             if (def.status == "poison") {
                 return std::make_unique<PoisonEffect>(
                     def.stacks
                 );
             }
 
-            // ²»Ö§³ÖµÄ×´Ì¬ÀàĞÍ
+            // ä¸æ”¯æŒçš„çŠ¶æ€ç±»å‹
             return nullptr;
         }
 
@@ -53,7 +53,7 @@ namespace ccg {
         }
 
         if (def.kind == "consume_status") {
-            // Ä¿Ç°Ö»Ö§³ÖÏûºÄÖĞ¶¾²ãÊı
+            // ç›®å‰åªæ”¯æŒæ¶ˆè€—ä¸­æ¯’å±‚æ•°
             if (def.status == "poison") {
                 return std::make_unique<ConsumePoisonEffect>(
                     def.per_stack
@@ -63,20 +63,20 @@ namespace ccg {
             return nullptr;
         }
 
-        // Óöµ½Î´ÖªĞ§¹ûÀàĞÍ
+        // é‡åˆ°æœªçŸ¥æ•ˆæœç±»å‹
         return nullptr;
     }
 
 
     // ============================================================
-    // ¸ù¾İ CardDef ´´½¨ÍêÕûµÄ¿¨ÅÆ¶ÔÏó
+    // æ ¹æ® CardDef åˆ›å»ºå®Œæ•´çš„å¡ç‰Œå¯¹è±¡
     // ============================================================
     std::unique_ptr<Card> CardFactory::CreateCard(
         const CardDef& def) {
 
         std::unique_ptr<Card> card;
 
-        // 1. ¸ù¾İ¿¨ÅÆÀàĞÍ´´½¨¶ÔÓ¦µÄ¿¨ÅÆ¶ÔÏó
+        // 1. æ ¹æ®å¡ç‰Œç±»å‹åˆ›å»ºå¯¹åº”çš„å¡ç‰Œå¯¹è±¡
         switch (def.type) {
 
         case CardType::kAttack:
@@ -118,8 +118,8 @@ namespace ccg {
             );
             break;
 
-            // ×´Ì¬ÅÆºÍ×çÖäÅÆÃ»ÓĞ×¨ÃÅµÄ×ÓÀà£¬
-            // Ö±½ÓÊ¹ÓÃ Card »ùÀà¼´¿É¡£
+            // çŠ¶æ€ç‰Œå’Œè¯…å’’ç‰Œæ²¡æœ‰ä¸“é—¨çš„å­ç±»ï¼Œ
+            // ç›´æ¥ä½¿ç”¨ Card åŸºç±»å³å¯ã€‚
         case CardType::kStatus:
         case CardType::kCurse:
             card = std::make_unique<Card>(
@@ -135,27 +135,27 @@ namespace ccg {
             break;
 
         default:
-            // Î´Öª¿¨ÅÆÀàĞÍ
+            // æœªçŸ¥å¡ç‰Œç±»å‹
             return nullptr;
         }
 
-        // 2. ¸ù¾İÅäÖÃÖğ¸ö´´½¨Ğ§¹û¶ÔÏó
+        // 2. æ ¹æ®é…ç½®é€ä¸ªåˆ›å»ºæ•ˆæœå¯¹è±¡
         for (const auto& effect_def : def.effects) {
 
             std::unique_ptr<CardEffect> effect =
                 CreateEffect(effect_def);
 
-            // Ö»ÒªÓĞÒ»¸öĞ§¹ûÎŞ·¨´´½¨£¬
-            // ÕûÕÅ¿¨ÅÆ¾Í´´½¨Ê§°Ü¡£
+            // åªè¦æœ‰ä¸€ä¸ªæ•ˆæœæ— æ³•åˆ›å»ºï¼Œ
+            // æ•´å¼ å¡ç‰Œå°±åˆ›å»ºå¤±è´¥ã€‚
             if (effect == nullptr) {
                 return nullptr;
             }
 
-            // ½«Ğ§¹ûÌí¼Óµ½¿¨ÅÆÖĞ
+            // å°†æ•ˆæœæ·»åŠ åˆ°å¡ç‰Œä¸­
             card->AddEffect(std::move(effect));
         }
 
-        // 3. ·µ»Ø´´½¨Íê³ÉµÄ¿¨ÅÆ
+        // 3. è¿”å›åˆ›å»ºå®Œæˆçš„å¡ç‰Œ
         return card;
     }
 
