@@ -1,0 +1,106 @@
+﻿// =============================================================================
+// 文件：Classes/adventure/RunManager.h
+// 模块：adventure（单机一局的流程）
+// 所有者：C
+// 消费者：D 的 CharacterSelectScene / MapScene / RewardScene / ResultScene
+//
+// 这是计划文档里缺的一块：没有它，单机只是"一场接一场战斗"，
+// 没有进度、没有分支、没有结算。
+//
+// 一局冒险（Run）的生命周期：
+//   StartNewRun -> 循环（选节点 -> 战斗/休息/宝箱 -> 奖励）-> Boss -> 结算
+//
+// RunState 是这一局的全部可存档状态，必须能整体序列化。
+// =============================================================================
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "adventure/EventManager.h"
+#include "adventure/MapManager.h"
+#include "adventure/RewardManager.h"
+#include "battle/BattleManager.h"
+#include "common/Types.h"
+
+namespace ccg {
+
+class CharacterDatabase;  // 角色定义，定义在 cards/Character.h
+
+// 一局冒险的完整状态。存档 = 这个结构体的 JSON。
+struct RunState {
+  uint64_t seed = 0;
+  CharacterId character;
+  int hp = 1;
+  int max_hp = 1;
+  int max_energy = kBaseEnergy;
+
+  std::vector<CardDefId> deck;     // 战后选牌会追加到这里
+  std::vector<RelicDefId> relics;  // 已获得的遗物
+
+  std::string map_id;
+  int current_node = 0;
+  std::vector<int> visited;  // 走过的节点，地图界面用来置灰
+  int floor = 0;             // 已推进的层数
+
+  bool finished = false;
+  bool victory = false;
+};
+
+class RunManager {
+ public:
+  // 角色数据库由外部持有，生命周期长于本对象。
+  explicit RunManager(const CharacterDatabase& characters);
+
+  // 开新局：按角色初始牌组/遗物/血量初始化，落在地图起点。
+  bool StartNewRun(const CharacterId& character, uint64_t seed,
+                   std::string* error);
+
+  // 当前节点能去的下一批节点。空表示已到终点。
+  std::vector<int> ReachableNodes() const;
+
+  // 进入一个节点：校验是否可达，推进 floor，标记 visited。
+  // 失败时 error 说明原因（不可达/已结束/不存在）。
+  bool EnterNode(int node_id, std::string* error);
+
+  NodeType current_node_type() const;
+
+  // 把当前节点拼成一场单机战斗（玩家 0 + 该节点的敌人）。
+  BattleConfig MakeBattleConfig() const;
+
+  // 战斗结束后回写：
+  //   胜利 -> 更新 hp，标记节点已清；
+  //   失败 -> finished = true, victory = false。
+  void ApplyBattleResult(BattleResult result, int remaining_hp);
+
+  // 战后奖励
+  void ApplyCardReward(const CardDefId& card);   // 加入牌组
+  void ApplyRelicReward(const RelicDefId& relic);  // 加入遗物
+
+  // 休息节点：回血或删牌二选一
+  void RestHeal(int amount);
+  bool RestRemoveCard(const CardDefId& card);
+
+  bool finished() const { return run_.finished; }
+  bool victory() const { return run_.victory; }
+  const RunState& run() const { return run_; }
+
+  // 存档：把 RunState 写成 JSON；读档反过来。
+  bool Save(const std::string& path) const;
+  bool Load(const std::string& path);
+
+ private:
+  const CharacterDatabase& characters_;  // 不拥有
+  RunState run_;
+  MapManager map_;
+  RewardManager rewards_;
+  EventManager events_;
+
+  // 遭遇表：encounter_id -> 该遭遇包含的敌人 def_id 列表。
+  // StartNewRun 时从 encounters.json 加载，MakeBattleConfig 用来拼敌人。
+  std::map<EncounterId, std::vector<std::string>> encounters_;
+};
+
+}  // namespace ccg

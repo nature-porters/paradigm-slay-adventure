@@ -1,0 +1,274 @@
+// =============================================================================
+// 文件：Classes/adventure/RunManager.cpp
+// 负责人：C
+//
+// 单机一局（Run）的完整流程：开局 -> 选节点 -> 战斗/休息/宝箱 -> 结算 -> 存档。
+// 依赖：B 的 CharacterDatabase（角色定义）、A 的 BattleConfig/BattleResult。
+// =============================================================================
+#include "adventure/RunManager.h"
+
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "cards/Character.h"  // CharacterDatabase / CharacterDef 完整定义
+
+#include <json.hpp>
+
+namespace ccg {
+
+namespace {
+
+// 数据文件默认路径（相对工作目录）。以后可以改成从配置/启动参数读。
+constexpr const char* kMapPath = "Resources/data/maps/chapter1.json";
+constexpr const char* kEncountersPath = "Resources/data/encounters.json";
+constexpr const char* kRelicsPath = "Resources/data/relics.json";
+constexpr const char* kChapterId = "chapter1";
+
+// 从 encounters.json 读 encounter_id -> 该遭遇的敌人 def_id 列表。
+bool LoadEncounters(const std::string& path,
+                    std::map<EncounterId, std::vector<std::string>>* out) {
+  std::ifstream in(path);
+  if (!in.is_open()) return false;
+  nlohmann::json j;
+  try {
+    in >> j;
+  } catch (const std::exception&) {
+    return false;
+  }
+  out->clear();
+  for (const auto& item : j) {
+    const std::string id = item.value("id", "");
+    (*out)[id] = item.value("enemies", std::vector<std::string>{});
+  }
+  return true;
+}
+
+// 从 relics.json 读全部遗物 id（战后遗物奖励池）。
+bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
+  std::ifstream in(path);
+  if (!in.is_open()) return false;
+  nlohmann::json j;
+  try {
+    in >> j;
+  } catch (const std::exception&) {
+    return false;
+  }
+  out->clear();
+  for (const auto& item : j) {
+    out->push_back(item.value("id", ""));
+  }
+  return true;
+}
+
+}  // namespace
+
+RunManager::RunManager(const CharacterDatabase& characters)
+    : characters_(characters) {}
+
+bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
+                             std::string* error) {
+  auto fail = [&](const std::string& msg) {
+    if (error != nullptr) *error = msg;
+    return false;
+  };
+
+  const CharacterDef* def = characters_.Get(character);
+  if (def == nullptr) {
+    return fail("未知角色: " + character);
+  }
+
+  // 1. 地图：优先 chapter1.json，读不到就按 seed 生成兜底。
+  std::string map_err;
+  if (!map_.LoadFromJson(kMapPath, &map_err)) {
+    map_.Generate(seed);
+  }
+
+  // 2. 遭遇表（MakeBattleConfig 用）+ 遗物池（奖励抽取用）。
+  if (!LoadEncounters(kEncountersPath, &encounters_)) {
+    return fail(std::string("加载遭遇表失败: ") + kEncountersPath);
+  }
+  std::vector<RelicDefId> all_relics;
+  if (!LoadRelicIds(kRelicsPath, &all_relics)) {
+    return fail(std::string("加载遗物失败: ") + kRelicsPath);
+  }
+
+  // 3. 初始化一局状态。
+  run_ = RunState{};
+  run_.seed = seed;
+  run_.character = character;
+  run_.hp = def->max_hp;
+  run_.max_hp = def->max_hp;
+  run_.max_energy = def->max_energy;
+  run_.deck = def->starting_deck;
+  run_.relics = def->starting_relics;
+  run_.map_id = kChapterId;
+  run_.current_node = map_.start_node();
+  run_.floor = 0;
+  run_.finished = false;
+  run_.victory = false;
+
+  // 4. 奖励池：卡池来自角色，遗物池来自全部遗物。
+  rewards_.SetCardPool(def->card_pool);
+  rewards_.SetRelicPool(all_relics);
+
+  return true;
+}
+
+std::vector<int> RunManager::ReachableNodes() const {
+  return map_.Reachable(run_.current_node);
+}
+
+bool RunManager::EnterNode(int node_id, std::string* error) {
+  auto fail = [&](const std::string& msg) {
+    if (error != nullptr) *error = msg;
+    return false;
+  };
+
+  if (run_.finished) return fail("本局已经结束");
+  if (map_.Get(node_id) == nullptr) {
+    return fail("节点不存在: " + std::to_string(node_id));
+  }
+  if (!map_.CanMove(run_.current_node, node_id)) {
+    return fail("节点不可达: " + std::to_string(node_id));
+  }
+
+  run_.current_node = node_id;
+  ++run_.floor;
+  run_.visited.push_back(node_id);
+  map_.MarkVisited(node_id);
+  return true;
+}
+
+NodeType RunManager::current_node_type() const {
+  const MapNode* node = map_.Get(run_.current_node);
+  if (node == nullptr) return NodeType::kBattle;
+  return node->type;
+}
+
+BattleConfig RunManager::MakeBattleConfig() const {
+  BattleConfig config;
+  config.seed = run_.seed;
+
+  PlayerSetup player;
+  player.player_id = 0;
+  player.character = run_.character;
+  player.max_hp = run_.max_hp;
+  player.max_energy = run_.max_energy;
+  player.deck = run_.deck;
+  player.relics = run_.relics;
+  // TODO(doc20)：接口变更后补 player.retain_block = 角色定义的 retain_block。
+  config.players.push_back(player);
+
+  const MapNode* node = map_.Get(run_.current_node);
+  if (node != nullptr && !node->encounter.empty()) {
+    auto it = encounters_.find(node->encounter);
+    if (it != encounters_.end()) {
+      int enemy_id = 0;
+      for (const auto& def_id : it->second) {
+        EnemySetup enemy;
+        enemy.enemy_id = enemy_id++;
+        enemy.def_id = def_id;
+        enemy.max_hp = 0;  // 0 表示用 EnemyDef 里的默认血量
+        // TODO(doc20)：接口变更后补 enemy.def = 内容注册表里的 EnemyDef*。
+        config.enemies.push_back(enemy);
+      }
+    }
+  }
+  return config;
+}
+
+void RunManager::ApplyBattleResult(BattleResult result, int remaining_hp) {
+  run_.hp = remaining_hp;
+  if (run_.hp < 0) run_.hp = 0;
+  if (run_.hp > run_.max_hp) run_.hp = run_.max_hp;
+
+  if (result == BattleResult::kVictory) {
+    // 打赢 Boss 才算通关。
+    if (current_node_type() == NodeType::kBoss) {
+      run_.finished = true;
+      run_.victory = true;
+    }
+  } else if (result == BattleResult::kDefeat) {
+    run_.finished = true;
+    run_.victory = false;
+  }
+}
+
+void RunManager::ApplyCardReward(const CardDefId& card) {
+  rewards_.ApplyCardChoice(&run_, card);
+}
+
+void RunManager::ApplyRelicReward(const RelicDefId& relic) {
+  rewards_.ApplyRelicChoice(&run_, relic);
+}
+
+void RunManager::RestHeal(int amount) {
+  run_.hp += amount;
+  if (run_.hp > run_.max_hp) run_.hp = run_.max_hp;
+}
+
+bool RunManager::RestRemoveCard(const CardDefId& card) {
+  return rewards_.RemoveCard(&run_, card);
+}
+
+bool RunManager::Save(const std::string& path) const {
+  nlohmann::json j;
+  j["seed"] = run_.seed;
+  j["character"] = run_.character;
+  j["hp"] = run_.hp;
+  j["max_hp"] = run_.max_hp;
+  j["max_energy"] = run_.max_energy;
+  j["deck"] = run_.deck;
+  j["relics"] = run_.relics;
+  j["map_id"] = run_.map_id;
+  j["current_node"] = run_.current_node;
+  j["visited"] = run_.visited;
+  j["floor"] = run_.floor;
+  j["finished"] = run_.finished;
+  j["victory"] = run_.victory;
+
+  std::ofstream out(path);
+  if (!out.is_open()) return false;
+  out << j.dump(2);
+  return !out.fail();
+}
+
+bool RunManager::Load(const std::string& path) {
+  std::ifstream in(path);
+  if (!in.is_open()) return false;
+
+  nlohmann::json j;
+  try {
+    in >> j;
+  } catch (const std::exception&) {
+    return false;
+  }
+
+  run_ = RunState{};
+  run_.seed = j.value("seed", uint64_t{0});
+  run_.character = j.value("character", std::string{});
+  run_.hp = j.value("hp", 1);
+  run_.max_hp = j.value("max_hp", 1);
+  run_.max_energy = j.value("max_energy", kBaseEnergy);
+  run_.deck = j.value("deck", std::vector<CardDefId>{});
+  run_.relics = j.value("relics", std::vector<RelicDefId>{});
+  run_.map_id = j.value("map_id", std::string{});
+  run_.current_node = j.value("current_node", 0);
+  run_.visited = j.value("visited", std::vector<int>{});
+  run_.floor = j.value("floor", 0);
+  run_.finished = j.value("finished", false);
+  run_.victory = j.value("victory", false);
+
+  // 重新加载地图并恢复 visited 标记。
+  std::string map_err;
+  if (!map_.LoadFromJson(kMapPath, &map_err)) {
+    map_.Generate(run_.seed);
+  }
+  for (int id : run_.visited) {
+    map_.MarkVisited(id);
+  }
+  return true;
+}
+
+}  // namespace ccg
