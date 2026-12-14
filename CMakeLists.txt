@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.16)
-project(paradigm-slay-adventure LANGUAGES CXX)
+project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
 
@@ -35,6 +35,7 @@ target_include_directories(smoke PRIVATE
 # -----------------------------------------------------------------------------
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
+     list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 
 if (GAME_SOURCES)
   add_library(game_logic STATIC ${GAME_SOURCES})
@@ -126,3 +127,56 @@ foreach(net_test
   add_test(NAME ${net_test} COMMAND ${net_test}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
+
+# -----------------------------------------------------------------------------
+# Cocos2d-x game application
+# -----------------------------------------------------------------------------
+
+set(COCOS2DX_ROOT "" CACHE PATH "Path to Cocos2d-x 3.17.2")
+
+if(COCOS2DX_ROOT)
+
+  if(NOT WIN32)
+    message(FATAL_ERROR "The game entry currently supports Windows only.")
+  endif()
+
+  if(NOT EXISTS "${COCOS2DX_ROOT}/cocos/CMakeLists.txt")
+    message(FATAL_ERROR "Invalid COCOS2DX_ROOT")
+  endif()
+
+  set(COCOS2DX_ROOT_PATH "${COCOS2DX_ROOT}")
+  list(APPEND CMAKE_MODULE_PATH
+       "${COCOS2DX_ROOT_PATH}/cmake/Modules")
+
+  include(CocosBuildSet)
+
+  add_subdirectory(
+    "${COCOS2DX_ROOT_PATH}/cocos"
+    "${ENGINE_BINARY_PATH}/cocos/core"
+  )
+
+  add_executable(paradigm-slay-adventure WIN32
+    Classes/app/AppDelegate.h
+    Classes/app/AppDelegate.cpp
+    Classes/app/main.cpp
+  )
+
+  target_include_directories(paradigm-slay-adventure PRIVATE
+    Classes
+    "${COCOS2DX_ROOT_PATH}/cocos/audio/include"
+  )
+
+  target_link_libraries(paradigm-slay-adventure PRIVATE
+    cocos2d
+  )
+
+  setup_cocos_app_config(paradigm-slay-adventure)
+
+  cocos_copy_target_dll(paradigm-slay-adventure)
+
+  cocos_copy_target_res(paradigm-slay-adventure
+    COPY_TO "$<TARGET_FILE_DIR:paradigm-slay-adventure>/Resources"
+    FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
+  )
+
+endif()
