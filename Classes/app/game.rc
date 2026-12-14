@@ -1,0 +1,57 @@
+// =============================================================================
+// File: Classes/app/game.rc
+// Purpose: Windows resource script.
+//
+// The exe icon and the "Properties -> Details" version info come from here,
+// NOT from cocos2d-x. A project without a .rc file gets the generic blank
+// Windows icon, which is why our exe looked different from the template one.
+//
+// Kept ASCII-only on purpose: rc.exe reads .rc files using the system code
+// page, so non-ASCII comments would turn into mojibake in the version strings.
+// =============================================================================
+
+#include <windows.h>
+
+// Two entries, same file, on purpose:
+//   101        -> lowest icon id, Windows uses it for the exe file icon
+//                 (Explorer / taskbar pinned / "Properties")
+//   GLFW_ICON  -> GLFW looks this name up at window creation and sets it as the
+//                 window icon; cocos2d-x uses GLFW on win32, so without this
+//                 name the running window keeps the generic icon.
+//                 (see glfw3.h: "If the executable has an icon resource named
+//                  GLFW_ICON, it will be set as the initial icon for the window")
+101 ICON "res/game.ico"
+GLFW_ICON ICON "res/game.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Paradigm Slay Adventure\0"
+            VALUE "FileDescription", "Paradigm Slay Adventure\0"
+            VALUE "FileVersion", "1.0.0.0\0"
+            VALUE "InternalName", "paradigm-slay-adventure\0"
+            VALUE "LegalCopyright", "Course project, 2026\0"
+            VALUE "OriginalFilename", "paradigm-slay-adventure.exe\0"
+            VALUE "ProductName", "Paradigm Slay Adventure\0"
+            VALUE "ProductVersion", "1.0.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

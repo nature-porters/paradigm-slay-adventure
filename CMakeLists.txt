@@ -167,10 +167,14 @@ if(COCOS2DX_ROOT)
   )
 
   # 逻辑层（不含 ui/）编成 game_logic 静态库；界面文件依赖引擎，跟 exe 一起编。
+  #
+  # game.rc 必须列进来，否则 exe 没有图标：图标和"属性→详细信息"的版本信息
+  # 都来自这个 Windows 资源脚本，跟 cocos2d-x 无关。
   add_executable(paradigm-slay-adventure WIN32
     Classes/app/AppDelegate.h
     Classes/app/AppDelegate.cpp
     Classes/app/main.cpp
+    Classes/app/game.rc
     ${UI_SOURCES}
   )
 
@@ -202,6 +206,15 @@ if(COCOS2DX_ROOT)
   cocos_copy_target_res(paradigm-slay-adventure
     COPY_TO "$<TARGET_FILE_DIR:paradigm-slay-adventure>/Resources"
     FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
+  )
+
+  # 上面那个函数在「配置阶段」就用 GLOB_RECURSE 把文件清单固定下来了，
+  # 之后新增的图片/JSON 不会进拷贝命令，表现为「明明放进 Resources 了，游戏里没有」。
+  # 这里再补一条整目录同步，每次生成都覆盖一遍，省得每加一张图都要重新 configure。
+  add_custom_command(TARGET paradigm-slay-adventure POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+      "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
+      "$<TARGET_FILE_DIR:paradigm-slay-adventure>/Resources"
   )
 
 endif()
