@@ -35,7 +35,10 @@ target_include_directories(smoke PRIVATE
 # -----------------------------------------------------------------------------
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
-     list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
+
+list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
+list(FILTER GAME_SOURCES EXCLUDE REGEX "/scenes/")
+list(FILTER GAME_SOURCES EXCLUDE REGEX "/ui/")
 
 if (GAME_SOURCES)
   add_library(game_logic STATIC ${GAME_SOURCES} )
@@ -155,11 +158,25 @@ if(COCOS2DX_ROOT)
     "${ENGINE_BINARY_PATH}/cocos/core"
   )
 
-  add_executable(paradigm-slay-adventure WIN32
+  file(GLOB_RECURSE SCENE_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes/scenes/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes/ui/*.cpp"
+  )
+
+add_executable(paradigm-slay-adventure WIN32
     Classes/app/AppDelegate.h
     Classes/app/AppDelegate.cpp
     Classes/app/main.cpp
-  )
+    Classes/app/GameContext.h
+    Classes/app/GameContext.cpp
+    Classes/scenes/SceneManager.cpp
+    Classes/scenes/MainMenuScene.cpp
+    Classes/scenes/CharacterSelectScene.cpp
+    Classes/scenes/MapScene.cpp
+    Classes/ui/MapView.cpp
+    Classes/scenes/BattleScene.cpp
+    ${SCENE_SOURCES}
+)
 
   target_include_directories(paradigm-slay-adventure PRIVATE
     Classes
@@ -168,9 +185,16 @@ if(COCOS2DX_ROOT)
 
   target_link_libraries(paradigm-slay-adventure PRIVATE
     cocos2d
+    game_logic
   )
 
   setup_cocos_app_config(paradigm-slay-adventure)
+
+  set_target_properties(paradigm-slay-adventure PROPERTIES
+  CXX_STANDARD 17
+  CXX_STANDARD_REQUIRED ON
+  CXX_EXTENSIONS OFF
+)
 
   cocos_copy_target_dll(paradigm-slay-adventure)
 

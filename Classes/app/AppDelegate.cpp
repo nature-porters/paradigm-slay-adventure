@@ -1,4 +1,10 @@
 ﻿#include "AppDelegate.h"
+#include "scenes/SceneManager.h"
+#include "scenes/MainMenuScene.h"
+#include "app/GameContext.h"
+#include "scenes/CharacterSelectScene.h"
+#include "scenes/MapScene.h"
+#include "scenes/BattleScene.h"
 
 USING_NS_CC;
 
@@ -40,15 +46,55 @@ bool AppDelegate::applicationDidFinishLaunching()
 
     FileUtils::getInstance()->addSearchPath("Resources");
 
-    auto scene = Scene::create();
+    // 初始化游戏数据
+    std::string error;
 
-    auto background = LayerColor::create(
-        Color4B(0, 0, 0, 255)
+    if (!ccg::GameContext::Get().Initialize(&error))
+    {
+        cocos2d::MessageBox(
+            error.c_str(),
+            "Game Initialization Failed"
+        );
+
+        return false;
+    }
+
+    // 获取场景管理器
+    auto& sceneManager = ccg::SceneManager::Get();
+
+    // 注册主菜单场景
+    sceneManager.Register(
+        ccg::SceneId::kMainMenu,
+        []() -> cocos2d::Scene* {
+            return ccg::MainMenuScene::create();
+        }
     );
 
-    scene->addChild(background);
+    sceneManager.Register(
+        ccg::SceneId::kBattle,
+        []() -> cocos2d::Scene* {
+            return ccg::BattleScene::create();
+        }
+    );
 
-    director->runWithScene(scene);
+    // 注册角色选择场景
+    sceneManager.Register(
+        ccg::SceneId::kCharacterSelect,
+        []() -> cocos2d::Scene* {
+            return ccg::CharacterSelectScene::create();
+        }
+    );
+
+    // 注册地图场景
+    sceneManager.Register(
+        ccg::SceneId::kMap,
+        []() -> cocos2d::Scene* {
+            return ccg::MapScene::create();
+        }
+    );
+
+    // 启动主菜单
+    sceneManager.GoTo(ccg::SceneId::kMainMenu);
 
     return true;
 }

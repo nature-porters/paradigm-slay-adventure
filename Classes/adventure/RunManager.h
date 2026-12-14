@@ -86,6 +86,7 @@ class RunManager {
   bool finished() const { return run_.finished; }
   bool victory() const { return run_.victory; }
   const RunState& run() const { return run_; }
+  const MapManager& map() const { return map_; }
 
   // 存档：把 RunState 写成 JSON；读档反过来。
   bool Save(const std::string& path) const;

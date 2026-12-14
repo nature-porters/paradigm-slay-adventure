@@ -1,0 +1,60 @@
+﻿#pragma once
+
+#include <string>
+#include <cstdint>
+
+#include "cards/Character.h"
+#include "cards/CardManager.h"
+#include "adventure/RunManager.h"
+#include "adventure/RelicManager.h"
+#include "battle/LocalBattleDriver.h"
+
+namespace ccg {
+
+    class GameContext {
+    public:
+        static GameContext& Get();
+
+        // 初始化游戏数据库
+        bool Initialize(std::string* error);
+
+        // 开始一局新的单机冒险
+        bool StartNewRun(
+            const CharacterId& character,
+            uint64_t seed,
+            std::string* error
+        );
+
+        // 开始当前地图节点的战斗
+        bool StartLocalBattle(std::string* error);
+
+        // 获取角色数据库
+        const CharacterDatabase& characters() const;
+
+        // 获取卡牌数据库
+        const CardManager& cards() const;
+
+        // 获取当前冒险管理器
+        RunManager& run();
+
+        // 获取单机战斗驱动
+        IBattleDriver& battle();
+
+        bool initialized() const;
+
+        GameContext(const GameContext&) = delete;
+        GameContext& operator=(const GameContext&) = delete;
+
+    private:
+        GameContext();
+
+        CharacterDatabase characters_;
+        CardManager cards_;
+        RunManager run_manager_;
+        RelicManager relics_;
+        LocalBattleDriver local_battle_;
+
+        bool initialized_ = false;
+    };
+
+} // namespace ccg
