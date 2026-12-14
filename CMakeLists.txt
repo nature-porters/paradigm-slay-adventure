@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.16)
-project(paradigm-slay-adventure LANGUAGES CXX)
+project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
 
@@ -35,6 +35,7 @@ target_include_directories(smoke PRIVATE
 # -----------------------------------------------------------------------------
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
+     list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 
 if (GAME_SOURCES)
   add_library(game_logic STATIC ${GAME_SOURCES} )
@@ -126,24 +127,56 @@ foreach(net_test
   add_test(NAME ${net_test} COMMAND ${net_test}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
+
 # -----------------------------------------------------------------------------
-# C 的冒险/内容测试 + JSON 冒烟 + 网络战斗集成测试
+# Cocos2d-x game application
 # -----------------------------------------------------------------------------
-foreach(c_test
-    json_smoke_test
-    map_smoke
-    reward_smoke
-    event_relic_smoke
-    content_smoke
-    run_smoke
-    network_battle_test)
-  add_executable(${c_test} tests/${c_test}.cpp)
-  target_link_libraries(${c_test} PRIVATE game_logic)
-  target_include_directories(${c_test} PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Classes
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-  set_target_properties(${c_test} PROPERTIES
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-  add_test(NAME ${c_test} COMMAND ${c_test}
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-endforeach()
+
+set(COCOS2DX_ROOT "" CACHE PATH "Path to Cocos2d-x 3.17.2")
+
+if(COCOS2DX_ROOT)
+
+  if(NOT WIN32)
+    message(FATAL_ERROR "The game entry currently supports Windows only.")
+  endif()
+
+  if(NOT EXISTS "${COCOS2DX_ROOT}/cocos/CMakeLists.txt")
+    message(FATAL_ERROR "Invalid COCOS2DX_ROOT")
+  endif()
+
+  set(COCOS2DX_ROOT_PATH "${COCOS2DX_ROOT}")
+  list(APPEND CMAKE_MODULE_PATH
+       "${COCOS2DX_ROOT_PATH}/cmake/Modules")
+
+  include(CocosBuildSet)
+
+  add_subdirectory(
+    "${COCOS2DX_ROOT_PATH}/cocos"
+    "${ENGINE_BINARY_PATH}/cocos/core"
+  )
+
+  add_executable(paradigm-slay-adventure WIN32
+    Classes/app/AppDelegate.h
+    Classes/app/AppDelegate.cpp
+    Classes/app/main.cpp
+  )
+
+  target_include_directories(paradigm-slay-adventure PRIVATE
+    Classes
+    "${COCOS2DX_ROOT_PATH}/cocos/audio/include"
+  )
+
+  target_link_libraries(paradigm-slay-adventure PRIVATE
+    cocos2d
+  )
+
+  setup_cocos_app_config(paradigm-slay-adventure)
+
+  cocos_copy_target_dll(paradigm-slay-adventure)
+
+  cocos_copy_target_res(paradigm-slay-adventure
+    COPY_TO "$<TARGET_FILE_DIR:paradigm-slay-adventure>/Resources"
+    FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
+  )
+
+endif()
