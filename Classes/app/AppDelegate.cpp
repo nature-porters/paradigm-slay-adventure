@@ -1,4 +1,4 @@
-﻿#include "AppDelegate.h"
+#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"

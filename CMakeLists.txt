@@ -36,6 +36,8 @@ target_include_directories(smoke PRIVATE
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
 
+# Cocos 场景及 UI 文件单独编入游戏可执行目标，
+# 避免不依赖 Cocos2d-x 的逻辑层静态库引用引擎头文件。
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/scenes/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/ui/")
@@ -158,25 +160,19 @@ if(COCOS2DX_ROOT)
     "${ENGINE_BINARY_PATH}/cocos/core"
   )
 
-  file(GLOB_RECURSE SCENE_SOURCES CONFIGURE_DEPENDS
+    file(GLOB_RECURSE SCENE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Classes/scenes/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Classes/ui/*.cpp"
   )
 
-add_executable(paradigm-slay-adventure WIN32
+  add_executable(paradigm-slay-adventure WIN32
     Classes/app/AppDelegate.h
     Classes/app/AppDelegate.cpp
     Classes/app/main.cpp
     Classes/app/GameContext.h
     Classes/app/GameContext.cpp
-    Classes/scenes/SceneManager.cpp
-    Classes/scenes/MainMenuScene.cpp
-    Classes/scenes/CharacterSelectScene.cpp
-    Classes/scenes/MapScene.cpp
-    Classes/ui/MapView.cpp
-    Classes/scenes/BattleScene.cpp
     ${SCENE_SOURCES}
-)
+  )
 
   target_include_directories(paradigm-slay-adventure PRIVATE
     Classes
@@ -188,13 +184,20 @@ add_executable(paradigm-slay-adventure WIN32
     game_logic
   )
 
-  setup_cocos_app_config(paradigm-slay-adventure)
+  # 和 battle_flow_test 一样：VS 里 F5 时工作目录设成仓库根，
+  # 这样 FileUtils 能按 "Resources/data/..." 找到内容 JSON。
+  #
+  # CXX_STANDARD 必须显式写 17：cocos 的 CocosBuildSet 会把当前作用域的
+  # 标准压回 C++11，而 common/Types.h 用了 C++17 的 inline constexpr，
+  # 不写就会报 C7525「内联变量至少需要 /std:c++17」。
+    setup_cocos_app_config(paradigm-slay-adventure)
 
   set_target_properties(paradigm-slay-adventure PROPERTIES
-  CXX_STANDARD 17
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-)
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
 
   cocos_copy_target_dll(paradigm-slay-adventure)
 
