@@ -19,7 +19,7 @@ endif()
 #   cmake --build build --config Debug
 #   build\Debug\smoke.exe
 # -----------------------------------------------------------------------------
-add_executable(smoke tests/smoke_main.cpp)
+add_executable(smoke tests/smoke_main.cpp )
 target_include_directories(smoke PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/Classes
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -38,7 +38,7 @@ file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 
 if (GAME_SOURCES)
-  add_library(game_logic STATIC ${GAME_SOURCES})
+  add_library(game_logic STATIC ${GAME_SOURCES} )
   target_include_directories(game_logic PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Classes
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -71,7 +71,7 @@ add_executable(battle_test
   Classes/battle/EnemyAI.cpp
   Classes/battle/StatusEffect.cpp
   Classes/battle/Intent.cpp
-  tests/battle_logic_test.cpp)
+  tests/battle_logic_test.cpp )
 target_include_directories(battle_test PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/Classes
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -92,7 +92,7 @@ add_executable(battle_flow_test
   Classes/cards/CardManager.cpp
   Classes/cards/CardFactory.cpp
   Classes/cards/Character.cpp
-  tests/battle_flow_test.cpp)
+  tests/battle_flow_test.cpp )
 target_include_directories(battle_flow_test PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/Classes
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -117,7 +117,7 @@ foreach(net_test
     game_state_codec_test
     room_manager_test
     network_tcp_test)
-  add_executable(${net_test} tests/${net_test}.cpp)
+  add_executable(${net_test} tests/${net_test}.cpp )
   target_link_libraries(${net_test} PRIVATE game_logic)
   target_include_directories(${net_test} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Classes

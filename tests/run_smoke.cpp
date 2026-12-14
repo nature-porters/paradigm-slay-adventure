@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // RunManager 冒烟测试（C 部分）。
 //
 // 编译（在仓库根目录执行）：
@@ -22,51 +22,6 @@
 #include "adventure/RunManager.h"
 #include "cards/Character.h"
 
-#include <json.hpp>
-
-namespace ccg {
-
-bool CharacterDatabase::LoadFromJson(const std::string& path,
-                                     std::string* error) {
-  std::ifstream in(path);
-  if (!in.is_open()) {
-    if (error) *error = "无法打开角色文件: " + path;
-    return false;
-  }
-  nlohmann::json j;
-  try {
-    in >> j;
-  } catch (const std::exception&) {
-    if (error) *error = "角色 JSON 解析失败";
-    return false;
-  }
-  characters_.clear();
-  for (const auto& item : j) {
-    CharacterDef def;
-    def.id = item.value("id", "");
-    def.name = item.value("name", "");
-    def.mechanic_text = item.value("mechanic_text", "");
-    def.max_hp = item.value("max_hp", 70);
-    def.max_energy = item.value("max_energy", kBaseEnergy);
-    def.retain_block = item.value("retain_block", false);
-    def.starting_deck =
-        item.value("starting_deck", std::vector<CardDefId>{});
-    def.starting_relics =
-        item.value("starting_relics", std::vector<RelicDefId>{});
-    def.card_pool = item.value("card_pool", std::vector<CardDefId>{});
-    characters_.push_back(def);
-  }
-  return true;
-}
-
-const CharacterDef* CharacterDatabase::Get(const CharacterId& id) const {
-  for (const auto& c : characters_) {
-    if (c.id == id) return &c;
-  }
-  return nullptr;
-}
-
-}  // namespace ccg
 
 int main() {
   using namespace ccg;

@@ -17,7 +17,8 @@ $checks = @(
   @{ Name = '源文件编译';     File = 'check_sources.ps1' },
   @{ Name = '基础公式冒烟';   File = 'run_smoke.ps1' },
   @{ Name = '战斗逻辑单测';   File = 'run_battle_test.ps1' },
-  @{ Name = '端到端战斗';     File = 'run_battle_flow_test.ps1' }
+  @{ Name = '端到端战斗';     File = 'run_battle_flow_test.ps1' },
+  @{ Name = '全部单元测试';   File = 'run_ctest.ps1' }
 )
 
 foreach ($check in $checks) {
