@@ -1,4 +1,7 @@
-﻿#include "AppDelegate.h"
+#include "AppDelegate.h"
+
+// 临时：B 的卡牌自测场景。D 的 BattleScene 接入后删掉这一行。
+#include "ui/CardDemoScene.h"
 
 USING_NS_CC;
 
@@ -40,15 +43,26 @@ bool AppDelegate::applicationDidFinishLaunching()
 
     FileUtils::getInstance()->addSearchPath("Resources");
 
-    auto scene = Scene::create();
-
-    auto background = LayerColor::create(
-        Color4B(0, 0, 0, 255)
-    );
-
-    scene->addChild(background);
-
+    // -------------------------------------------------------------------------
+    // 临时入口（B，第二周期接入 Cocos 自测用）
+    // 启动卡牌自测场景：加载 cards.json / characters.json，演示起手抽牌、
+    // 点牌打出、结束回合弃牌重抽、抽牌堆空了自动洗牌。
+    // D 的 BattleScene 就绪后：把下面这行换成 BattleScene::createScene()，
+    // 并删掉文件顶部的 #include "ui/CardDemoScene.h"。
+    // 原来的空场景代码保留在下面注释里，方便一键还原。
+    // -------------------------------------------------------------------------
+    auto scene = ccg::CardDemoScene::createScene();
     director->runWithScene(scene);
+
+    // auto scene = Scene::create();
+    //
+    // auto background = LayerColor::create(
+    //     Color4B(0, 0, 0, 255)
+    // );
+    //
+    // scene->addChild(background);
+    //
+    // director->runWithScene(scene);
 
     return true;
 }

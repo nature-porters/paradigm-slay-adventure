@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
@@ -35,7 +35,18 @@ target_include_directories(smoke PRIVATE
 # -----------------------------------------------------------------------------
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
-     list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
+list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
+
+# ui/ 下的文件 #include "cocos2d.h"，不能进不依赖引擎的 game_logic，
+# 否则逻辑层静态库会报 C1083 找不到 cocos2d.h。
+# 它们单独编进 Cocos 可执行目标（见文件末尾）。
+set(UI_SOURCES "")
+foreach(_src IN LISTS GAME_SOURCES)
+  if(_src MATCHES "/ui/")
+    list(APPEND UI_SOURCES "${_src}")
+  endif()
+endforeach()
+list(REMOVE_ITEM GAME_SOURCES ${UI_SOURCES})
 
 if (GAME_SOURCES)
   add_library(game_logic STATIC ${GAME_SOURCES} )
@@ -155,10 +166,12 @@ if(COCOS2DX_ROOT)
     "${ENGINE_BINARY_PATH}/cocos/core"
   )
 
+  # 逻辑层（不含 ui/）编成 game_logic 静态库；界面文件依赖引擎，跟 exe 一起编。
   add_executable(paradigm-slay-adventure WIN32
     Classes/app/AppDelegate.h
     Classes/app/AppDelegate.cpp
     Classes/app/main.cpp
+    ${UI_SOURCES}
   )
 
   target_include_directories(paradigm-slay-adventure PRIVATE
@@ -168,7 +181,19 @@ if(COCOS2DX_ROOT)
 
   target_link_libraries(paradigm-slay-adventure PRIVATE
     cocos2d
+    game_logic
   )
+
+  # 和 battle_flow_test 一样：VS 里 F5 时工作目录设成仓库根，
+  # 这样 FileUtils 能按 "Resources/data/..." 找到内容 JSON。
+  #
+  # CXX_STANDARD 必须显式写 17：cocos 的 CocosBuildSet 会把当前作用域的
+  # 标准压回 C++11，而 common/Types.h 用了 C++17 的 inline constexpr，
+  # 不写就会报 C7525「内联变量至少需要 /std:c++17」。
+  set_target_properties(paradigm-slay-adventure PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
   setup_cocos_app_config(paradigm-slay-adventure)
 
