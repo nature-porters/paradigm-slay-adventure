@@ -1,7 +1,10 @@
 #include "AppDelegate.h"
-
-// 临时：B 的卡牌自测场景。D 的 BattleScene 接入后删掉这一行。
-#include "ui/CardDemoScene.h"
+#include "scenes/SceneManager.h"
+#include "scenes/MainMenuScene.h"
+#include "app/GameContext.h"
+#include "scenes/CharacterSelectScene.h"
+#include "scenes/MapScene.h"
+#include "scenes/BattleScene.h"
 
 USING_NS_CC;
 
@@ -43,26 +46,55 @@ bool AppDelegate::applicationDidFinishLaunching()
 
     FileUtils::getInstance()->addSearchPath("Resources");
 
-    // -------------------------------------------------------------------------
-    // 临时入口（B，第二周期接入 Cocos 自测用）
-    // 启动卡牌自测场景：加载 cards.json / characters.json，演示起手抽牌、
-    // 点牌打出、结束回合弃牌重抽、抽牌堆空了自动洗牌。
-    // D 的 BattleScene 就绪后：把下面这行换成 BattleScene::createScene()，
-    // 并删掉文件顶部的 #include "ui/CardDemoScene.h"。
-    // 原来的空场景代码保留在下面注释里，方便一键还原。
-    // -------------------------------------------------------------------------
-    auto scene = ccg::CardDemoScene::createScene();
-    director->runWithScene(scene);
+    // 初始化游戏数据
+    std::string error;
 
-    // auto scene = Scene::create();
-    //
-    // auto background = LayerColor::create(
-    //     Color4B(0, 0, 0, 255)
-    // );
-    //
-    // scene->addChild(background);
-    //
-    // director->runWithScene(scene);
+    if (!ccg::GameContext::Get().Initialize(&error))
+    {
+        cocos2d::MessageBox(
+            error.c_str(),
+            "Game Initialization Failed"
+        );
+
+        return false;
+    }
+
+    // 获取场景管理器
+    auto& sceneManager = ccg::SceneManager::Get();
+
+    // 注册主菜单场景
+    sceneManager.Register(
+        ccg::SceneId::kMainMenu,
+        []() -> cocos2d::Scene* {
+            return ccg::MainMenuScene::create();
+        }
+    );
+
+    sceneManager.Register(
+        ccg::SceneId::kBattle,
+        []() -> cocos2d::Scene* {
+            return ccg::BattleScene::create();
+        }
+    );
+
+    // 注册角色选择场景
+    sceneManager.Register(
+        ccg::SceneId::kCharacterSelect,
+        []() -> cocos2d::Scene* {
+            return ccg::CharacterSelectScene::create();
+        }
+    );
+
+    // 注册地图场景
+    sceneManager.Register(
+        ccg::SceneId::kMap,
+        []() -> cocos2d::Scene* {
+            return ccg::MapScene::create();
+        }
+    );
+
+    // 启动主菜单
+    sceneManager.GoTo(ccg::SceneId::kMainMenu);
 
     return true;
 }
