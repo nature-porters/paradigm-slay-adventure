@@ -69,7 +69,9 @@ bool AppDelegate::applicationDidFinishLaunching()
         []() -> cocos2d::Scene* {
             return ccg::MainMenuScene::create();
         }
-    );    sceneManager.Register(
+    );
+
+    sceneManager.Register(
         ccg::SceneId::kBattle,
         []() -> cocos2d::Scene* {
             auto* scene = cocos2d::Scene::create();
