@@ -65,6 +65,11 @@ void BattleScene::update(float dt) {
     last_seq_ = seq;
     Refresh();
   }
+  // 观察者（IBattleObserver）尚未接到 driver 上时，用轮询兜底检测战斗结束。
+  // 等 D 把 BattleScene 作为观察者接入后，这两行可以删掉。
+  if (driver_->state().result != BattleResult::kNone && !battle_end_handled_) {
+    OnBattleEnd(driver_->state().result);
+  }
 }
 
 void BattleScene::BuildLayout() {

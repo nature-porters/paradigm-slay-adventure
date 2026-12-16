@@ -2,14 +2,15 @@
 // 文件：Classes/ui/RewardView.h
 // 模块：ui（奖励界面）
 // 所有者：C
-// 消费者：D 的 RewardScene
+// 消费者：C 的 RewardScene
 //
 // 职责：
-//   - ShowCards：展示战后三选一（最多 3 张牌），点牌回调 on_card_picked；
-//   - ShowRelic：展示一件遗物；
+//   - ShowCards：展示战后三选一（最多 3 张牌），点牌回调 on_card_picked(def_id)；
+//   - ShowRelic：展示一件遗物（当前为文字占位）；
 //   - 都有"跳过/继续"按钮回调 on_skip。
 //
-// 占位策略：卡牌用文字标签代替卡面，遗物用文字代替图标。
+// 卡面复用 B 的 CardView：用 CardSnapshot（instance_id=kNoCard）+ 卡牌定义
+// 构造一张只读卡面，不改动 CardView 的任何代码。
 // =============================================================================
 #pragma once
 
@@ -21,10 +22,15 @@
 
 namespace ccg {
 
+class CardManager;
+
 class RewardView : public cocos2d::Node {
  public:
   static RewardView* create();
   virtual bool init() override;
+
+  // 注入卡池，用于把 def_id 解析成卡面。ShowCards 之前必须调用一次。
+  void SetCardManager(const CardManager* cards);
 
   void ShowCards(const std::vector<CardDefId>& cards);
   void ShowRelic(const RelicDefId& relic);
@@ -36,6 +42,7 @@ class RewardView : public cocos2d::Node {
   void Clear();
 
   cocos2d::Node* root_ = nullptr;
+  const CardManager* cards_ = nullptr;
 };
 
 }  // namespace ccg

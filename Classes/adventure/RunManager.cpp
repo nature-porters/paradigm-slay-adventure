@@ -189,6 +189,14 @@ void RunManager::ApplyRelicReward(const RelicDefId& relic) {
   rewards_.ApplyRelicChoice(&run_, relic);
 }
 
+std::vector<CardDefId> RunManager::RollCardChoices(int count) {
+  return rewards_.RollCardChoices(run_, count);
+}
+
+std::vector<RelicDefId> RunManager::RollRelicChoices(int count) {
+  return rewards_.RollRelicChoices(run_, count);
+}
+
 void RunManager::RestHeal(int amount) {
   run_.hp += amount;
   if (run_.hp > run_.max_hp) run_.hp = run_.max_hp;

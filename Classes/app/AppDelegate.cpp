@@ -4,6 +4,7 @@
 #include "app/GameContext.h"
 #include "scenes/CharacterSelectScene.h"
 #include "scenes/MapScene.h"
+#include "scenes/RewardScene.h"
 #include "scenes/BattleScene.h"
 
 USING_NS_CC;
@@ -68,18 +69,43 @@ bool AppDelegate::applicationDidFinishLaunching()
         []() -> cocos2d::Scene* {
             return ccg::MainMenuScene::create();
         }
-    );
-
-        sceneManager.Register(
+    );    sceneManager.Register(
         ccg::SceneId::kBattle,
         []() -> cocos2d::Scene* {
-            // BattleScene 目前是 Layer，先包一层 Scene；等改成 SceneBase 后删掉。
             auto* scene = cocos2d::Scene::create();
             auto* battle = ccg::BattleScene::Create(
                 &ccg::GameContext::Get().battle(), 0);
-            battle->SetOnBack([] {
+            if (battle == nullptr) {
+                return scene;
+            }
+
+            battle->SetOnBack([]() {
                 ccg::SceneManager::Get().GoTo(ccg::SceneId::kMap);
             });
+
+            battle->SetOnBattleEnd([](ccg::BattleResult result) {
+                auto& context = ccg::GameContext::Get();
+                auto& run = context.run();
+
+                // 把战斗结果回写进冒险状态（血量 / 胜负）。
+                const auto& state = context.battle().state();
+                int remaining_hp = 0;
+                for (const auto& player : state.players) {
+                    if (player.player_id == 0) {
+                        remaining_hp = player.hp;
+                        break;
+                    }
+                }
+                run.ApplyBattleResult(result, remaining_hp);
+
+                // 胜利且尚未通关 -> 进奖励三选一；否则回主菜单。
+                if (result == ccg::BattleResult::kVictory && !run.finished()) {
+                    ccg::SceneManager::Get().GoTo(ccg::SceneId::kReward);
+                } else {
+                    ccg::SceneManager::Get().GoTo(ccg::SceneId::kMainMenu);
+                }
+            });
+
             scene->addChild(battle);
             return scene;
         }
@@ -98,6 +124,14 @@ bool AppDelegate::applicationDidFinishLaunching()
         ccg::SceneId::kMap,
         []() -> cocos2d::Scene* {
             return ccg::MapScene::create();
+        }
+    );
+
+    // 注册奖励场景
+    sceneManager.Register(
+        ccg::SceneId::kReward,
+        []() -> cocos2d::Scene* {
+            return ccg::RewardScene::create();
         }
     );
 
