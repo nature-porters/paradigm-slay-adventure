@@ -23,6 +23,7 @@
 namespace ccg {
 
 class BattleHud;
+class CharacterView;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
  public:
@@ -56,11 +57,13 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void RebuildHand(const BattleViewData& data);
   void RebuildEnemies(const BattleViewData& data);
   void AppendLog(const std::string& text);
+  std::string LocalCharacterId() const;
 
   IBattleDriver* driver_ = nullptr;
   int local_player_ = 0;
 
   BattleHud* hud_ = nullptr;
+  CharacterView* character_ = nullptr;
   cocos2d::Node* player_layer_ = nullptr;
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;

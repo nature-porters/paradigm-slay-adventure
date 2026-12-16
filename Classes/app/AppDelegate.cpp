@@ -1,4 +1,4 @@
-#include "AppDelegate.h"
+﻿#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
@@ -70,10 +70,18 @@ bool AppDelegate::applicationDidFinishLaunching()
         }
     );
 
-    sceneManager.Register(
+        sceneManager.Register(
         ccg::SceneId::kBattle,
         []() -> cocos2d::Scene* {
-            return ccg::BattleScene::create();
+            // BattleScene 目前是 Layer，先包一层 Scene；等改成 SceneBase 后删掉。
+            auto* scene = cocos2d::Scene::create();
+            auto* battle = ccg::BattleScene::Create(
+                &ccg::GameContext::Get().battle(), 0);
+            battle->SetOnBack([] {
+                ccg::SceneManager::Get().GoTo(ccg::SceneId::kMap);
+            });
+            scene->addChild(battle);
+            return scene;
         }
     );
 

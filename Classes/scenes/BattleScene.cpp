@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "ui/BattleHud.h"
+#include "ui/CharacterView.h"
 
 namespace ccg {
 namespace {
@@ -88,6 +89,14 @@ void BattleScene::BuildLayout() {
   hand_layer_ = cocos2d::Node::create();
   addChild(hand_layer_, 3);
 
+  // 玩家角色立绘/动画。
+  character_ = CharacterView::Create(LocalCharacterId());
+  if (character_ != nullptr) {
+    character_->setPosition(cocos2d::Vec2(visible.width * 0.24f, 150.0f));
+    character_->setScale(0.8f);
+    player_layer_->addChild(character_);
+  }
+
   // 敌人区（右侧）。
   auto* enemy_panel = cocos2d::LayerColor::create(
       cocos2d::Color4B(kPanelColor), 360.0f, 260.0f);
@@ -142,6 +151,13 @@ void BattleScene::Refresh() {
 
   if (hud_ != nullptr) {
     hud_->Update(data, local_player_);
+  }
+
+  if (character_ != nullptr) {
+    const std::string character_id = LocalCharacterId();
+    if (character_->character_id() != character_id) {
+      character_->SetCharacter(character_id);
+    }
   }
 
   RebuildEnemies(data);
@@ -244,6 +260,21 @@ void BattleScene::OnEvent(const BattleEvent& event) {
   if (!event.text.empty()) {
     AppendLog(event.text);
   }
+
+  if (character_ == nullptr) {
+    return;
+  }
+
+  if (event.kind == EventKind::kCardPlayed &&
+      event.source_player == local_player_) {
+    character_->PlayAttack();
+  } else if (event.kind == EventKind::kDamageDealt &&
+             event.target_player == local_player_) {
+    character_->PlayHit();
+  } else if (event.kind == EventKind::kActorDied &&
+             event.target_player == local_player_) {
+    character_->PlayDeath();
+  }
 }
 
 void BattleScene::OnStateChanged(const GameState& state) {
@@ -256,6 +287,10 @@ void BattleScene::OnBattleEnd(BattleResult result) {
     return;
   }
   battle_end_handled_ = true;
+
+  if (result == BattleResult::kDefeat && character_ != nullptr) {
+    character_->PlayDeath();
+  }
 
   AppendLog(FormatResult(result));
   if (end_turn_item_ != nullptr) {
@@ -296,6 +331,18 @@ void BattleScene::AppendLog(const std::string& text) {
     log_text_ = log_text_.substr(cut);
   }
   log_label_->setString(log_text_);
+}
+
+std::string BattleScene::LocalCharacterId() const {
+  if (driver_ != nullptr) {
+    const GameState& state = driver_->state();
+    for (const auto& player : state.players) {
+      if (player.player_id == local_player_ && !player.character.empty()) {
+        return player.character;
+      }
+    }
+  }
+  return "ironwall";
 }
 
 }  // namespace ccg
