@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/battle/LocalBattleDriver.h
 // 模块：battle（单机驱动）
 // 所有者：A
@@ -29,6 +29,9 @@ class LocalBattleDriver : public IBattleDriver {
   void Start(const BattleConfig& config, CardManager* cards,
              IRelicService* relics, IBattleObserver* observer,
              int local_player = 0);
+
+  // 场景在 Start 之后创建时，用它补挂观察者。
+  void SetObserver(IBattleObserver* observer);
 
   // ---- IBattleDriver ----
   void SubmitPlayCard(int card_instance_id, int target_enemy_id,

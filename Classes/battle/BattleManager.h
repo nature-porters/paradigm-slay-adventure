@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/battle/BattleManager.h
 // 模块：battle（战斗门面）
 // 所有者：A
@@ -149,6 +149,9 @@ class BattleManager : public BattleContext {
   bool EndTurn(int player_id);
 
   // 只读查询。UI 每帧可以读 state() 刷新显示。
+  // 战斗开始后补挂观察者：UI 场景通常在 StartBattle 之后才创建。
+  void SetObserver(IBattleObserver* observer) { observer_ = observer; }
+
   const GameState& state() const { return state_; }
   const BattleLog& log() const { return log_; }
   bool IsOver() const { return state_.result != BattleResult::kNone; }

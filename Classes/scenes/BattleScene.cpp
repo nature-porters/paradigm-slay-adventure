@@ -10,6 +10,7 @@
 
 #include "ui/BattleHud.h"
 #include "ui/CharacterView.h"
+#include "battle/LocalBattleDriver.h"
 
 namespace ccg {
 namespace {
@@ -49,6 +50,12 @@ bool BattleScene::init() {
     return false;
   }
   BuildLayout();
+
+  // 战斗在场景创建之前就 Start 了，这里补挂观察者，才能收到事件和结束回调。
+  if (auto* local = dynamic_cast<LocalBattleDriver*>(driver_)) {
+    local->SetObserver(this);
+  }
+
   scheduleUpdate();  // 不调用这句，update() 永远不会执行
   Refresh();
   last_seq_ = (driver_ != nullptr) ? driver_->state().seq : 0;

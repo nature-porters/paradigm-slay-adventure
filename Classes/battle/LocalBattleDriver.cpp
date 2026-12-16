@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/battle/LocalBattleDriver.cpp
 // 模块：battle（单机驱动）
 // 所有者：A
@@ -17,6 +17,10 @@ void LocalBattleDriver::Start(const BattleConfig& config, CardManager* cards,
                               int local_player) {
   local_player_ = local_player;
   battle_.StartBattle(config, cards, relics, observer);
+}
+
+void LocalBattleDriver::SetObserver(IBattleObserver* observer) {
+  battle_.SetObserver(observer);
 }
 
 void LocalBattleDriver::SubmitPlayCard(int card_instance_id,
