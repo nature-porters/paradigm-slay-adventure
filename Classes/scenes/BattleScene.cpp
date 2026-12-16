@@ -3,8 +3,6 @@
 // 所有者：A
 // =============================================================================
 #include "scenes/BattleScene.h"
-#include "scenes/SceneManager.h"
-#include "app/GameContext.h"
 
 #include <new>
 #include <string>
@@ -13,8 +11,7 @@
 #include "ui/BattleHud.h"
 
 namespace ccg {
-
-    namespace {
+namespace {
 
 const cocos2d::Color3B kTextColor(235, 235, 245);
 const cocos2d::Color3B kAccentColor(230, 180, 80);
@@ -26,9 +23,9 @@ cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
   auto* label = cocos2d::Label::createWithSystemFont(
       text, "Microsoft YaHei", size);
-            label->setColor(color);
-            return label;
-        }
+  label->setColor(color);
+  return label;
+}
 
 }  // namespace
 
@@ -40,22 +37,33 @@ BattleScene* BattleScene::Create(IBattleDriver* driver, int local_player) {
     if (scene->init()) {
       scene->autorelease();
       return scene;
-                }
-
-                text += status.id + ": "
-                    + std::to_string(status.stacks);
-            }
+    }
+  }
   CC_SAFE_DELETE(scene);
   return nullptr;
-        }
+}
 
 bool BattleScene::init() {
   if (!Layer::init()) {
-            return false;
-        }
+    return false;
+  }
   BuildLayout();
+  scheduleUpdate();  // 不调用这句，update() 永远不会执行
   Refresh();
+  last_seq_ = (driver_ != nullptr) ? driver_->state().seq : 0;
   return true;
+}
+
+void BattleScene::update(float dt) {
+  (void)dt;
+  if (driver_ == nullptr) {
+    return;
+  }
+  const uint32_t seq = driver_->state().seq;
+  if (seq != last_seq_) {
+    last_seq_ = seq;
+    Refresh();
+  }
 }
 
 void BattleScene::BuildLayout() {
@@ -63,12 +71,22 @@ void BattleScene::BuildLayout() {
 
   auto* background = cocos2d::LayerColor::create(
       cocos2d::Color4B(24, 24, 32, 255), visible.width, visible.height);
-        addChild(background, -1);
+  addChild(background, -1);
 
   // 顶部状态栏。
   hud_ = BattleHud::Create();
   hud_->setPosition(cocos2d::Vec2(40.0f, visible.height - 40.0f));
   addChild(hud_, 10);
+
+  // 三个分层节点：玩家、敌人、手牌，刷新时只清自己那层。
+  player_layer_ = cocos2d::Node::create();
+  addChild(player_layer_, 2);
+
+  enemy_layer_ = cocos2d::Node::create();
+  addChild(enemy_layer_, 2);
+
+  hand_layer_ = cocos2d::Node::create();
+  addChild(hand_layer_, 3);
 
   // 敌人区（右侧）。
   auto* enemy_panel = cocos2d::LayerColor::create(
@@ -80,12 +98,12 @@ void BattleScene::BuildLayout() {
   enemy_menu_ = cocos2d::Menu::create();
   enemy_menu_->setPosition(cocos2d::Vec2(visible.width - 380.0f,
                                          visible.height - 100.0f));
-  addChild(enemy_menu_, 5);
+  enemy_layer_->addChild(enemy_menu_, 5);
 
   // 手牌区（底部）。
   hand_menu_ = cocos2d::Menu::create();
   hand_menu_->setPosition(cocos2d::Vec2(visible.width * 0.5f, 110.0f));
-  addChild(hand_menu_, 5);
+  hand_layer_->addChild(hand_menu_, 5);
 
   // 日志区（左下）。
   log_label_ = MakeLabel("", kSmallSize, kTextColor);
@@ -103,33 +121,41 @@ void BattleScene::BuildLayout() {
   auto* end_menu = cocos2d::Menu::create(end_turn_item_, nullptr);
   end_menu->setPosition(cocos2d::Vec2(visible.width - 130.0f, 60.0f));
   addChild(end_menu, 5);
-            }
-        );
+
+  // 返回按钮（右上角）。
+  auto* back_label = MakeLabel("返回", kBodySize, kTextColor);
+  auto* back_item = cocos2d::MenuItemLabel::create(
+      back_label, [this](cocos2d::Ref*) { OnBack(); });
+  auto* back_menu = cocos2d::Menu::create(back_item, nullptr);
+  back_menu->setPosition(cocos2d::Vec2(visible.width - 60.0f,
+                                       visible.height - 40.0f));
+  addChild(back_menu, 10);
+}
 
 void BattleScene::Refresh() {
-        if (driver_ == nullptr) {
-            return;
-        }
+  if (driver_ == nullptr) {
+    return;
+  }
 
   const GameState& state = driver_->state();
   const BattleViewData data = BuildBattleView(state);
 
   if (hud_ != nullptr) {
     hud_->Update(data, local_player_);
-        }
+  }
 
   RebuildEnemies(data);
   RebuildHand(data);
 
   if (end_turn_item_ != nullptr) {
     end_turn_item_->setEnabled(driver_->CanAct());
-        }
-    }
+  }
+}
 
 void BattleScene::RebuildHand(const BattleViewData& data) {
   if (hand_menu_ == nullptr) {
-            return;
-        }
+    return;
+  }
   hand_menu_->removeAllChildren();
 
   const PlayerViewData* local = nullptr;
@@ -137,17 +163,17 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
     if (player.player_id == local_player_) {
       local = &player;
       break;
-        }
     }
+  }
   if (local == nullptr) {
-            return;
-        }
+    return;
+  }
 
   const int count = static_cast<int>(local->hand.size());
   const float spacing = 130.0f;
   const float start_x = -spacing * (count - 1) * 0.5f;
 
-        for (int i = 0; i < count; ++i) {
+  for (int i = 0; i < count; ++i) {
     const CardSnapshot& card = local->hand[i];
     const std::string text = card.def_id + " (" + std::to_string(card.cost) + ")";
     auto* item = cocos2d::MenuItemLabel::create(
@@ -155,29 +181,25 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
         [this, card](cocos2d::Ref*) { OnCardClicked(card.instance_id); });
     item->setPosition(cocos2d::Vec2(start_x + spacing * i, 0.0f));
     hand_menu_->addChild(item);
-            }
-
-            if (enemy.intent.block > 0) {
-                intentText += "\nBlock: "
-                    + std::to_string(enemy.intent.block);
-            }
+  }
+}
 
 void BattleScene::RebuildEnemies(const BattleViewData& data) {
   if (enemy_menu_ == nullptr) {
-            return;
-        }
+    return;
+  }
   enemy_menu_->removeAllChildren();
 
   float y = 0.0f;
   for (const auto& enemy : data.enemies) {
     if (enemy.hp <= 0) {
       continue;
-        }
+    }
     std::string text = enemy.name + "  HP " + std::to_string(enemy.hp) + "/" +
                        std::to_string(enemy.max_hp);
     if (enemy.block > 0) {
       text += "  护盾 " + std::to_string(enemy.block);
-            }
+    }
     auto* item = cocos2d::MenuItemLabel::create(
         MakeLabel(text, kSmallSize, kTextColor),
         [this, enemy](cocos2d::Ref*) { OnEnemyClicked(enemy.enemy_id); });
@@ -185,92 +207,77 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     item->setPosition(cocos2d::Vec2(0.0f, y));
     enemy_menu_->addChild(item);
     y -= 40.0f;
-                }
-            );
-
-            playItem->setEnabled(playable);
-
-            auto* menu = Menu::create(
-                playItem, nullptr
-            );
-
-            menu->setPosition(
-                cardWidth / 2, 20
-            );
-
-            panel->addChild(menu);
-        }
-    }
+  }
+}
 
 void BattleScene::OnCardClicked(int card_instance_id) {
   selected_card_ = card_instance_id;
   AppendLog("选中手牌 #" + std::to_string(card_instance_id));
-        }
+}
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
   if (driver_ == nullptr || selected_card_ == kNoCard) {
     AppendLog("先选一张牌，再点敌人");
-            return;
-        }
+    return;
+  }
   driver_->SubmitPlayCard(selected_card_, enemy_id, kNoPlayer);
   selected_card_ = kNoCard;
-        }
+}
 
 void BattleScene::OnEndTurnClicked() {
   if (driver_ != nullptr && driver_->CanAct()) {
     driver_->SubmitEndTurn();
-        }
+  }
+}
 
-        if (snapshot->cost > player->energy) {
-            hint_label_->setString(
-                "Not enough energy."
-            );
-            return;
-        }
+void BattleScene::OnBack() {
+  // D 的 SceneManager 合并后，用 SetOnBack 设成 Go(kMainMenu)；
+  // 没设置时退回上一场景，方便单独调试。
+  if (on_back_) {
+    on_back_();
+    return;
+  }
+  cocos2d::Director::getInstance()->popScene();
+}
 
 void BattleScene::OnEvent(const BattleEvent& event) {
   if (!event.text.empty()) {
     AppendLog(event.text);
-            }
-            else {
-                selected_card_ = instance_id;
-
-                hint_label_->setString(
-                    "Select an enemy."
-                );
-            }
+  }
+}
 
 void BattleScene::OnStateChanged(const GameState& state) {
-  (void)state;
-                    Refresh();
-                },
-                0.0f,
-                "battle_refresh"
-            );
-
-            return;
-        }
+  last_seq_ = state.seq;
+  Refresh();
+}
 
 void BattleScene::OnBattleEnd(BattleResult result) {
+  if (battle_end_handled_) {
+    return;
+  }
+  battle_end_handled_ = true;
+
   AppendLog(FormatResult(result));
   if (end_turn_item_ != nullptr) {
     end_turn_item_->setEnabled(false);
-        }
+  }
   if (on_battle_end_) {
     on_battle_end_(result);
-        }
-        else {
-            hint_label_->setString("Card rejected.");
-        }
+  }
+}
 
 void BattleScene::SetOnBattleEnd(std::function<void(BattleResult)> callback) {
   on_battle_end_ = std::move(callback);
-    }
+}
+
+void BattleScene::SetOnBack(std::function<void()> callback) {
+  on_back_ = std::move(callback);
+}
 
 void BattleScene::AppendLog(const std::string& text) {
   if (log_label_ == nullptr || text.empty()) {
-            return;
-        }
+    return;
+  }
 
   log_text_ += text + "\n";
 
@@ -281,111 +288,14 @@ void BattleScene::AppendLog(const std::string& text) {
       ++lines;
       if (lines > 8) {
         cut = i + 1;
-                break;
-            }
-        }
-
-        if (!validTarget) {
-            return;
-        }
-
-        const uint32_t oldSeq = state.seq;
-
-        driver_->SubmitPlayCard(
-            selected_card_,
-            enemy_id,
-            kNoPlayer
-        );
-
-        selected_card_ = kNoCard;
-
-        if (driver_->state().seq != oldSeq) {
-            hint_label_->setString("Card played.");
-        }
-        else {
-            hint_label_->setString("Card rejected.");
-        }
-
-        scheduleOnce(
-            [this](float) {
-                Refresh();
-            },
-            0.0f,
-            "battle_refresh"
-        );
+        break;
+      }
     }
-
-
-    void BattleScene::OnEndTurn()
-    {
-        if (!driver_->CanAct()) {
-            return;
-        }
-
-        selected_card_ = kNoCard;
-
-        driver_->SubmitEndTurn();
-
-        hint_label_->setString(
-            "Turn ended."
-        );
-
-        scheduleOnce(
-            [this](float) {
-                Refresh();
-            },
-            0.0f,
-            "battle_refresh"
-        );
-    }
-
-
-    void BattleScene::HandleBattleEnd(BattleResult result)
-    {
-        battle_end_handled_ = true;
-        selected_card_ = kNoCard;
-
-        const auto* player = FindPlayer(
-            driver_->state(), kLocalPlayer
-        );
-
-        const int remainingHp =
-            player != nullptr ? player->hp : 0;
-
-        // 将真实战斗结果写回冒险状态
-        GameContext::Get().run().ApplyBattleResult(
-            result,
-            remainingHp
-        );
-
-        Refresh();
-
-        if (result == BattleResult::kVictory) {
-
-            hint_label_->setString(
-                "Victory! All enemies defeated."
-            );
-
-            MessageBox(
-                "You won the battle!",
-                "Victory"
-            );
-        }
-        else {
-
-            hint_label_->setString(
-                "Defeat! Your adventure has ended."
-            );
-
-            MessageBox(
-                "You lost the battle.",
-                "Defeat"
-            );
-        }
+  }
   if (cut > 0) {
     log_text_ = log_text_.substr(cut);
-    }
+  }
   log_label_->setString(log_text_);
-    }
+}
 
 }  // namespace ccg

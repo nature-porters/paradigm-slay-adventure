@@ -16,8 +16,6 @@
 #include <string>
 
 #include "cocos2d.h"
-#include "common/Interfaces.h"
-#include "common/Types.h"
 
 #include "battle/BattleManager.h"
 #include "ui/BattleViewModel.h"
@@ -27,22 +25,26 @@ namespace ccg {
 class BattleHud;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
-    public:
+ public:
   static BattleScene* Create(IBattleDriver* driver, int local_player);
 
-        bool init() override;
-        void update(float dt) override;
+  bool init() override;
+  void update(float dt) override;
 
   // 从 driver_->state() 重新生成界面。
-        void Refresh();
+  void Refresh();
 
   // 手牌/敌人点击。
   void OnCardClicked(int card_instance_id);
   void OnEnemyClicked(int enemy_id);
   void OnEndTurnClicked();
+  void OnBack();
 
   // 战斗结束回调，D 的 SceneManager 或 C 的 RewardScene 可以接。
   void SetOnBattleEnd(std::function<void(BattleResult)> callback);
+
+  // 返回按钮回调；不设置时默认 popScene。
+  void SetOnBack(std::function<void()> callback);
 
   // ---- IBattleObserver ----
   void OnEvent(const BattleEvent& event) override;
@@ -55,20 +57,24 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void RebuildEnemies(const BattleViewData& data);
   void AppendLog(const std::string& text);
 
-        // 战斗驱动
-        IBattleDriver* driver_ = nullptr;
+  IBattleDriver* driver_ = nullptr;
   int local_player_ = 0;
 
   BattleHud* hud_ = nullptr;
+  cocos2d::Node* player_layer_ = nullptr;
+  cocos2d::Node* enemy_layer_ = nullptr;
+  cocos2d::Node* hand_layer_ = nullptr;
   cocos2d::Menu* hand_menu_ = nullptr;
   cocos2d::Menu* enemy_menu_ = nullptr;
-        cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
+  cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
   cocos2d::Label* log_label_ = nullptr;
 
-        // 当前选中的卡牌
-        int selected_card_ = kNoCard;
+  int selected_card_ = kNoCard;
+  uint32_t last_seq_ = 0;
+  bool battle_end_handled_ = false;
   std::string log_text_;
   std::function<void(BattleResult)> on_battle_end_;
-    };
+  std::function<void()> on_back_;
+};
 
 }  // namespace ccg
