@@ -109,6 +109,11 @@ void CardView::SetArtTexture(const std::string& path) {
   Rebuild();
 }
 
+void CardView::SetFullCardTexture(const std::string& path) {
+  full_path_ = path;
+  Rebuild();
+}
+
 void CardView::PlayToCenter(const std::function<void()>& on_done) {
   Node* parent = getParent();
   if (!parent) {
@@ -174,6 +179,7 @@ void CardView::Rebuild() {
   desc_label_ = nullptr;
   tag_label_ = nullptr;
   type_label_ = nullptr;
+  full_art_loaded_ = false;
 
   const float w = kWidth;
   const float h = kHeight;
@@ -182,6 +188,36 @@ void CardView::Rebuild() {
 
   // 选中时整体上浮，让玩家看清"我选了哪张"。
   content_->setPosition(Vec2(0, selected_ ? 18.0f : 0.0f));
+
+  // 0. 整张卡面素材：铺满整张卡，不再画费用/名称/描述——
+  //    这些信息素材里已经画好了，再叠一层会重影。
+  //    素材加载失败时落到下面的色块分支，不至于变空白。
+  if (!full_path_.empty()) {
+    if (Sprite* art = Sprite::create(full_path_)) {
+      full_art_loaded_ = true;
+      const Size s = art->getContentSize();
+      if (s.width > 0 && s.height > 0) {
+        art->setScale(w / s.width, h / s.height);
+      }
+      art->setPosition(Vec2::ZERO);
+      content_->addChild(art, 0);
+
+      bg_ = DrawNode::create();
+      if (!playable_) {
+        // 不可打出：压暗而不是变透明，否则看不清卡面
+        bg_->drawSolidRect(bl, tr, Color4F(0.0f, 0.0f, 0.0f, 0.5f));
+      }
+      if (selected_) {
+        const Color4F gold(1.0f, 0.90f, 0.45f, 1.0f);
+        bg_->drawRect(bl, tr, gold);
+        bg_->drawRect(bl + Vec2(1.5f, 1.5f), tr - Vec2(1.5f, 1.5f), gold);
+      } else if (playable_) {
+        bg_->drawRect(bl, tr, TypeColor());
+      }
+      content_->addChild(bg_, 1);
+      return;
+    }
+  }
 
   // 1. 卡图（有素材才画，画在卡框下面）
   if (!art_path_.empty()) {

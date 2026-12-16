@@ -56,9 +56,20 @@ class CardView : public cocos2d::Node {
   int instance_id() const { return instance_id_; }
   const CardDefId& def_id() const { return def_id_; }
 
+  // 自测用：当前用的是哪张整卡面素材（空 = 色块卡面）。
+  const std::string& full_card_texture() const { return full_path_; }
+
+  // 自测用：整卡面素材是否真的解码成功（路径对但文件坏了也是 false）。
+  bool full_card_texture_loaded() const { return full_art_loaded_; }
+
   // ---- 贴图接口（素材到位后调用；传空路径 = 继续用色块）----
   void SetFrameTexture(const std::string& path);  // 卡框：整张卡的底
   void SetArtTexture(const std::string& path);    // 卡图：上半部分的插画
+
+  // 整张卡面贴图：素材本身就是"画好边框和文字的完整卡面"（3:4 整图）时用这个。
+  // 设置后不再画费用圆/名称/描述，只保留"可打出描边"和"不可打出压暗"两层，
+  // 因为那些信息已经画在图里了，再叠一层会重影。
+  void SetFullCardTexture(const std::string& path);
 
   // 点击回调，参数是 instance_id。不可打出时也会触发。
   std::function<void(int)> on_tap;
@@ -89,6 +100,8 @@ class CardView : public cocos2d::Node {
   // ---- 贴图路径（空 = 用色块）----
   std::string frame_path_;
   std::string art_path_;
+  std::string full_path_;
+  bool full_art_loaded_ = false;
 
   // 所有可见内容挂在 content_ 上：动画只动 content_，自身位置不变，
   // 这样点击命中区域永远稳定。

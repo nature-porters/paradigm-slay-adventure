@@ -78,6 +78,7 @@ class CardDemoScene : public cocos2d::Scene {
   int energy_ = kBaseEnergy;
   int max_energy_ = kBaseEnergy;
   bool input_locked_ = false;  // 动画期间屏蔽重复点击
+  bool bg_loaded_ = false;     // 自测用：背景素材是否加载成功
 
   // ---- 界面 ----
   cocos2d::Node* hand_layer_ = nullptr;

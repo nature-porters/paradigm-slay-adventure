@@ -51,6 +51,35 @@ std::string JoinPath(const std::string& dir, const char* file) {
   return dir + file;
 }
 
+// -----------------------------------------------------------------------------
+// 卡面素材映射
+//
+// SpireShadow 那套图是按"另一套卡"画的，文件名是拼音，和 cards.json 的 id
+// 不是一一对应。这里只映射语义能对上的几张，对不上的继续用色块卡面，
+// 免得给"铁壁"贴一张狼的图。
+//
+// 想改映射只动这张表；想给全部卡配图，把对不上的也加进来即可。
+// -----------------------------------------------------------------------------
+struct CardArtEntry {
+  const char* def_id;
+  const char* path;
+};
+
+const CardArtEntry kCardArt[] = {
+    {"strike", "cards/art/daji.png"},                    // 打击
+    {"defend", "cards/art/fangyu.png"},                  // 防御
+    {"heavy_blow", "cards/art/mengji.png"},              // 猛击 → 重击
+    {"twin_strike", "cards/art/shaungchongdaji.png"},    // 双重打击 → 连击
+    {"iron_slam", "cards/art/jinggangbi.png"},           // 金刚臂 → 铁拳
+};
+
+const char* ArtFor(const CardDefId& id) {
+  for (const CardArtEntry& entry : kCardArt) {
+    if (id == entry.def_id) return entry.path;
+  }
+  return nullptr;
+}
+
 }  // namespace
 
 cocos2d::Scene* CardDemoScene::createScene() {
@@ -169,10 +198,29 @@ void CardDemoScene::BuildUi() {
   const Size visible = Director::getInstance()->getVisibleSize();
   const Vec2 origin = Director::getInstance()->getVisibleOrigin();
 
-  auto bg = LayerColor::create(Color4B(24, 26, 34, 255));
-  bg->setContentSize(visible);
-  bg->setPosition(origin);
-  addChild(bg, -1);
+  // 背景：有素材就铺满，没有就退回深色底。
+  if (Sprite* bg = Sprite::create("ui/battle/battle_bg.png")) {
+    bg_loaded_ = true;
+    const Size s = bg->getContentSize();
+    if (s.width > 0 && s.height > 0) {
+      const float scale =
+          std::max(visible.width / s.width, visible.height / s.height);
+      bg->setScale(scale);
+    }
+    bg->setPosition(origin + Vec2(visible.width / 2, visible.height / 2));
+    addChild(bg, -2);
+
+    // 压一层暗色，保证标题/日志/卡牌文字在任何背景上都读得清
+    auto shade = LayerColor::create(Color4B(0, 0, 0, 130));
+    shade->setContentSize(visible);
+    shade->setPosition(origin);
+    addChild(shade, -1);
+  } else {
+    auto solid = LayerColor::create(Color4B(24, 26, 34, 255));
+    solid->setContentSize(visible);
+    solid->setPosition(origin);
+    addChild(solid, -1);
+  }
 
   auto title = Label::createWithSystemFont(
       "B · 卡牌系统接入 Cocos（自测场景）", kCjkFont, 30);
@@ -272,6 +320,12 @@ void CardDemoScene::RefreshHand() {
     CardView* view = CardView::create();
     if (!view) continue;
     view->Bind(hand[i], *def);
+
+    // 有素材的卡用整张卡面图，没素材的继续用色块卡面。
+    if (const char* art = ArtFor(hand[i].def_id)) {
+      view->SetFullCardTexture(art);
+    }
+
     view->setPosition(Vec2(start_x + kCardSpacing * static_cast<float>(i), kHandY));
 
     const int cost = std::max(0, def->cost() + hand[i].cost_delta);
@@ -441,13 +495,21 @@ void CardDemoScene::WriteSelfTest(const char* tag) {
       << " discard=" << deck_.discard_count()
       << " exhaust=" << deck_.exhaust_count()
       << " energy=" << energy_ << "/" << max_energy_ << "\n";
-  out << "card_views=" << hand_views_.size() << "\n";
+  out << "card_views=" << hand_views_.size()
+      << " bg=" << (bg_loaded_ ? "loaded" : "missing") << "\n";
   for (CardView* view : hand_views_) {
     if (!view) continue;
     const Card* def = Prototype(view->def_id());
     out << "  view instance=" << view->instance_id()
         << " def=" << view->def_id()
-        << " name=" << (def ? def->name() : std::string("?")) << "\n";
+        << " name=" << (def ? def->name() : std::string("?"))
+        << " art="
+        << (view->full_card_texture().empty() ? std::string("-")
+                                              : view->full_card_texture())
+        << (view->full_card_texture().empty()
+                ? ""
+                : (view->full_card_texture_loaded() ? " [loaded]" : " [LOAD FAILED]"))
+        << "\n";
   }
   out.flush();
 }

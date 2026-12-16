@@ -16,6 +16,8 @@
 #include <string>
 
 #include "cocos2d.h"
+#include "common/Interfaces.h"
+#include "common/Types.h"
 
 #include "battle/BattleManager.h"
 #include "ui/BattleViewModel.h"
@@ -25,13 +27,14 @@ namespace ccg {
 class BattleHud;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
- public:
+    public:
   static BattleScene* Create(IBattleDriver* driver, int local_player);
 
-  bool init() override;
+        bool init() override;
+        void update(float dt) override;
 
   // 从 driver_->state() 重新生成界面。
-  void Refresh();
+        void Refresh();
 
   // 手牌/敌人点击。
   void OnCardClicked(int card_instance_id);
@@ -52,18 +55,20 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void RebuildEnemies(const BattleViewData& data);
   void AppendLog(const std::string& text);
 
-  IBattleDriver* driver_ = nullptr;
+        // 战斗驱动
+        IBattleDriver* driver_ = nullptr;
   int local_player_ = 0;
 
   BattleHud* hud_ = nullptr;
   cocos2d::Menu* hand_menu_ = nullptr;
   cocos2d::Menu* enemy_menu_ = nullptr;
-  cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
+        cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
   cocos2d::Label* log_label_ = nullptr;
 
-  int selected_card_ = kNoCard;
+        // 当前选中的卡牌
+        int selected_card_ = kNoCard;
   std::string log_text_;
   std::function<void(BattleResult)> on_battle_end_;
-};
+    };
 
 }  // namespace ccg
