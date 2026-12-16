@@ -79,6 +79,12 @@ class RunManager {
   void ApplyCardReward(const CardDefId& card);   // 加入牌组
   void ApplyRelicReward(const RelicDefId& relic);  // 加入遗物
 
+  // 抽战后奖励候选（供 RewardScene 展示三选一）：
+  //   count 张候选牌 / 件候选遗物。只抽取、不改状态；玩家选定后再调
+  //   ApplyCardReward / ApplyRelicReward 写回。随机源 = seed + floor（同种子同层一致）。
+  std::vector<CardDefId> RollCardChoices(int count);
+  std::vector<RelicDefId> RollRelicChoices(int count);
+
   // 休息节点：回血或删牌二选一
   void RestHeal(int amount);
   bool RestRemoveCard(const CardDefId& card);

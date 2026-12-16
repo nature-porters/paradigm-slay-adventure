@@ -2,14 +2,25 @@
 // 文件：Classes/ui/RewardView.cpp
 // 负责人：C
 //
-// 奖励界面的占位符实现：卡牌用文字标签，遗物用文字。真实卡面/遗物图标
-// （frame_*.png / icon_relic_*.png）接入后替换文字即可。
+// 奖励界面的实现：卡面复用 CardView（用 CardSnapshot 构造只读卡面），
+// 点牌回调 on_card_picked(def_id)，点跳过回调 on_skip。
 // =============================================================================
 #include "ui/RewardView.h"
+
+#include <string>
+
+#include "battle/GameState.h"  // CardSnapshot
+#include "cards/Card.h"
+#include "cards/CardManager.h"
+#include "ui/CardView.h"
 
 USING_NS_CC;
 
 namespace ccg {
+
+namespace {
+constexpr const char* kCjkFont = "Microsoft YaHei";
+}  // namespace
 
 RewardView* RewardView::create() {
   RewardView* view = new (std::nothrow) RewardView();
@@ -26,33 +37,56 @@ bool RewardView::init() {
   return true;
 }
 
+void RewardView::SetCardManager(const CardManager* cards) {
+  cards_ = cards;
+}
+
 void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
   Clear();
   root_ = Node::create();
   addChild(root_);
 
-  auto menu = Menu::create();
+  // 标题
+  auto title = Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 24);
+  title->setPosition(Vec2(0.0f, 120.0f));
+  title->setTextColor(Color4B(231, 213, 173, 255));
+  root_->addChild(title);
 
-  float x = 150.0f;
-  for (const auto& card : cards) {
-    auto label = Label::createWithSystemFont(card, "Arial", 22);
-    label->setTextColor(Color4B::WHITE);
-    auto item = MenuItemLabel::create(label, [this, card](Ref*) {
-      if (on_card_picked) on_card_picked(card);
-    });
-    item->setPosition(Vec2(x, 80.0f));
-    menu->addChild(item);
-    x += 160.0f;
+  // 三张卡，横向排开、整体居中
+  const float w = CardView::kWidth;
+  const float gap = 40.0f;
+  const float total = static_cast<float>(cards.size()) * w +
+                      static_cast<float>(cards.size() - 1) * gap;
+  const float start_x = -total / 2.0f + w / 2.0f;
+
+  for (std::size_t i = 0; i < cards.size(); ++i) {
+    const CardDefId& def_id = cards[i];
+    const Card* def = cards_ ? cards_->GetPrototype(def_id) : nullptr;
+    if (def == nullptr) continue;
+
+    CardSnapshot snap;
+    snap.instance_id = kNoCard;
+    snap.def_id = def_id;
+    snap.cost = def->cost();
+
+    CardView* view = CardView::create();
+    if (view == nullptr) continue;
+    view->Bind(snap, *def);
+    view->setPosition(Vec2(start_x + static_cast<float>(i) * (w + gap), 0.0f));
+    // CardView 点击回调传的是 instance_id，这里用捕获的 def_id 转成"选了哪张"。
+    view->on_tap = [this, def_id](int /*instance_id*/) {
+      if (on_card_picked) on_card_picked(def_id);
+    };
+    root_->addChild(view);
   }
 
-  auto skipLabel = Label::createWithSystemFont("skip", "Arial", 20);
-  skipLabel->setTextColor(Color4B(180, 180, 180, 255));
-  auto skipItem = MenuItemLabel::create(skipLabel, [this](Ref*) {
+  // 跳过按钮
+  auto skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
+  auto skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
     if (on_skip) on_skip();
   });
-  skipItem->setPosition(Vec2(x, 80.0f));
-  menu->addChild(skipItem);
-
+  skip_item->setPosition(Vec2(0.0f, -150.0f));
+  auto menu = Menu::create(skip_item, nullptr);
   menu->setPosition(Vec2::ZERO);
   root_->addChild(menu);
 }
@@ -62,18 +96,17 @@ void RewardView::ShowRelic(const RelicDefId& relic) {
   root_ = Node::create();
   addChild(root_);
 
-  auto label = Label::createWithSystemFont("Relic: " + relic, "Arial", 26);
+  auto label = Label::createWithSystemFont("获得遗物：" + relic, kCjkFont, 26);
   label->setTextColor(Color4B::WHITE);
-  label->setPosition(Vec2(400.0f, 180.0f));
+  label->setPosition(Vec2(0.0f, 40.0f));
   root_->addChild(label);
 
-  auto contLabel = Label::createWithSystemFont("continue", "Arial", 20);
-  auto contItem = MenuItemLabel::create(contLabel, [this](Ref*) {
+  auto cont_label = Label::createWithSystemFont("继续", kCjkFont, 22);
+  auto cont_item = MenuItemLabel::create(cont_label, [this](Ref*) {
     if (on_skip) on_skip();
   });
-  auto menu = Menu::create();
-  menu->addChild(contItem);
-  contItem->setPosition(Vec2(400.0f, 80.0f));
+  cont_item->setPosition(Vec2(0.0f, -60.0f));
+  auto menu = Menu::create(cont_item, nullptr);
   menu->setPosition(Vec2::ZERO);
   root_->addChild(menu);
 }
