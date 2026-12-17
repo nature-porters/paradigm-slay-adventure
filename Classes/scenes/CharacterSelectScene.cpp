@@ -1,7 +1,8 @@
-﻿
+
 #include "scenes/CharacterSelectScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
+#include "ui/CharacterView.h"
 
 #include <chrono>
 #include <string>
@@ -75,6 +76,16 @@ namespace ccg {
                 mechanic = "Poison and detonation";
             }
 
+            // 角色立绘：由 CharacterView 按 portrait_<角色id>.png 加载。
+            auto* portrait = CharacterView::Create(id);
+            if (portrait != nullptr) {
+                portrait->setScale(150.0f / 512.0f);
+                portrait->setPosition(
+                    x, origin.y + size.height * 0.53f
+                );
+                addChild(portrait);
+            }
+
             // 角色名称
             auto* nameLabel = cocos2d::Label::createWithSystemFont(
                 name, "Arial", 36
@@ -85,7 +96,7 @@ namespace ccg {
             );
 
             nameLabel->setPosition(
-                x, origin.y + size.height * 0.65f
+                x, origin.y + size.height * 0.49f
             );
 
             addChild(nameLabel);
@@ -103,7 +114,7 @@ namespace ccg {
             );
 
             statsLabel->setPosition(
-                x, origin.y + size.height * 0.49f
+                x, origin.y + size.height * 0.36f
             );
 
             addChild(statsLabel);
@@ -119,7 +130,7 @@ namespace ccg {
             );
 
             mechanicLabel->setPosition(
-                x, origin.y + size.height * 0.35f
+                x, origin.y + size.height * 0.23f
             );
 
             addChild(mechanicLabel);
@@ -138,7 +149,7 @@ namespace ccg {
             );
 
             selectItem->setPosition(
-                x, origin.y + size.height * 0.23f
+                x, origin.y + size.height * 0.10f
             );
 
             menu->addChild(selectItem);

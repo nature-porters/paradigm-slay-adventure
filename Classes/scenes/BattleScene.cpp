@@ -4,11 +4,17 @@
 // =============================================================================
 #include "scenes/BattleScene.h"
 
+#include <algorithm>
 #include <new>
 #include <string>
 #include <utility>
 
 #include "ui/BattleHud.h"
+
+#include "app/GameContext.h"
+#include "cards/Card.h"
+#include "ui/CardView.h"
+#include "ui/CharacterView.h"
 #include "ui/CharacterView.h"
 #include "battle/LocalBattleDriver.h"
 
@@ -82,9 +88,21 @@ void BattleScene::update(float dt) {
 void BattleScene::BuildLayout() {
   const cocos2d::Size visible = cocos2d::Director::getInstance()->getVisibleSize();
 
-  auto* background = cocos2d::LayerColor::create(
-      cocos2d::Color4B(24, 24, 32, 255), visible.width, visible.height);
-  addChild(background, -1);
+  // 使用正式战斗背景，纯文字版本不再保留纯色底。
+  if (auto* background =
+          cocos2d::Sprite::create("images/bg_battle.png")) {
+    const auto bg_size = background->getContentSize();
+    background->setScale(
+        std::max(visible.width / bg_size.width,
+                 visible.height / bg_size.height));
+    background->setPosition(
+        cocos2d::Vec2(visible.width * 0.5f, visible.height * 0.5f));
+    addChild(background, -2);
+  }
+  // 轻压暗，保证卡牌、血量和日志文字在背景上仍然清楚。
+  auto* shade = cocos2d::LayerColor::create(
+      cocos2d::Color4B(0, 0, 0, 90), visible.width, visible.height);
+  addChild(shade, -1);
 
   // 顶部状态栏。
   hud_ = BattleHud::Create();
@@ -121,10 +139,10 @@ void BattleScene::BuildLayout() {
                                          visible.height - 100.0f));
   enemy_layer_->addChild(enemy_menu_, 5);
 
-  // 手牌区（底部）。
-  hand_menu_ = cocos2d::Menu::create();
-  hand_menu_->setPosition(cocos2d::Vec2(visible.width * 0.5f, 110.0f));
-  hand_layer_->addChild(hand_menu_, 5);
+  // 手牌区（底部）。CardView 继承 Node，不是 MenuItem，
+  // 必须放在普通 Node 容器中，不能 addChild 到 cocos2d::Menu。
+  hand_layer_->setPosition(
+      cocos2d::Vec2(visible.width * 0.5f, 110.0f));
 
   // 日志区（左下）。
   log_label_ = MakeLabel("", kSmallSize, kTextColor);
@@ -181,10 +199,10 @@ void BattleScene::Refresh() {
 }
 
 void BattleScene::RebuildHand(const BattleViewData& data) {
-  if (hand_menu_ == nullptr) {
+  if (hand_layer_ == nullptr) {
     return;
   }
-  hand_menu_->removeAllChildren();
+  hand_layer_->removeAllChildren();
 
   const PlayerViewData* local = nullptr;
   for (const auto& player : data.players) {
@@ -201,14 +219,27 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
   const float spacing = 130.0f;
   const float start_x = -spacing * (count - 1) * 0.5f;
 
+  const auto& cards = GameContext::Get().cards();
   for (int i = 0; i < count; ++i) {
     const CardSnapshot& card = local->hand[i];
-    const std::string text = card.def_id + " (" + std::to_string(card.cost) + ")";
-    auto* item = cocos2d::MenuItemLabel::create(
-        MakeLabel(text, kSmallSize, kTextColor),
-        [this, card](cocos2d::Ref*) { OnCardClicked(card.instance_id); });
-    item->setPosition(cocos2d::Vec2(start_x + spacing * i, 0.0f));
-    hand_menu_->addChild(item);
+    const Card* def = cards.GetPrototype(card.def_id);
+    if (def == nullptr) {
+      AppendLog("缺少卡牌定义：" + card.def_id);
+      continue;
+    }
+
+    // 使用 B 的 CardView 显示真实卡面，素材按卡牌 id 自动对应。
+    auto* view = CardView::create();
+    view->Bind(card, *def);
+    view->SetFullCardTexture("cards/art/" + card.def_id + ".png");
+    view->SetSelected(selected_card_ == card.instance_id);
+    view->SetPlayable(driver_->CanAct() &&
+                      local->energy >= card.cost && !def->unplayable());
+    view->on_tap = [this](int instance_id) {
+      OnCardClicked(instance_id);
+    };
+    view->setPosition(cocos2d::Vec2(start_x + spacing * i, 0.0f));
+    hand_layer_->addChild(view);
   }
 }
 
@@ -234,13 +265,31 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     item->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
     item->setPosition(cocos2d::Vec2(0.0f, y));
     enemy_menu_->addChild(item);
-    y -= 40.0f;
+
+    // 目前只有 slime / cultist 的素材 id 与敌人定义完全一致；
+    // 其余敌人不乱配图，仍显示文字，等对应立绘后再补。
+    std::string portrait_path;
+    if (enemy.def_id == "slime") {
+      portrait_path = "enemies/portrait_green_slime.png";
+    } else if (enemy.def_id == "cultist") {
+      portrait_path = "enemies/portrait_cultist.png";
+    }
+    if (!portrait_path.empty()) {
+      if (auto* portrait = cocos2d::Sprite::create(portrait_path)) {
+        portrait->setScale(90.0f / portrait->getContentSize().width);
+        portrait->setPosition(cocos2d::Vec2(50.0f, 58.0f));
+        item->addChild(portrait);
+      }
+    }
+    y -= 130.0f;
   }
 }
 
 void BattleScene::OnCardClicked(int card_instance_id) {
   selected_card_ = card_instance_id;
   AppendLog("选中手牌 #" + std::to_string(card_instance_id));
+  // 选中只改变显示，不结算；再点敌人才会真正出牌。
+  Refresh();
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {

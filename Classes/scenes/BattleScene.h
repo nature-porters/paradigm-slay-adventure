@@ -67,7 +67,6 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   cocos2d::Node* player_layer_ = nullptr;
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;
-  cocos2d::Menu* hand_menu_ = nullptr;
   cocos2d::Menu* enemy_menu_ = nullptr;
   cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
   cocos2d::Label* log_label_ = nullptr;
