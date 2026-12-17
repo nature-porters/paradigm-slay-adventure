@@ -1,148 +1,248 @@
-﻿
-#pragma once
+﻿#pragma once
 
 #include <cstdint>
 #include <string>
+#include <memory>
 
 #include "battle/GameState.h"
+#include "battle/BattleManager.h"
 #include "common/Interfaces.h"
 #include "network/Message.h"
 #include "network/NetworkManager.h"
 
 namespace ccg
 {
+    // 前向声明，减少头文件之间的依赖。
+    class CharacterDatabase;
+    class CardManager;
+    class RelicManager;
+    class ContentDatabase;
 
-  class RoomManager : public INetworkDelegate,
-                      public IBattleDriver
-  {
-  public:
-    RoomManager();
-    ~RoomManager() override;
-
-    RoomManager(const RoomManager &) = delete;
-    RoomManager &operator=(const RoomManager &) = delete;
-
-    // ---- 房间生命周期 ----
-
-    bool CreateRoom(const std::string &nickname,
-                    std::string *error);
-
-    bool JoinRoom(const std::string &ip,
-                  uint16_t port,
-                  const std::string &nickname,
-                  std::string *error);
-
-    void CloseRoom();
-    void Tick();
-
-    void SetCharacter(const CharacterId &id);
-    void SetReady(bool ready);
-    void StartGame();
-
-    const RoomInfo &room() const
+    class RoomManager : public INetworkDelegate,
+        public IBattleDriver,
+        public IBattleObserver
     {
-      return room_;
-    }
+    public:
+        RoomManager();
+        ~RoomManager() override;
 
-    // ---- 房间查询 ----
+        RoomManager(const RoomManager&) = delete;
+        RoomManager& operator=(const RoomManager&) = delete;
 
-    bool IsHost() const
-    {
-      return is_host_;
-    }
+        // ---- 联机战斗依赖配置 ----
 
-    bool IsConnected() const
-    {
-      return network_.connected();
-    }
+        void ConfigureBattle(
+            const CharacterDatabase* characters,
+            CardManager* cards
+        );
 
-    int LocalPlayer() const
-    {
-      return local_player_;
-    }
+        // ---- 房间生命周期 ----
 
-    uint16_t LocalPort() const
-    {
-      return network_.local_port();
-    }
+        bool CreateRoom(
+            const std::string& nickname,
+            std::string* error
+        );
 
-    const std::string &LastError() const
-    {
-      return last_error_;
-    }
+        bool JoinRoom(
+            const std::string& ip,
+            uint16_t port,
+            const std::string& nickname,
+            std::string* error
+        );
 
-    bool CanStartGame() const;
+        void CloseRoom();
+        void Tick();
 
-    // ---- IBattleDriver ----
+        void SetCharacter(const CharacterId& id);
+        void SetReady(bool ready);
+        void StartGame();
 
-    void SubmitPlayCard(int card_instance_id,
-                        int target_enemy_id,
-                        int target_player_id) override;
+        const RoomInfo& room() const
+        {
+            return room_;
+        }
 
-    void SubmitEndTurn() override;
+        // ---- 房间查询 ----
 
-    const GameState &state() const override
-    {
-      return state_;
-    }
+        bool IsHost() const
+        {
+            return is_host_;
+        }
 
-    bool CanAct() const override;
+        bool IsConnected() const
+        {
+            return network_.connected();
+        }
 
-    // ---- INetworkDelegate ----
+        int LocalPlayer() const
+        {
+            return local_player_;
+        }
 
-    void OnRoomInfo(const RoomInfo &info) override;
+        uint16_t LocalPort() const
+        {
+            return network_.local_port();
+        }
 
-    void OnGameState(const GameState &state) override;
+        const std::string& LastError() const
+        {
+            return last_error_;
+        }
 
-    void OnGameOver(BattleResult result) override;
+        bool CanStartGame() const;
 
-    void OnRejected(RejectReason reason,
-                    const std::string &message,
-                    uint32_t seq) override;
+        // ---- IBattleDriver ----
 
-    void OnError(const std::string &message) override;
+        void SubmitPlayCard(
+            int card_instance_id,
+            int target_enemy_id,
+            int target_player_id
+        ) override;
 
-  private:
-    // 根据主机/客机身份分发消息。
-    void HandleMessage(const Message &msg);
+        void SubmitEndTurn() override;
 
-    // 主机处理客机请求。
-    void HandleClientMessage(const Message &msg);
+        const GameState& state() const override
+        {
+            return state_;
+        }
 
-    // 客机处理主机消息。
-    void HandleHostMessage(const Message &msg);
+        bool CanAct() const override;
 
-    // 广播完整房间信息。
-    void BroadcastRoomInfo();
+        // ---- INetworkDelegate ----
 
-    // 向客机发送错误信息。
-    void SendError(const std::string &message);
+        void OnRoomInfo(
+            const RoomInfo& info
+        ) override;
 
-    // 主机侧统一校验角色选择。
-    bool ApplyCharacter(int player_id,
-                        const CharacterId &id);
+        void OnGameState(
+            const GameState& state
+        ) override;
 
-    // 主机侧统一校验准备状态。
-    bool ApplyReady(int player_id, bool ready);
+        void OnGameOver(
+            BattleResult result
+        ) override;
 
-    RoomPlayer *FindPlayer(int player_id);
+        void OnRejected(
+            RejectReason reason,
+            const std::string& message,
+            uint32_t seq
+        ) override;
 
-    const RoomPlayer *FindPlayer(int player_id) const;
+        void OnError(
+            const std::string& message
+        ) override;
 
-    void ResetRoom();
+        // ---- IBattleObserver ----
 
-    NetworkManager network_;
+        void OnEvent(
+            const BattleEvent& event
+        ) override;
 
-    RoomInfo room_;
-    GameState state_;
+        void OnStateChanged(
+            const GameState& state
+        ) override;
 
-    bool is_host_ = false;
-    bool was_connected_ = false;
+        void OnBattleEnd(
+            BattleResult result
+        ) override;
 
-    int local_player_ = 0;
-    uint32_t last_seq_ = 0;
+    private:
+        // ---- 网络消息处理 ----
 
-    std::string last_error_;
-  };
+        void HandleMessage(const Message& msg);
+
+        void HandleClientMessage(
+            const Message& msg
+        );
+
+        void HandleHostMessage(
+            const Message& msg
+        );
+
+        void BroadcastRoomInfo();
+
+        void SendError(
+            const std::string& message
+        );
+
+        // ---- 房间状态管理 ----
+
+        bool ApplyCharacter(
+            int player_id,
+            const CharacterId& id
+        );
+
+        bool ApplyReady(
+            int player_id,
+            bool ready
+        );
+
+        RoomPlayer* FindPlayer(int player_id);
+
+        const RoomPlayer* FindPlayer(
+            int player_id
+        ) const;
+
+        void ResetRoom();
+
+        // ---- 房主权威战斗 ----
+
+        bool BuildBattleConfig(
+            BattleConfig* config,
+            std::string* error
+        );
+
+        void BroadcastState();
+
+        void BroadcastGameOver(
+            BattleResult result
+        );
+
+        void RejectAction(
+            int player_id,
+            RejectReason reason,
+            const std::string& message
+        );
+
+        void ApplyPlayCard(
+            const PlayCardRequest& request
+        );
+
+        void ApplyEndTurn(
+            int player_id,
+            uint32_t expected_seq
+        );
+
+        // ---- 网络与房间数据 ----
+
+        NetworkManager network_;
+
+        RoomInfo room_;
+        GameState state_;
+
+        bool is_host_ = false;
+        bool was_connected_ = false;
+
+        int local_player_ = 0;
+        uint32_t last_seq_ = 0;
+
+        std::string last_error_;
+
+        // ---- 外部数据库（非拥有） ----
+
+        const CharacterDatabase* characters_ = nullptr;
+        CardManager* cards_ = nullptr;
+
+        // ---- 联机战斗资源（由房主拥有） ----
+
+// 敌人与遭遇数据库
+        std::unique_ptr<ContentDatabase> content_;
+
+        // 联机遗物管理器
+        std::unique_ptr<RelicManager> relics_;
+
+        // 房主权威战斗管理器
+        std::unique_ptr<BattleManager> battle_;
+    };
 
 } // namespace ccg

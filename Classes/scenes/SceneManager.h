@@ -15,7 +15,8 @@ namespace ccg {
         kReward,
         kResult,
         kLobby,
-        kJoin
+        kJoin,
+        kCoopBattle
     };
 
     class SceneManager {

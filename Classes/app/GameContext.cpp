@@ -61,6 +61,12 @@ namespace ccg {
             return false;
         }
 
+        // 为联机房间管理器注入游戏数据库
+        room_manager_.ConfigureBattle(
+            &characters_,
+            &cards_
+        );
+
         initialized_ = true;
         return true;
     }
@@ -157,6 +163,11 @@ namespace ccg {
     IBattleDriver& GameContext::battle()
     {
         return local_battle_;
+    }
+
+    RoomManager& GameContext::room()
+    {
+        return room_manager_;
     }
 
     bool GameContext::initialized() const

@@ -8,6 +8,7 @@
 #include "adventure/RunManager.h"
 #include "adventure/RelicManager.h"
 #include "battle/LocalBattleDriver.h"
+#include "network/RoomManager.h"
 
 namespace ccg {
 
@@ -40,6 +41,9 @@ namespace ccg {
         // 获取单机战斗驱动
         IBattleDriver& battle();
 
+        // 获取联机房间管理器
+        RoomManager& room();
+
         bool initialized() const;
 
         GameContext(const GameContext&) = delete;
@@ -53,6 +57,7 @@ namespace ccg {
         RunManager run_manager_;
         RelicManager relics_;
         LocalBattleDriver local_battle_;
+        RoomManager room_manager_;
 
         bool initialized_ = false;
     };
