@@ -1,4 +1,4 @@
-#include "AppDelegate.h"
+﻿#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
@@ -82,7 +82,7 @@ bool AppDelegate::applicationDidFinishLaunching()
             }
 
             battle->SetOnBack([]() {
-                ccg::SceneManager::Get().GoTo(ccg::SceneId::kMainMenu);
+                ccg::SceneManager::Get().GoTo(ccg::SceneId::kMap);
             });
 
             battle->SetOnBattleEnd([](ccg::BattleResult result) {
