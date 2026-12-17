@@ -230,7 +230,11 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
   }
 
   const int count = static_cast<int>(local->hand.size());
-  const float spacing = 130.0f;
+  // 卡牌放大后手牌可能超出屏幕宽度：牌多时自动缩小间距（允许轻微重叠）。
+  const float available = 1240.0f;
+  const float spacing = std::min(
+      CardView::kWidth + 15.0f,
+      available / std::max(1, count));
   const float start_x = -spacing * (count - 1) * 0.5f;
 
   const auto& cards = GameContext::Get().cards();

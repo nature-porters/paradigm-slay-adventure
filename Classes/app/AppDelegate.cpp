@@ -30,9 +30,8 @@ bool AppDelegate::applicationDidFinishLaunching()
 
     if (!glview)
     {
-        glview = GLViewImpl::createWithRect(
-            "Paradigm Slay Adventure",
-            Rect(0, 0, 1280, 720)
+        glview = GLViewImpl::createWithFullScreen(
+            "Paradigm Slay Adventure"
         );
 
         director->setOpenGLView(glview);
