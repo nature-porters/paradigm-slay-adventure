@@ -72,6 +72,8 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     CardView* view = CardView::create();
     if (view == nullptr) continue;
     view->Bind(snap, *def);
+    // 使用真实卡面素材：与 cards.json 的 id 一一对应。
+    view->SetFullCardTexture("cards/art/" + def_id + ".png");
     view->setPosition(Vec2(start_x + static_cast<float>(i) * (w + gap), 0.0f));
     // CardView 点击回调传的是 instance_id，这里用捕获的 def_id 转成"选了哪张"。
     view->on_tap = [this, def_id](int /*instance_id*/) {

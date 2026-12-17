@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <string>
 #include <cstdint>
@@ -39,6 +39,10 @@ namespace ccg {
 
         // 获取单机战斗驱动
         IBattleDriver& battle();
+
+        // 单机存档：写到可写目录下的 run_save.json，主菜单“继续”读取。
+        bool SaveRun();
+        bool LoadRun();
 
         bool initialized() const;
 
