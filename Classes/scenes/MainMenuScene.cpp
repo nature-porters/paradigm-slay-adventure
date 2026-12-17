@@ -33,7 +33,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
                                         const cocos2d::ccMenuCallback& callback) {
   auto* item = cocos2d::MenuItemImage::create(path, path, callback);
   if (item != nullptr) {
-    item->setScale(0.30f);
+    item->setScale(0.34f);
   }
   return item;
 }
@@ -68,22 +68,22 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
 
         // 游戏 logo。
         if (auto* logo = cocos2d::Sprite::create("images/logo.png")) {
-            logo->setScale(0.32f);
+            logo->setScale(0.40f);
             logo->setPosition(
                 centerX,
-                origin.y + size.height * 0.74f
+                origin.y + size.height * 0.76f
             );
             addChild(logo, 1);
         }
 
         // 副标题。
         auto* subtitle = cocos2d::Label::createWithSystemFont(
-            "PARADIGM PROJECT", "Arial", 18
+            "PARADIGM PROJECT", "Arial", 22
         );
         subtitle->setColor(cocos2d::Color3B(156, 166, 183));
         subtitle->setPosition(
             centerX,
-            origin.y + size.height * 0.57f
+            origin.y + size.height * 0.60f
         );
         addChild(subtitle, 1);
 
