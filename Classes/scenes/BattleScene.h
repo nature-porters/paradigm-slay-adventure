@@ -24,6 +24,7 @@ namespace ccg {
 
 class BattleHud;
 class CharacterView;
+class Card;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
  public:
@@ -38,6 +39,7 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   // 手牌/敌人点击。
   void OnCardClicked(int card_instance_id);
   void OnEnemyClicked(int enemy_id);
+  void OnSelfClicked();
   void OnEndTurnClicked();
   void OnBack();
 
@@ -57,6 +59,7 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void RebuildHand(const BattleViewData& data);
   void RebuildEnemies(const BattleViewData& data);
   void AppendLog(const std::string& text);
+  const Card* SelectedCardDef() const;
   std::string LocalCharacterId() const;
 
   IBattleDriver* driver_ = nullptr;
@@ -69,12 +72,10 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   cocos2d::Node* hand_layer_ = nullptr;
   cocos2d::Menu* enemy_menu_ = nullptr;
   cocos2d::MenuItemLabel* end_turn_item_ = nullptr;
-  cocos2d::Label* log_label_ = nullptr;
 
   int selected_card_ = kNoCard;
   uint32_t last_seq_ = 0;
   bool battle_end_handled_ = false;
-  std::string log_text_;
   std::function<void(BattleResult)> on_battle_end_;
   std::function<void()> on_back_;
 };

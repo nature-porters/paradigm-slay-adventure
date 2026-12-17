@@ -15,7 +15,6 @@
 #include "cards/Card.h"
 #include "ui/CardView.h"
 #include "ui/CharacterView.h"
-#include "ui/CharacterView.h"
 #include "battle/LocalBattleDriver.h"
 
 namespace ccg {
@@ -119,12 +118,32 @@ void BattleScene::BuildLayout() {
   hand_layer_ = cocos2d::Node::create();
   addChild(hand_layer_, 3);
 
-  // 玩家角色立绘/动画。
+  // 玩家角色立绘/动画。点自己的立绘可以打出对自己生效的牌。
   character_ = CharacterView::Create(LocalCharacterId());
   if (character_ != nullptr) {
     character_->setPosition(cocos2d::Vec2(visible.width * 0.24f, 150.0f));
     character_->setScale(0.8f);
     player_layer_->addChild(character_);
+
+    auto listener = cocos2d::EventListenerTouchOneByOne::create();
+    listener->setSwallowTouches(true);
+    listener->onTouchBegan = [this](cocos2d::Touch* touch,
+                                    cocos2d::Event* /*event*/) {
+      if (character_ == nullptr) {
+        return false;
+      }
+      // CharacterView 的立绘锚点在底部中心，实际绘制范围是
+      // [-w/2, w/2] × [0, h]，不能直接用 Node 的 (0,0,w,h)。
+      const cocos2d::Vec2 p = character_->convertTouchToNodeSpace(touch);
+      const cocos2d::Size s = character_->getContentSize();
+      const cocos2d::Rect box(-s.width * 0.5f, 0.0f, s.width, s.height);
+      return box.containsPoint(p);
+    };
+    listener->onTouchEnded = [this](cocos2d::Touch* /*touch*/,
+                                    cocos2d::Event* /*event*/) {
+      OnSelfClicked();
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, character_);
   }
 
   // 敌人区（右侧）。
@@ -143,15 +162,6 @@ void BattleScene::BuildLayout() {
   // 必须放在普通 Node 容器中，不能 addChild 到 cocos2d::Menu。
   hand_layer_->setPosition(
       cocos2d::Vec2(visible.width * 0.5f, 110.0f));
-
-  // 日志区（左下）。
-  log_label_ = MakeLabel("", kSmallSize, kTextColor);
-  log_label_->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
-  log_label_->setPosition(cocos2d::Vec2(40.0f, 300.0f));
-  log_label_->setDimensions(520.0f, 180.0f);
-  log_label_->setHorizontalAlignment(cocos2d::TextHAlignment::LEFT);
-  log_label_->setVerticalAlignment(cocos2d::TextVAlignment::TOP);
-  addChild(log_label_, 5);
 
   // 结束回合按钮（右下）。
   auto* end_label = MakeLabel("结束回合", kBodySize, kAccentColor);
@@ -285,20 +295,71 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
   }
 }
 
+const Card* BattleScene::SelectedCardDef() const {
+  if (driver_ == nullptr || selected_card_ == kNoCard) {
+    return nullptr;
+  }
+  const GameState& state = driver_->state();
+  for (const auto& player : state.players) {
+    if (player.player_id != local_player_) {
+      continue;
+    }
+    for (const auto& card : player.hand) {
+      if (card.instance_id == selected_card_) {
+        return GameContext::Get().cards().GetPrototype(card.def_id);
+      }
+    }
+  }
+  return nullptr;
+}
+
 void BattleScene::OnCardClicked(int card_instance_id) {
+  // 再点一次同一张牌 = 取消选中。
+  if (selected_card_ == card_instance_id) {
+    selected_card_ = kNoCard;
+    Refresh();
+    return;
+  }
   selected_card_ = card_instance_id;
-  AppendLog("选中手牌 #" + std::to_string(card_instance_id));
-  // 选中只改变显示，不结算；再点敌人才会真正出牌。
+  Refresh();
+}
+
+void BattleScene::OnSelfClicked() {
+  if (driver_ == nullptr || selected_card_ == kNoCard) {
+    return;
+  }
+  const Card* def = SelectedCardDef();
+  if (def == nullptr) {
+    return;
+  }
+  // 需要敌人目标的牌不在这里结算，避免把攻击牌打到自己身上。
+  if (def->target_type() == TargetType::kSingleEnemy ||
+      def->target_type() == TargetType::kAllEnemies) {
+    return;
+  }
+  // 对自己生效的牌（self / none / single_ally / all_allies）：
+  // 点自己的立绘即出牌，target_player 填本地玩家。
+  driver_->SubmitPlayCard(selected_card_, kNoEnemy, local_player_);
+  selected_card_ = kNoCard;
   Refresh();
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
   if (driver_ == nullptr || selected_card_ == kNoCard) {
-    AppendLog("先选一张牌，再点敌人");
+    return;
+  }
+  const Card* def = SelectedCardDef();
+  if (def == nullptr) {
+    return;
+  }
+  // 对自己生效的牌不应该点到敌人身上结算。
+  if (def->target_type() != TargetType::kSingleEnemy &&
+      def->target_type() != TargetType::kAllEnemies) {
     return;
   }
   driver_->SubmitPlayCard(selected_card_, enemy_id, kNoPlayer);
   selected_card_ = kNoCard;
+  Refresh();
 }
 
 void BattleScene::OnEndTurnClicked() {
@@ -371,27 +432,11 @@ void BattleScene::SetOnBack(std::function<void()> callback) {
 }
 
 void BattleScene::AppendLog(const std::string& text) {
-  if (log_label_ == nullptr || text.empty()) {
-    return;
+  // 战斗日志不再显示在界面上（抽牌、选中提示等文字会干扰画面），
+  // 只写到调试输出，排错时仍可在 VS 的输出窗口看到。
+  if (!text.empty()) {
+    CCLOG("[BattleScene] %s", text.c_str());
   }
-
-  log_text_ += text + "\n";
-
-  int lines = 0;
-  size_t cut = 0;
-  for (size_t i = 0; i < log_text_.size(); ++i) {
-    if (log_text_[i] == '\n') {
-      ++lines;
-      if (lines > 8) {
-        cut = i + 1;
-        break;
-      }
-    }
-  }
-  if (cut > 0) {
-    log_text_ = log_text_.substr(cut);
-  }
-  log_label_->setString(log_text_);
 }
 
 std::string BattleScene::LocalCharacterId() const {
