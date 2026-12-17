@@ -89,6 +89,9 @@ void BattleManager::StartBattle(const BattleConfig& config, CardManager* cards,
 
     auto player =
         std::make_unique<Player>(setup.player_id, character, decks_.back().get());
+    if (setup.hp >= 0) {
+      player->SetHp(setup.hp);
+    }
     for (const RelicDefId& relic : setup.relics) {
       RelicSnapshot snapshot;
       snapshot.def_id = relic;

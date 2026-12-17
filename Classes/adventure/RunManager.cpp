@@ -137,6 +137,7 @@ BattleConfig RunManager::MakeBattleConfig() const {
   player.player_id = 0;
   player.character = run_.character;
   player.max_hp = run_.max_hp;
+  player.hp = run_.hp;
   player.max_energy = run_.max_energy;
   player.deck = run_.deck;
   player.relics = run_.relics;
