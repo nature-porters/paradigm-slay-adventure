@@ -1,4 +1,4 @@
-﻿
+
 // =============================================================================
 // 文件：Classes/cards/Character.cpp
 // 模块：cards（角色定义）
@@ -78,6 +78,10 @@ namespace ccg {
                 character.name = item.at("name").get<std::string>();
                 character.mechanic_text =
                     item.at("mechanic_text").get<std::string>();
+
+                // 立绘：显式写了就用写的，没写按 id 拼默认路径
+                character.portrait = item.value(
+                    "portrait", "characters/portrait_" + character.id + ".png");
 
                 character.max_hp = item.at("max_hp").get<int>();
                 character.max_energy = item.at("max_energy").get<int>();

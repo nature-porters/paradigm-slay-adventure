@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/cards/Character.h
 // 模块：cards（角色定义）
 // 所有者：B
@@ -28,6 +28,11 @@ struct CharacterDef {
 
   // 答辩时直接念的一句话，说明这个角色怎么玩。
   std::string mechanic_text;
+
+  // 立绘路径，相对 Resources/，例如 "characters/portrait_ironwall.png"。
+  // 选角色界面和战斗 HUD 用 Sprite::create(def->portrait) 直接加载。
+  // JSON 里不写时按 id 拼成 "characters/portrait_<id>.png"。
+  std::string portrait;
 
   int max_hp = 70;
   int max_energy = kBaseEnergy;
