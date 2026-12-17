@@ -209,6 +209,9 @@ namespace ccg {
         CCLOG("Deck size: %d", static_cast<int>(run.deck.size()));
         CCLOG("Current node: %d", run.current_node);
 
+        // 开局即存一次，主菜单的“继续”可以接着玩。
+        context.SaveRun();
+
         // 地图场景完成后接入正式跳转
         SceneManager::Get().GoTo(SceneId::kMap);
     }

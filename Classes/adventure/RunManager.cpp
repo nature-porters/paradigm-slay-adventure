@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/adventure/RunManager.cpp
 // 负责人：C
 //
@@ -137,6 +137,7 @@ BattleConfig RunManager::MakeBattleConfig() const {
   player.player_id = 0;
   player.character = run_.character;
   player.max_hp = run_.max_hp;
+  player.hp = run_.hp;
   player.max_energy = run_.max_energy;
   player.deck = run_.deck;
   player.relics = run_.relics;
@@ -253,6 +254,12 @@ bool RunManager::Load(const std::string& path) {
   run_.floor = j.value("floor", 0);
   run_.finished = j.value("finished", false);
   run_.victory = j.value("victory", false);
+
+  // 读档时也要加载敌人/遭遇表，否则“继续游戏”后进战斗会找不到敌人定义。
+  std::string content_err;
+  if (!content_.Load(kEnemiesPath, kEncountersPath, &content_err)) {
+    return false;
+  }
 
   // 重新加载地图并恢复 visited 标记。
   std::string map_err;

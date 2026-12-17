@@ -1,7 +1,44 @@
 ﻿#include "scenes/MainMenuScene.h"
+#include "app/GameContext.h"
 #include "scenes/SceneManager.h"
 
+#include <algorithm>
+#include <string>
+
 namespace ccg {
+
+namespace {
+
+// 背景图按“铺满窗口、居中裁切”的方式缩放。
+void AddCoverBackground(cocos2d::Node* parent, const std::string& path,
+                        const cocos2d::Size& size,
+                        const cocos2d::Vec2& origin) {
+  auto* sprite = cocos2d::Sprite::create(path);
+  if (sprite == nullptr) {
+    return;
+  }
+  const auto img = sprite->getContentSize();
+  if (img.width <= 0.0f || img.height <= 0.0f) {
+    return;
+  }
+  const float scale =
+      std::max(size.width / img.width, size.height / img.height);
+  sprite->setScale(scale);
+  sprite->setPosition(
+      origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.5f));
+  parent->addChild(sprite, -2);
+}
+
+cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
+                                        const cocos2d::ccMenuCallback& callback) {
+  auto* item = cocos2d::MenuItemImage::create(path, path, callback);
+  if (item != nullptr) {
+    item->setScale(0.34f);
+  }
+  return item;
+}
+
+}  // namespace
 
     bool MainMenuScene::init()
     {
@@ -16,88 +53,73 @@ namespace ccg {
 
         const float centerX = origin.x + size.width / 2.0f;
 
-        // 背景
-        auto* background = cocos2d::LayerColor::create(
-            cocos2d::Color4B(20, 28, 41, 255)
-        );
-        addChild(background, -1);
+        // 背景图；加载失败时退回纯色底。
+        auto* fallback = cocos2d::LayerColor::create(
+            cocos2d::Color4B(20, 28, 41, 255), size.width, size.height);
+        fallback->setPosition(origin);
+        addChild(fallback, -3);
+        AddCoverBackground(this, "images/menu/bg_menu.png", size, origin);
 
-        // 游戏标题
-        auto* title = cocos2d::Label::createWithSystemFont(
-            "SLAY ADVENTURE", "Arial", 48
-        );
+        // 压一层暗色，保证按钮和文字在背景上清晰。
+        auto* shade = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 80), size.width, size.height);
+        shade->setPosition(origin);
+        addChild(shade, -1);
 
-        title->setColor(cocos2d::Color3B(231, 213, 173));
-        title->setPosition(
-            centerX,
-            origin.y + size.height * 0.78f
-        );
-        addChild(title);
+        // 游戏 logo。
+        if (auto* logo = cocos2d::Sprite::create("images/common/logo.png")) {
+            logo->setScale(0.32f);
+            logo->setPosition(
+                centerX,
+                origin.y + size.height * 0.76f
+            );
+            addChild(logo, 1);
+        }
 
-        // 副标题
+        // 副标题。
         auto* subtitle = cocos2d::Label::createWithSystemFont(
-            "PARADIGM PROJECT", "Arial", 18
+            "PARADIGM PROJECT", "Arial", 22
         );
-
         subtitle->setColor(cocos2d::Color3B(156, 166, 183));
         subtitle->setPosition(
             centerX,
-            origin.y + size.height * 0.70f
+            origin.y + size.height * 0.60f
         );
-        addChild(subtitle);
+        addChild(subtitle, 1);
 
-        // 单人游戏按钮
-        auto* singleLabel = cocos2d::Label::createWithSystemFont(
-            "Single Player", "Arial", 30
-        );
-
-        auto* singleItem = cocos2d::MenuItemLabel::create(
-            singleLabel,
-            [this](cocos2d::Ref*) {
-                OnSingle();
-            }
+        // 四个图片按钮。
+        auto* newItem = MakeImageButton(
+            "images/menu/btn_new_game.png",
+            [this](cocos2d::Ref*) { OnSingle(); }
         );
 
-        // 联机游戏按钮
-        auto* coopLabel = cocos2d::Label::createWithSystemFont(
-            "Co-op", "Arial", 30
+        auto* continueItem = MakeImageButton(
+            "images/menu/btn_continue.png",
+            [this](cocos2d::Ref*) { OnContinue(); }
         );
 
-        auto* coopItem = cocos2d::MenuItemLabel::create(
-            coopLabel,
-            [this](cocos2d::Ref*) {
-                OnCoop();
-            }
+        auto* settingsItem = MakeImageButton(
+            "images/menu/btn_settings.png",
+            [this](cocos2d::Ref*) { OnSettings(); }
         );
 
-        // 退出游戏按钮
-        auto* quitLabel = cocos2d::Label::createWithSystemFont(
-            "Quit", "Arial", 30
+        auto* quitItem = MakeImageButton(
+            "images/menu/btn_quit.png",
+            [this](cocos2d::Ref*) { OnQuit(); }
         );
 
-        auto* quitItem = cocos2d::MenuItemLabel::create(
-            quitLabel,
-            [this](cocos2d::Ref*) {
-                OnQuit();
-            }
-        );
-
-        // 将三个按钮组成菜单
         auto* menu = cocos2d::Menu::create(
-            singleItem,
-            coopItem,
-            quitItem,
-            nullptr
+            newItem, continueItem, settingsItem, quitItem, nullptr
         );
 
-        menu->alignItemsVerticallyWithPadding(25.0f);
+        menu->alignItemsVerticallyWithPadding(6.0f);
 
         menu->setPosition(
             centerX,
-            origin.y + size.height * 0.40f
+            origin.y + size.height * 0.30f
         );
 
-        addChild(menu);
+        addChild(menu, 2);
 
         return true;
     }
@@ -107,9 +129,86 @@ namespace ccg {
         SceneManager::Get().GoTo(SceneId::kCharacterSelect);
     }
 
-    void MainMenuScene::OnCoop()
+    void MainMenuScene::OnContinue()
     {
-        SceneManager::Get().GoTo(SceneId::kLobby);
+        auto& context = GameContext::Get();
+
+        if (!context.LoadRun()) {
+            cocos2d::MessageBox(
+                "没有可继续的存档",
+                "Continue"
+            );
+            return;
+        }
+
+        SceneManager::Get().GoTo(SceneId::kMap);
+    }
+
+    void MainMenuScene::OnSettings()
+    {
+        if (getChildByName("settings_layer") != nullptr) {
+            return;
+        }
+
+        auto* director = cocos2d::Director::getInstance();
+
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        auto* layer = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 180), size.width, size.height);
+        layer->setPosition(origin);
+        layer->setName("settings_layer");
+        addChild(layer, 20);
+
+        auto* title = cocos2d::Label::createWithSystemFont(
+            "设置", "Microsoft YaHei", 32
+        );
+        title->setPosition(
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f)
+        );
+        layer->addChild(title);
+
+        auto* statsLabel = cocos2d::Label::createWithSystemFont(
+            std::string("显示帧率：") +
+                (director->isDisplayStats() ? "开" : "关"),
+            "Microsoft YaHei", 26
+        );
+
+        auto* statsItem = cocos2d::MenuItemLabel::create(
+            statsLabel,
+            [statsLabel](cocos2d::Ref*) {
+                auto* d = cocos2d::Director::getInstance();
+                d->setDisplayStats(!d->isDisplayStats());
+                statsLabel->setString(
+                    std::string("显示帧率：") +
+                    (d->isDisplayStats() ? "开" : "关")
+                );
+            }
+        );
+
+        auto* closeLabel = cocos2d::Label::createWithSystemFont(
+            "关闭", "Microsoft YaHei", 26
+        );
+
+        auto* closeItem = cocos2d::MenuItemLabel::create(
+            closeLabel,
+            [layer](cocos2d::Ref*) {
+                layer->removeFromParent();
+            }
+        );
+
+        auto* menu = cocos2d::Menu::create(
+            statsItem, closeItem, nullptr
+        );
+
+        menu->alignItemsVerticallyWithPadding(28.0f);
+
+        menu->setPosition(
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.42f)
+        );
+
+        layer->addChild(menu);
     }
 
     void MainMenuScene::OnQuit()

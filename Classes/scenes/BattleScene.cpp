@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/scenes/BattleScene.cpp
 // 所有者：A
 // =============================================================================
@@ -89,7 +89,7 @@ void BattleScene::BuildLayout() {
 
   // 使用正式战斗背景，纯文字版本不再保留纯色底。
   if (auto* background =
-          cocos2d::Sprite::create("images/bg_battle.png")) {
+          cocos2d::Sprite::create("images/battle/bg_battle.png")) {
     const auto bg_size = background->getContentSize();
     background->setScale(
         std::max(visible.width / bg_size.width,
@@ -163,10 +163,14 @@ void BattleScene::BuildLayout() {
   hand_layer_->setPosition(
       cocos2d::Vec2(visible.width * 0.5f, 110.0f));
 
-  // 结束回合按钮（右下）。
-  auto* end_label = MakeLabel("结束回合", kBodySize, kAccentColor);
-  end_turn_item_ = cocos2d::MenuItemLabel::create(
-      end_label, [this](cocos2d::Ref*) { OnEndTurnClicked(); });
+  // 结束回合按钮（右下）：使用 images/battle/btn_end_turn.png 图片按钮。
+  end_turn_item_ = cocos2d::MenuItemImage::create(
+      "images/battle/btn_end_turn.png",
+      "images/battle/btn_end_turn.png",
+      [this](cocos2d::Ref*) { OnEndTurnClicked(); });
+  if (end_turn_item_ != nullptr) {
+    end_turn_item_->setScale(0.22f);
+  }
   auto* end_menu = cocos2d::Menu::create(end_turn_item_, nullptr);
   end_menu->setPosition(cocos2d::Vec2(visible.width - 130.0f, 60.0f));
   addChild(end_menu, 5);
@@ -226,7 +230,11 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
   }
 
   const int count = static_cast<int>(local->hand.size());
-  const float spacing = 130.0f;
+  // 卡牌放大后手牌可能超出屏幕宽度：牌多时自动缩小间距（允许轻微重叠）。
+  const float available = 1240.0f;
+  const float spacing = std::min(
+      CardView::kWidth + 15.0f,
+      available / std::max(1, count));
   const float start_x = -spacing * (count - 1) * 0.5f;
 
   const auto& cards = GameContext::Get().cards();
@@ -291,6 +299,33 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
         item->addChild(portrait);
       }
     }
+
+    // 意图图标 + 数值文字（images/battle/intent_*.png）。
+    std::string intent_icon_path;
+    if (enemy.intent.kind == "attack" ||
+        enemy.intent.kind == "attack_defend") {
+      intent_icon_path = "images/battle/intent_attack.png";
+    } else if (enemy.intent.kind == "defend") {
+      intent_icon_path = "images/battle/intent_defend.png";
+    } else if (enemy.intent.kind == "buff") {
+      intent_icon_path = "images/battle/intent_buff.png";
+    } else if (enemy.intent.kind == "debuff") {
+      intent_icon_path = "images/battle/intent_debuff.png";
+    }
+    const float text_width = item->getContentSize().width;
+    if (!intent_icon_path.empty()) {
+      if (auto* icon = cocos2d::Sprite::create(intent_icon_path)) {
+        icon->setScale(0.55f);
+        icon->setPosition(cocos2d::Vec2(text_width + 30.0f, 0.0f));
+        item->addChild(icon);
+      }
+    }
+    auto* intent_label =
+        MakeLabel(FormatIntent(enemy.intent), kSmallSize, kTextColor);
+    intent_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+    intent_label->setPosition(cocos2d::Vec2(text_width + 56.0f, 0.0f));
+    item->addChild(intent_label);
+
     y -= 130.0f;
   }
 }

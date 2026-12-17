@@ -1,4 +1,4 @@
-﻿#include "AppDelegate.h"
+#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
@@ -32,9 +32,8 @@ bool AppDelegate::applicationDidFinishLaunching()
 
     if (!glview)
     {
-        glview = GLViewImpl::createWithRect(
-            "Paradigm Slay Adventure",
-            Rect(0, 0, 1280, 720)
+        glview = GLViewImpl::createWithFullScreen(
+            "Paradigm Slay Adventure"
         );
 
         director->setOpenGLView(glview);
@@ -101,6 +100,9 @@ bool AppDelegate::applicationDidFinishLaunching()
                     }
                 }
                 run.ApplyBattleResult(result, remaining_hp);
+
+                // 战斗结算后存档，主菜单“继续”能恢复到最新进度。
+                context.SaveRun();
 
                 // 胜利且尚未通关 -> 进奖励三选一；否则回主菜单。
                 if (result == ccg::BattleResult::kVictory && !run.finished()) {

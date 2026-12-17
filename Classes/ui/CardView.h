@@ -74,8 +74,9 @@ class CardView : public cocos2d::Node {
   // 点击回调，参数是 instance_id。不可打出时也会触发。
   std::function<void(int)> on_tap;
 
-  static constexpr float kWidth = 116.0f;
-  static constexpr float kHeight = 164.0f;
+  // 卡面显示尺寸：3:4，和素材 512x683 的比例一致。
+  static constexpr float kWidth = 150.0f;
+  static constexpr float kHeight = 200.0f;
 
  private:
   void Rebuild();  // 按当前数据与状态重画（选中/置灰都走这里）

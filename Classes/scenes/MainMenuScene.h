@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "cocos2d.h"
 
@@ -12,7 +12,8 @@ namespace ccg {
 
     private:
         void OnSingle();
-        void OnCoop();
+        void OnContinue();
+        void OnSettings();
         void OnQuit();
     };
 

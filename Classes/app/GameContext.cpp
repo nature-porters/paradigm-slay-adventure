@@ -1,6 +1,23 @@
-﻿#include "app/GameContext.h"
+#include "app/GameContext.h"
+
+#include "cocos2d.h"
 
 namespace ccg {
+
+    namespace {
+
+        // 存档放在可写目录（Windows 下是 %LOCALAPPDATA%\应用名\），
+        // 和 exe 所在目录解耦，重装/清理构建目录都不会丢档。
+        std::string RunSavePath() {
+            auto* file_utils = cocos2d::FileUtils::getInstance();
+            const std::string dir = file_utils->getWritablePath();
+            if (!dir.empty()) {
+                file_utils->createDirectory(dir);
+            }
+            return dir + "run_save.json";
+        }
+
+    }  // namespace
 
     GameContext::GameContext()
         : run_manager_(characters_)
@@ -165,11 +182,28 @@ namespace ccg {
         return local_battle_;
     }
 
+    bool GameContext::SaveRun()
+    {
+        if (!initialized_) {
+            return false;
+        }
+
+        return run_manager_.Save(RunSavePath());
+    }
+
+    bool GameContext::LoadRun()
+    {
+        if (!Initialize(nullptr)) {
+            return false;
+        }
+
+        return run_manager_.Load(RunSavePath());
+    }
+
     RoomManager& GameContext::room()
     {
         return room_manager_;
     }
-
     bool GameContext::initialized() const
     {
         return initialized_;
