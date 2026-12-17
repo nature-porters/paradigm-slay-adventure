@@ -50,10 +50,12 @@ bool RewardScene::init() {
 
 void RewardScene::OnCardPicked(const CardDefId& card) {
   GameContext::Get().run().ApplyCardReward(card);
+  GameContext::Get().SaveRun();
   SceneManager::Get().GoTo(SceneId::kMap);
 }
 
 void RewardScene::OnSkip() {
+  GameContext::Get().SaveRun();
   SceneManager::Get().GoTo(SceneId::kMap);
 }
 
