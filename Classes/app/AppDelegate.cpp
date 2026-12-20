@@ -149,6 +149,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                 if (result == ccg::BattleResult::kVictory && !run.finished()) {
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kReward);
                 } else {
+                    ccg::ResultScene::SetCharacter(run.run().character);
                     ccg::ResultScene::SetVictory(
                         result == ccg::BattleResult::kVictory);
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kResult);
@@ -193,6 +194,15 @@ bool AppDelegate::applicationDidFinishLaunching()
                         scene->unschedule("coop_network_tick");
 
                         // 玩家确认结算后关闭房间，再进结算场景。
+                        // 关闭房间会清空状态，先记录本地玩家角色。
+                        const auto& coop_state = manager.state();
+                        const int local_player = manager.LocalPlayer();
+                        for (const auto& player : coop_state.players) {
+                            if (player.player_id == local_player) {
+                                ccg::ResultScene::SetCharacter(player.character);
+                                break;
+                            }
+                        }
                         ccg::ResultScene::SetVictory(
                             result == ccg::BattleResult::kVictory);
                         manager.CloseRoom();
