@@ -94,6 +94,8 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   // 4. 奖励池：卡池来自角色，遗物池来自全部遗物。
   rewards_.SetCardPool(def->card_pool);
   rewards_.SetRelicPool(all_relics);
+  // 非战斗节点（休息/宝箱/事件）也需要遗物池。
+  events_.SetRelicPool(all_relics);
 
   return true;
 }
@@ -205,6 +207,18 @@ void RunManager::RestHeal(int amount) {
 
 bool RunManager::RestRemoveCard(const CardDefId& card) {
   return rewards_.RemoveCard(&run_, card);
+}
+
+EventOutcome RunManager::ResolveRest(int choice) {
+  return events_.ResolveRest(&run_, choice);
+}
+
+EventOutcome RunManager::ResolveTreasure() {
+  return events_.ResolveTreasure(&run_);
+}
+
+std::string RunManager::ResolveEvent(int event_id, int choice) {
+  return events_.ResolveTextEvent(&run_, event_id, choice);
 }
 
 bool RunManager::Save(const std::string& path) const {

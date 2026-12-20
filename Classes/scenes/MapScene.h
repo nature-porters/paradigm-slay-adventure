@@ -1,5 +1,10 @@
 ﻿#pragma once
 
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "cocos2d.h"
 #include "ui/MapGraphView.h"
 
@@ -29,8 +34,24 @@ namespace ccg {
         // 更新冒险状态信息
         void RefreshStatus();
 
+        // ---- 非战斗节点 ----
+        // 休息：回血 / 删牌二选一
+        void ShowRestChoice();
+        // 删牌：列出牌组，点一张删掉
+        void ShowRestCardPicker();
+        // 宝箱：随机获得一件遗物
+        void ResolveTreasureNode();
+        // 文本事件：展示选项，点选后结算
+        void ShowEventChoice();
+        // 通用弹层：标题 + 一组按钮（label -> 回调）
+        void ShowChoiceOverlay(
+            const std::string& title,
+            const std::vector<std::pair<std::string, std::function<void()>>>& choices);
+        void CloseOverlay();
+
         MapView* map_view_ = nullptr;
         cocos2d::Label* status_label_ = nullptr;
+        cocos2d::Node* overlay_ = nullptr;  // 非战斗节点弹层
     };
 
 } // namespace ccg

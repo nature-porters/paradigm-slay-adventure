@@ -2,8 +2,8 @@
 // 文件：Classes/ui/MapView.cpp
 // 负责人：C
 //
-// 地图界面的占位符实现：节点用 DrawNode 圆形 + 类型字母，连线用直线。
-// 真实图标（icon_node_*.png）接入后，把 Rebuild 里画圆形的部分换成 Sprite 即可。
+// 地图界面的实现：节点用 maps/icon_node_*.png 图标，连线用直线。
+// 没有对应图标的节点类型（如事件）退回 DrawNode 圆形 + 类型文字。
 // =============================================================================
 #include "ui/MapView.h"
 
@@ -91,36 +91,51 @@ void MapView::Rebuild() {
     }
   }
 
-  // 4. 画节点。
+  // 4. 画节点：有素材用 icon_node_*.png，没有的类型退回色块+文字。
   for (const auto& n : graph_.nodes) {
     const Vec2 p = positions_[n.id];
     const bool is_current = (n.id == current_);
     const bool is_reachable = reachable_.count(n.id) > 0;
 
-    Color4F color = ColorFor(n.type);
-    if (n.visited && !is_current) {
-      color = Color4F(0.45f, 0.45f, 0.45f, 0.7f);  // 已访问置灰
-    }
-
     auto container = Node::create();
     container->setPosition(p);
 
-    auto dot = DrawNode::create();
-    dot->drawSolidCircle(Vec2::ZERO, node_radius_, 0.0f, 32, color);
-    if (is_current) {
-      // 当前节点：金色光圈
-      dot->drawCircle(Vec2::ZERO, node_radius_ + 5, 0.0f, 32, false,
-                      Color4F(1.0f, 0.85f, 0.0f, 1.0f));
-    } else if (is_reachable) {
-      // 可达节点：白框
-      dot->drawCircle(Vec2::ZERO, node_radius_ + 4, 0.0f, 32, false,
-                      Color4F(1.0f, 1.0f, 1.0f, 1.0f));
+    // 高亮圈：当前=金、可达=白，画在图标下面一层。
+    if (is_current || is_reachable) {
+      auto ring = DrawNode::create();
+      const float r = node_radius_ + (is_current ? 7.0f : 5.0f);
+      ring->drawCircle(
+          Vec2::ZERO, r, 0.0f, 32, false,
+          is_current ? Color4F(1.0f, 0.85f, 0.0f, 1.0f)
+                     : Color4F(1.0f, 1.0f, 1.0f, 1.0f));
+      container->addChild(ring, 0);
     }
-    container->addChild(dot);
 
-    auto label = Label::createWithSystemFont(LabelFor(n.type), "Arial", 18);
-    label->setTextColor(Color4B::WHITE);
-    container->addChild(label);
+    auto* icon = Sprite::create(IconFor(n.type));
+    if (icon != nullptr) {
+      // 图标按 96x96 原图缩放到节点直径（约 52px），与原来的圆同尺寸。
+      const Size isize = icon->getContentSize();
+      if (isize.width > 0.0f) {
+        icon->setScale((node_radius_ * 2.0f) / isize.width);
+      }
+      if (n.visited && !is_current) {
+        icon->setColor(Color3B(110, 110, 110));  // 已访问置灰
+      }
+      container->addChild(icon, 1);
+    } else {
+      Color4F color = ColorFor(n.type);
+      if (n.visited && !is_current) {
+        color = Color4F(0.45f, 0.45f, 0.45f, 0.7f);  // 已访问置灰
+      }
+
+      auto dot = DrawNode::create();
+      dot->drawSolidCircle(Vec2::ZERO, node_radius_, 0.0f, 32, color);
+      container->addChild(dot, 1);
+
+      auto label = Label::createWithSystemFont(LabelFor(n.type), "Arial", 18);
+      label->setTextColor(Color4B::WHITE);
+      container->addChild(label, 2);
+    }
 
     addChild(container, 1);
     node_views_[n.id] = container;
@@ -149,6 +164,18 @@ const char* MapView::LabelFor(NodeType type) const {
     case NodeType::kBoss: return "BOSS";
   }
   return "";
+}
+
+const char* MapView::IconFor(NodeType type) const {
+  switch (type) {
+    case NodeType::kBattle: return "maps/icon_node_battle.png";
+    case NodeType::kElite: return "maps/icon_node_elite.png";
+    case NodeType::kRest: return "maps/icon_node_rest.png";
+    case NodeType::kTreasure: return "maps/icon_node_treasure.png";
+    case NodeType::kBoss: return "maps/icon_node_boss.png";
+    case NodeType::kEvent: return nullptr;  // 暂无事件图标，走色块兜底
+  }
+  return nullptr;
 }
 
 bool MapView::onTouchBegan(cocos2d::Touch* touch, cocos2d::Event* event) {

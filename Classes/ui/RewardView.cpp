@@ -82,13 +82,23 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     root_->addChild(view);
   }
 
-  // 跳过按钮
-  auto skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
-  auto skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
-    if (on_skip) on_skip();
-  });
-  skip_item->setPosition(Vec2(0.0f, -150.0f));
-  auto menu = Menu::create(skip_item, nullptr);
+  // 跳过按钮：btn_skip.png（512x288 -> 约 220x124），素材缺失时退回文字按钮。
+  Menu* menu = nullptr;
+  auto* image_item = MenuItemImage::create(
+      "images/reward/btn_skip.png", "images/reward/btn_skip.png",
+      [this](Ref*) { if (on_skip) on_skip(); });
+  if (image_item != nullptr) {
+    image_item->setScale(220.0f / image_item->getContentSize().width);
+    image_item->setPosition(Vec2(0.0f, -160.0f));
+    menu = Menu::create(image_item, nullptr);
+  } else {
+    auto* skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
+    auto* skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
+      if (on_skip) on_skip();
+    });
+    skip_item->setPosition(Vec2(0.0f, -160.0f));
+    menu = Menu::create(skip_item, nullptr);
+  }
   menu->setPosition(Vec2::ZERO);
   root_->addChild(menu);
 }
