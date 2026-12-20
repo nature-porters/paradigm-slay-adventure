@@ -1,4 +1,4 @@
-﻿#include "scenes/JoinScene.h"
+#include "scenes/JoinScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
 
@@ -8,6 +8,19 @@
 USING_NS_CC;
 
 namespace ccg {
+
+namespace {
+
+MenuItemImage* MakeImageButton(const std::string& path,
+                               const ccMenuCallback& callback) {
+    auto* item = MenuItemImage::create(path, path, callback);
+    if (item != nullptr) {
+        item->setScale(0.28f);
+    }
+    return item;
+}
+
+}  // namespace
 
     bool JoinScene::init()
     {
@@ -161,23 +174,15 @@ namespace ccg {
         addChild(status_label_);
 
         // 9. 加入房间按钮
-        auto joinItem = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Join Room", "Arial", 32
-            ),
-            [this](Ref*) {
-                OnJoin();
-            }
+        auto joinItem = MakeImageButton(
+            "images/lobby/btn_join_room.png",
+            [this](Ref*) { OnJoin(); }
         );
 
         // 10. 返回按钮
-        auto backItem = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Back", "Arial", 26
-            ),
-            [this](Ref*) {
-                OnBack();
-            }
+        auto backItem = MakeImageButton(
+            "images/common/btn_back.png",
+            [this](Ref*) { OnBack(); }
         );
 
         auto menu = Menu::create(

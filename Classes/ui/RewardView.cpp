@@ -7,6 +7,7 @@
 // =============================================================================
 #include "ui/RewardView.h"
 
+#include <cmath>
 #include <string>
 
 #include "battle/GameState.h"  // CardSnapshot
@@ -20,6 +21,11 @@ namespace ccg {
 
 namespace {
 constexpr const char* kCjkFont = "Microsoft YaHei";
+// 奖励卡牌比战斗手牌放大一些，方便看清卡面。
+constexpr float kRewardCardScale = 1.35f;
+constexpr float kRewardCardGap = 40.0f;
+constexpr float kRewardTitleY = 185.0f;
+constexpr float kRewardSkipY = -188.0f;
 }  // namespace
 
 RewardView* RewardView::create() {
@@ -34,6 +40,15 @@ RewardView* RewardView::create() {
 
 bool RewardView::init() {
   if (!Node::init()) return false;
+
+  // 鼠标移动：悬停的奖励卡牌轻微放大，移开后恢复。
+  auto* mouseListener = EventListenerMouse::create();
+  mouseListener->onMouseMove = [this](Event* event) {
+    auto* mouse = static_cast<EventMouse*>(event);
+    OnMouseMove(convertToNodeSpace(mouse->getLocationInView()));
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
+
   return true;
 }
 
@@ -46,15 +61,25 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
   root_ = Node::create();
   addChild(root_);
 
-  // 标题
-  auto title = Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 24);
-  title->setPosition(Vec2(0.0f, 120.0f));
-  title->setTextColor(Color4B(231, 213, 173, 255));
-  root_->addChild(title);
+  // 标题：优先使用图片素材，找不到时退回文字。
+  if (auto* title = Sprite::create("images/reward/title_reward_pick.png")) {
+    const auto img = title->getContentSize();
+    if (img.width > 0.0f && img.height > 0.0f) {
+      title->setScale(380.0f / img.width);
+    }
+    title->setPosition(Vec2(0.0f, kRewardTitleY));
+    root_->addChild(title);
+  } else {
+    auto titleLabel =
+        Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 24);
+    titleLabel->setPosition(Vec2(0.0f, kRewardTitleY));
+    titleLabel->setTextColor(Color4B(231, 213, 173, 255));
+    root_->addChild(titleLabel);
+  }
 
-  // 三张卡，横向排开、整体居中
-  const float w = CardView::kWidth;
-  const float gap = 40.0f;
+  // 三张卡，横向排开、整体居中；奖励界面卡牌放大显示。
+  const float w = CardView::kWidth * kRewardCardScale;
+  const float gap = kRewardCardGap;
   const float total = static_cast<float>(cards.size()) * w +
                       static_cast<float>(cards.size() - 1) * gap;
   const float start_x = -total / 2.0f + w / 2.0f;
@@ -74,7 +99,15 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     view->Bind(snap, *def);
     // 使用真实卡面素材：与 cards.json 的 id 一一对应。
     view->SetFullCardTexture("cards/art/" + def_id + ".png");
+    view->setScale(kRewardCardScale);
     view->setPosition(Vec2(start_x + static_cast<float>(i) * (w + gap), 0.0f));
+
+    HoverCard hover;
+    hover.node = view;
+    hover.center = view->getPosition();
+    hover.base_scale = kRewardCardScale;
+    hover_cards_.push_back(hover);
+
     // CardView 点击回调传的是 instance_id，这里用捕获的 def_id 转成"选了哪张"。
     view->on_tap = [this, def_id](int /*instance_id*/) {
       if (on_card_picked) on_card_picked(def_id);
@@ -82,23 +115,27 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     root_->addChild(view);
   }
 
-  // 跳过按钮：btn_skip.png（512x288 -> 约 220x124），素材缺失时退回文字按钮。
-  Menu* menu = nullptr;
-  auto* image_item = MenuItemImage::create(
-      "images/reward/btn_skip.png", "images/reward/btn_skip.png",
-      [this](Ref*) { if (on_skip) on_skip(); });
-  if (image_item != nullptr) {
-    image_item->setScale(220.0f / image_item->getContentSize().width);
-    image_item->setPosition(Vec2(0.0f, -160.0f));
-    menu = Menu::create(image_item, nullptr);
-  } else {
-    auto* skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
-    auto* skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
+  // 跳过按钮：优先使用图片素材，找不到时退回文字。
+  MenuItem* skip_item = nullptr;
+  if (FileUtils::getInstance()->isFileExist("images/reward/btn_skip.png")) {
+    skip_item = MenuItemImage::create(
+        "images/reward/btn_skip.png",
+        "images/reward/btn_skip.png",
+        [this](Ref*) {
+          if (on_skip) on_skip();
+        });
+    if (skip_item != nullptr) {
+      skip_item->setScale(0.45f);
+    }
+  }
+  if (skip_item == nullptr) {
+    auto skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
+    skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
       if (on_skip) on_skip();
     });
-    skip_item->setPosition(Vec2(0.0f, -160.0f));
-    menu = Menu::create(skip_item, nullptr);
   }
+  skip_item->setPosition(Vec2(0.0f, kRewardSkipY));
+  auto menu = Menu::create(skip_item, nullptr);
   menu->setPosition(Vec2::ZERO);
   root_->addChild(menu);
 }
@@ -124,9 +161,35 @@ void RewardView::ShowRelic(const RelicDefId& relic) {
 }
 
 void RewardView::Clear() {
+  hover_cards_.clear();
   if (root_ != nullptr) {
     root_->removeFromParent();
     root_ = nullptr;
+  }
+}
+
+void RewardView::OnMouseMove(const cocos2d::Vec2& position) {
+  for (auto& card : hover_cards_) {
+    if (card.node == nullptr) {
+      continue;
+    }
+    const float half_w = CardView::kWidth * card.base_scale * 0.5f;
+    const float half_h = CardView::kHeight * card.base_scale * 0.5f;
+    const bool inside =
+        std::fabs(position.x - card.center.x) <= half_w &&
+        std::fabs(position.y - card.center.y) <= half_h;
+    if (inside == card.hovered) {
+      continue;
+    }
+    card.hovered = inside;
+
+    // 悬停时轻微放大，移开后恢复原大小。
+    const float target = card.base_scale * (inside ? 1.06f : 1.0f);
+
+    card.node->stopActionByTag(1);
+    auto* scale = ScaleTo::create(0.08f, target);
+    scale->setTag(1);
+    card.node->runAction(scale);
   }
 }
 

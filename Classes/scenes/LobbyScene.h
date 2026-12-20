@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "cocos2d.h"
 
@@ -37,18 +37,16 @@ namespace ccg {
         cocos2d::Label* status_label_ = nullptr;
 
         // 房间操作按钮
-        cocos2d::MenuItemLabel* create_item_ = nullptr;
-        cocos2d::MenuItemLabel* join_item_ = nullptr;
+        cocos2d::MenuItemImage* create_item_ = nullptr;
+        cocos2d::MenuItemImage* join_item_ = nullptr;
 
         // 角色选择按钮
-        cocos2d::MenuItemLabel* ironwall_item_ = nullptr;
-        cocos2d::MenuItemLabel* poisonblade_item_ = nullptr;
+        cocos2d::MenuItemImage* ironwall_item_ = nullptr;
+        cocos2d::MenuItemImage* poisonblade_item_ = nullptr;
 
         // 准备与开始按钮
-        cocos2d::MenuItemLabel* ready_item_ = nullptr;
-        cocos2d::MenuItemLabel* start_item_ = nullptr;
-
-        cocos2d::Label* ready_label_ = nullptr;
+        cocos2d::MenuItemImage* ready_item_ = nullptr;
+        cocos2d::MenuItemImage* start_item_ = nullptr;
     };
 
 } // namespace ccg

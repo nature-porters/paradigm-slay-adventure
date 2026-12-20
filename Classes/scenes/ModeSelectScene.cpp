@@ -5,6 +5,20 @@
 
 namespace ccg {
 
+namespace {
+
+cocos2d::MenuItemImage* MakeImageButton(
+    const std::string& path,
+    const cocos2d::ccMenuCallback& callback) {
+    auto* item = cocos2d::MenuItemImage::create(path, path, callback);
+    if (item != nullptr) {
+        item->setScale(0.34f);
+    }
+    return item;
+}
+
+}  // namespace
+
     bool ModeSelectScene::init()
     {
         if (!cocos2d::Scene::init()) {
@@ -41,24 +55,24 @@ namespace ccg {
         title->setPosition(centerX, origin.y + size.height * 0.72f);
         addChild(title);
 
-        auto* singleItem = cocos2d::MenuItemLabel::create(
-            cocos2d::Label::createWithSystemFont("Single Player", "Arial", 32),
+        auto* singleItem = MakeImageButton(
+            "images/menu/btn_single.png",
             [this](cocos2d::Ref*) { OnSingle(); }
         );
 
-        auto* coopItem = cocos2d::MenuItemLabel::create(
-            cocos2d::Label::createWithSystemFont("Co-op", "Arial", 32),
+        auto* coopItem = MakeImageButton(
+            "images/menu/btn_coop.png",
             [this](cocos2d::Ref*) { OnCoop(); }
         );
 
-        auto* backItem = cocos2d::MenuItemLabel::create(
-            cocos2d::Label::createWithSystemFont("Back", "Arial", 28),
+        auto* backItem = MakeImageButton(
+            "images/common/btn_back.png",
             [this](cocos2d::Ref*) { OnBack(); }
         );
 
         auto* menu = cocos2d::Menu::create(singleItem, coopItem, backItem, nullptr);
-        menu->alignItemsVerticallyWithPadding(24.0f);
-        menu->setPosition(centerX, origin.y + size.height * 0.42f);
+        menu->alignItemsVerticallyWithPadding(10.0f);
+        menu->setPosition(centerX, origin.y + size.height * 0.40f);
         addChild(menu);
 
         return true;
