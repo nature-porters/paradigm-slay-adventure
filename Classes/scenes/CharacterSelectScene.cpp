@@ -1,224 +1,261 @@
-
 #include "scenes/CharacterSelectScene.h"
-#include "scenes/SceneManager.h"
-#include "app/GameContext.h"
-#include "ui/CharacterView.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <string>
+
+#include "app/GameContext.h"
+#include "cards/Character.h"
+#include "scenes/SceneManager.h"
 
 namespace ccg {
 
-    bool CharacterSelectScene::init()
-    {
-        if (!cocos2d::Scene::init()) {
-            return false;
+namespace {
+
+// 英雄卡牌显示尺寸：3:4，和 1024x1365 的素材比例一致。
+constexpr float kCardWidth = 260.0f;
+constexpr float kCardHeight = 260.0f * 1365.0f / 1024.0f;
+constexpr float kFlipTime = 0.12f;
+constexpr float kTitleWidth = 500.0f;
+
+}  // namespace
+
+bool CharacterSelectScene::init() {
+    if (!cocos2d::Scene::init()) {
+        return false;
+    }
+
+    auto* director = cocos2d::Director::getInstance();
+    const auto size = director->getVisibleSize();
+    const auto origin = director->getVisibleOrigin();
+    const float centerX = origin.x + size.width / 2.0f;
+
+    // 选择英雄整体背景。
+    if (auto* background =
+            cocos2d::Sprite::create("images/bg_character_select.png")) {
+        const auto bgSize = background->getContentSize();
+        if (bgSize.width > 0.0f && bgSize.height > 0.0f) {
+            background->setScale(
+                std::max(size.width / bgSize.width, size.height / bgSize.height));
         }
+        background->setPosition(centerX, origin.y + size.height / 2.0f);
+        addChild(background, -2);
+    } else {
+        auto* fallback = cocos2d::LayerColor::create(
+            cocos2d::Color4B(20, 28, 41, 255), size.width, size.height);
+        fallback->setPosition(origin);
+        addChild(fallback, -2);
+    }
 
-        auto* director = cocos2d::Director::getInstance();
-
-        const auto size = director->getVisibleSize();
-        const auto origin = director->getVisibleOrigin();
-
-        const float centerX = origin.x + size.width / 2.0f;
-
-        // 背景
-        auto* background = cocos2d::LayerColor::create(
-            cocos2d::Color4B(20, 28, 41, 255)
-        );
-        addChild(background, -1);
-
-        // 标题
-        auto* title = cocos2d::Label::createWithSystemFont(
-            "SELECT YOUR CHARACTER", "Arial", 42
-        );
-
-        title->setColor(cocos2d::Color3B(231, 213, 173));
-
+    // “请选择你的英雄”标题素材。
+    if (auto* title =
+            cocos2d::Sprite::create("images/title_select_hero.png")) {
+        const float scale = kTitleWidth / title->getContentSize().width;
+        title->setScale(scale);
+        const float titleHeight = title->getContentSize().height * scale;
         title->setPosition(
-            centerX,
-            origin.y + size.height * 0.85f
-        );
+            centerX, origin.y + size.height - 18.0f - titleHeight * 0.5f);
+        addChild(title, 1);
+    } else {
+        auto* titleLabel = cocos2d::Label::createWithSystemFont(
+            "请选择你的英雄", "Microsoft YaHei", 40);
+        titleLabel->setColor(cocos2d::Color3B(231, 213, 173));
+        titleLabel->setPosition(centerX, origin.y + size.height - 70.0f);
+        addChild(titleLabel, 1);
+    }
 
-        addChild(title);
+    auto* menu = cocos2d::Menu::create();
+    menu->setPosition(cocos2d::Vec2::ZERO);
+    addChild(menu, 3);
 
-        // 获取真实角色数据库
-        const auto& database = GameContext::Get().characters();
-        const auto ids = database.ids();
+    // 根据角色数据库生成两张英雄卡牌。
+    const auto& database = GameContext::Get().characters();
+    const auto ids = database.ids();
+    const int count = static_cast<int>(ids.size());
+    cards_.reserve(count);
 
-        auto* menu = cocos2d::Menu::create();
-        menu->setPosition(cocos2d::Vec2::ZERO);
-        addChild(menu);
-
-        // 根据数据库生成角色选择按钮
-        for (size_t i = 0; i < ids.size(); ++i) {
-
-            const auto& id = ids[i];
-            const auto* character = database.Get(id);
-
-            if (character == nullptr) {
-                continue;
-            }
-
-            const float x = origin.x + size.width *
-                (static_cast<float>(i) + 1.0f) /
-                (static_cast<float>(ids.size()) + 1.0f);
-
-            std::string name = character->id;
-            std::string mechanic = "";
-
-            if (id == "ironwall") {
-                name = "IRONWALL";
-                mechanic = "Retain block between turns";
-            }
-            else if (id == "poisonblade") {
-                name = "POISONBLADE";
-                mechanic = "Poison and detonation";
-            }
-
-            // 角色立绘：由 CharacterView 按 portrait_<角色id>.png 加载。
-            auto* portrait = CharacterView::Create(id);
-            if (portrait != nullptr) {
-                portrait->setScale(150.0f / 512.0f);
-                portrait->setPosition(
-                    x, origin.y + size.height * 0.53f
-                );
-                addChild(portrait);
-            }
-
-            // 角色名称
-            auto* nameLabel = cocos2d::Label::createWithSystemFont(
-                name, "Arial", 36
-            );
-
-            nameLabel->setColor(
-                cocos2d::Color3B(231, 213, 173)
-            );
-
-            nameLabel->setPosition(
-                x, origin.y + size.height * 0.49f
-            );
-
-            addChild(nameLabel);
-
-            // 角色真实属性
-            std::string stats =
-                "HP: " + std::to_string(character->max_hp) +
-                "\nEnergy: " +
-                std::to_string(character->max_energy) +
-                "\nStarting Cards: " +
-                std::to_string(character->starting_deck.size());
-
-            auto* statsLabel = cocos2d::Label::createWithSystemFont(
-                stats, "Arial", 25
-            );
-
-            statsLabel->setPosition(
-                x, origin.y + size.height * 0.36f
-            );
-
-            addChild(statsLabel);
-
-            // 角色专属机制
-            auto* mechanicLabel =
-                cocos2d::Label::createWithSystemFont(
-                    mechanic, "Arial", 20
-                );
-
-            mechanicLabel->setColor(
-                cocos2d::Color3B(156, 180, 183)
-            );
-
-            mechanicLabel->setPosition(
-                x, origin.y + size.height * 0.23f
-            );
-
-            addChild(mechanicLabel);
-
-            // 选择角色按钮
-            auto* selectLabel =
-                cocos2d::Label::createWithSystemFont(
-                    "Select", "Arial", 30
-                );
-
-            auto* selectItem = cocos2d::MenuItemLabel::create(
-                selectLabel,
-                [this, id](cocos2d::Ref*) {
-                    OnCharacterPicked(id);
-                }
-            );
-
-            selectItem->setPosition(
-                x, origin.y + size.height * 0.10f
-            );
-
-            menu->addChild(selectItem);
+    for (int i = 0; i < count; ++i) {
+        const auto* character = database.Get(ids[i]);
+        if (character == nullptr) {
+            continue;
         }
 
-        // 返回主菜单
-        auto* backLabel = cocos2d::Label::createWithSystemFont(
-            "Back", "Arial", 26
-        );
+        const float x = origin.x + size.width *
+            (static_cast<float>(i) + 1.0f) /
+            (static_cast<float>(count) + 1.0f);
+        const float y = origin.y + size.height * 0.42f;
 
-        auto* backItem = cocos2d::MenuItemLabel::create(
-            backLabel,
-            [this](cocos2d::Ref*) {
-                OnBack();
+        auto card = std::unique_ptr<HeroCard>(new HeroCard());
+        card->center = cocos2d::Vec2(x, y);
+
+        card->node = cocos2d::Node::create();
+        card->node->setPosition(x, y);
+        addChild(card->node, 2);
+
+        // 正面：英雄形象。
+        card->front = cocos2d::Sprite::create(
+            "characters/hero_" + ids[i] + ".png");
+        if (card->front != nullptr) {
+            const auto s = card->front->getContentSize();
+            if (s.width > 0.0f && s.height > 0.0f) {
+                card->front->setScale(kCardWidth / s.width);
             }
-        );
-
-        backItem->setPosition(
-            centerX,
-            origin.y + size.height * 0.08f
-        );
-
-        menu->addChild(backItem);
-
-        return true;
-    }
-
-    void CharacterSelectScene::OnCharacterPicked(
-        const CharacterId& id)
-    {
-        // 使用当前时间生成随机种子
-        const auto seed = static_cast<uint64_t>(
-            std::chrono::system_clock::now()
-            .time_since_epoch().count()
-            );
-
-        std::string error;
-
-        auto& context = GameContext::Get();
-
-        if (!context.StartNewRun(id, seed, &error)) {
-
-            cocos2d::MessageBox(
-                error.c_str(),
-                "Start New Run Failed"
-            );
-
-            return;
+            card->node->addChild(card->front);
         }
 
-        // 输出开局数据，方便开发阶段验证
-        const auto& run = context.run().run();
+        // 背面：属性与技能信息。
+        card->back = cocos2d::Sprite::create(
+            "characters/hero_back_" + ids[i] + ".png");
+        if (card->back != nullptr) {
+            const auto s = card->back->getContentSize();
+            if (s.width > 0.0f && s.height > 0.0f) {
+                card->back->setScale(kCardWidth / s.width);
+            }
+            card->back->setVisible(false);
+            card->node->addChild(card->back);
+        }
 
-        CCLOG("New run started: %s", run.character.c_str());
-        CCLOG("HP: %d / %d", run.hp, run.max_hp);
-        CCLOG("Energy: %d", run.max_energy);
-        CCLOG("Deck size: %d", static_cast<int>(run.deck.size()));
-        CCLOG("Current node: %d", run.current_node);
+        cards_.push_back(std::move(card));
 
-        // 开局即存一次，主菜单的“继续”可以接着玩。
-        context.SaveRun();
-
-        // 地图场景完成后接入正式跳转
-        SceneManager::Get().GoTo(SceneId::kMap);
+        // 选择角色按钮。
+        auto* selectLabel =
+            cocos2d::Label::createWithSystemFont("Select", "Arial", 28);
+        selectLabel->setColor(cocos2d::Color3B(231, 213, 173));
+        auto* selectItem = cocos2d::MenuItemLabel::create(
+            selectLabel,
+            [this, id = ids[i]](cocos2d::Ref*) {
+                OnCharacterPicked(id);
+            });
+        selectItem->setPosition(cocos2d::Vec2(x, origin.y + 68.0f));
+        menu->addChild(selectItem);
     }
 
-    void CharacterSelectScene::OnBack()
-    {
-        SceneManager::Get().GoTo(SceneId::kMainMenu);
+    // 鼠标移动：进入卡面区域时翻到卡背，移出时翻回正面。
+    auto* mouseListener = cocos2d::EventListenerMouse::create();
+    mouseListener->onMouseMove = [this](cocos2d::Event* event) {
+        auto* mouse = static_cast<cocos2d::EventMouse*>(event);
+        OnMouseMove(mouse->getLocation());
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
+
+    // 返回按钮。
+    cocos2d::MenuItem* backItem = nullptr;
+    if (cocos2d::FileUtils::getInstance()->isFileExist("images/btn_back.png")) {
+        backItem = cocos2d::MenuItemImage::create(
+            "images/btn_back.png",
+            "images/btn_back.png",
+            [this](cocos2d::Ref*) { OnBack(); });
+        if (backItem != nullptr) {
+            backItem->setScale(0.44f);
+        }
     }
+    if (backItem == nullptr) {
+        auto* backLabel =
+            cocos2d::Label::createWithSystemFont("Back", "Arial", 26);
+        backItem = cocos2d::MenuItemLabel::create(
+            backLabel, [this](cocos2d::Ref*) { OnBack(); });
+    }
+    auto* backMenu = cocos2d::Menu::create(backItem, nullptr);
+    backMenu->setPosition(
+        cocos2d::Vec2(origin.x + 110.0f, origin.y + 58.0f));
+    addChild(backMenu, 3);
+
+    return true;
+}
+
+void CharacterSelectScene::OnMouseMove(const cocos2d::Vec2& position) {
+    for (auto& card : cards_) {
+        if (!card) {
+            continue;
+        }
+        const bool inside =
+            std::fabs(position.x - card->center.x) <= kCardWidth * 0.5f &&
+            std::fabs(position.y - card->center.y) <= kCardHeight * 0.5f;
+        if (inside != card->hovered) {
+            card->hovered = inside;
+            if (!card->animating) {
+                FlipCard(card.get(), inside);
+            }
+        }
+    }
+}
+
+void CharacterSelectScene::FlipCard(HeroCard* card, bool show_back) {
+    if (card == nullptr || card->node == nullptr || card->animating) {
+        return;
+    }
+    if (show_back && card->back == nullptr) {
+        return;
+    }
+    if (!show_back && card->front == nullptr) {
+        return;
+    }
+    if (card->flipped == show_back) {
+        return;
+    }
+
+    card->animating = true;
+    card->flipped = show_back;
+
+    auto* front = card->front;
+    auto* back = card->back;
+    auto swap = cocos2d::CallFunc::create([front, back, show_back]() {
+        if (front != nullptr) {
+            front->setVisible(!show_back);
+        }
+        if (back != nullptr) {
+            back->setVisible(show_back);
+        }
+    });
+
+    auto* done = cocos2d::CallFunc::create([this, card]() {
+        card->animating = false;
+        // 动画期间鼠标状态可能又变了，结束后补一次。
+        if (card->hovered != card->flipped) {
+            FlipCard(card, card->hovered);
+        }
+    });
+
+    card->node->runAction(cocos2d::Sequence::create(
+        cocos2d::ScaleTo::create(kFlipTime, 0.0f, 1.0f),
+        swap,
+        cocos2d::ScaleTo::create(kFlipTime, 1.0f, 1.0f),
+        done,
+        nullptr));
+}
+
+void CharacterSelectScene::OnCharacterPicked(const CharacterId& id) {
+    // 使用当前时间生成随机种子。
+    const auto seed = static_cast<uint64_t>(
+        std::chrono::system_clock::now().time_since_epoch().count());
+
+    std::string error;
+
+    auto& context = GameContext::Get();
+
+    if (!context.StartNewRun(id, seed, &error)) {
+        cocos2d::MessageBox(error.c_str(), "Start New Run Failed");
+        return;
+    }
+
+    // 输出开局数据，方便开发阶段验证。
+    const auto& run = context.run().run();
+
+    CCLOG("New run started: %s", run.character.c_str());
+    CCLOG("HP: %d / %d", run.hp, run.max_hp);
+    CCLOG("Energy: %d", run.max_energy);
+    CCLOG("Deck size: %d", static_cast<int>(run.deck.size()));
+    CCLOG("Current node: %d", run.current_node);
+
+    // 开局即存一次，主菜单的“继续”可以接着玩。
+    context.SaveRun();
+
+    SceneManager::Get().GoTo(SceneId::kMap);
+}
+
+void CharacterSelectScene::OnBack() {
+    SceneManager::Get().GoTo(SceneId::kMainMenu);
+}
 
 } // namespace ccg
