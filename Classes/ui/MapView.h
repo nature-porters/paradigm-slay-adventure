@@ -10,7 +10,7 @@
 //   - 当前节点加金色光圈
 //   - 点击可达节点回调 on_node_selected(id)
 //
-// 占位策略：节点用 DrawNode 圆形 + 类型文字，无真实图标也能跑。
+// 渲染策略：节点用 maps/icon_node_*.png 图标；没有对应图标的类型（事件）退回圆形+文字。
 // =============================================================================
 #pragma once
 
@@ -43,6 +43,8 @@ class MapView : public cocos2d::Node {
   cocos2d::Vec2 PositionFor(int row, int index, int count) const;
   cocos2d::Color4F ColorFor(NodeType type) const;
   const char* LabelFor(NodeType type) const;
+  // 节点类型 -> 图标素材路径；没有对应素材（如事件）返回 nullptr，走色块兜底。
+  const char* IconFor(NodeType type) const;
   bool onTouchBegan(cocos2d::Touch* touch, cocos2d::Event* event);
 
   MapGraphView graph_;

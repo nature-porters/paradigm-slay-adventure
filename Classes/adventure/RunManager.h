@@ -89,6 +89,14 @@ class RunManager {
   void RestHeal(int amount);
   bool RestRemoveCard(const CardDefId& card);
 
+  // 非战斗节点（委托给 EventManager）：休息 / 宝箱 / 文本事件。
+  //   ResolveRest: choice 0=回血(30%最大生命)，1=选择删牌（返回后再调 RestRemoveCard）；
+  //   ResolveTreasure: 随机获得一件未拥有的遗物；
+  //   ResolveEvent: event_id 对应固定小事件，choice 0/1 是玩家选项，返回展示文本。
+  EventOutcome ResolveRest(int choice);
+  EventOutcome ResolveTreasure();
+  std::string ResolveEvent(int event_id, int choice);
+
   bool finished() const { return run_.finished; }
   bool victory() const { return run_.victory; }
   const RunState& run() const { return run_; }

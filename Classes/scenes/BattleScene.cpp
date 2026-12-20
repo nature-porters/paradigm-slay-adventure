@@ -8,6 +8,7 @@
 #include <new>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "ui/BattleHud.h"
 
@@ -22,9 +23,12 @@ namespace {
 
 const cocos2d::Color3B kTextColor(235, 235, 245);
 const cocos2d::Color3B kAccentColor(230, 180, 80);
-const cocos2d::Color3B kPanelColor(38, 38, 52);
 constexpr int kBodySize = 20;
 constexpr int kSmallSize = 16;
+
+// 玩家与敌人立绘统一尺寸：同一高度、同一水平基线。
+constexpr float kPortraitHeight = 410.0f;    // 约 512×0.8
+constexpr float kPortraitBaseline = 150.0f;  // 立绘底部 y 坐标
 
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
@@ -32,6 +36,14 @@ cocos2d::Label* MakeLabel(const std::string& text, int size,
       text, "Microsoft YaHei", size);
   label->setColor(color);
   return label;
+}
+
+// 敌人 def_id -> 立绘素材路径。素材文件名与敌人定义 id 不完全一致，这里显式映射；
+// 没有对应素材时返回的路径加载会失败，调用方退回色块占位。
+std::string EnemyPortraitPath(const std::string& def_id) {
+  if (def_id == "slime") return "enemies/portrait_green_slime.png";
+  if (def_id == "cultist") return "enemies/portrait_cultist.png";
+  return "enemies/portrait_" + def_id + ".png";
 }
 
 }  // namespace
@@ -121,8 +133,12 @@ void BattleScene::BuildLayout() {
   // 玩家角色立绘/动画。点自己的立绘可以打出对自己生效的牌。
   character_ = CharacterView::Create(LocalCharacterId());
   if (character_ != nullptr) {
-    character_->setPosition(cocos2d::Vec2(visible.width * 0.24f, 150.0f));
-    character_->setScale(0.8f);
+    character_->setPosition(
+        cocos2d::Vec2(visible.width * 0.24f, kPortraitBaseline));
+    const cocos2d::Size char_size = character_->getContentSize();
+    character_->setScale(char_size.height > 0.0f
+                             ? kPortraitHeight / char_size.height
+                             : 0.8f);
     player_layer_->addChild(character_);
 
     auto listener = cocos2d::EventListenerTouchOneByOne::create();
@@ -146,17 +162,7 @@ void BattleScene::BuildLayout() {
     _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, character_);
   }
 
-  // 敌人区（右侧）。
-  auto* enemy_panel = cocos2d::LayerColor::create(
-      cocos2d::Color4B(kPanelColor), 360.0f, 260.0f);
-  enemy_panel->setPosition(cocos2d::Vec2(visible.width - 400.0f,
-                                         visible.height - 340.0f));
-  addChild(enemy_panel, 1);
-
-  enemy_menu_ = cocos2d::Menu::create();
-  enemy_menu_->setPosition(cocos2d::Vec2(visible.width - 380.0f,
-                                         visible.height - 100.0f));
-  enemy_layer_->addChild(enemy_menu_, 5);
+  // 敌人区：在 RebuildEnemies 里按存活敌人数动态排布成右侧站立立绘。
 
   // 手牌区（底部）。CardView 继承 Node，不是 MenuItem，
   // 必须放在普通 Node 容器中，不能 addChild 到 cocos2d::Menu。
@@ -262,45 +268,68 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
 }
 
 void BattleScene::RebuildEnemies(const BattleViewData& data) {
-  if (enemy_menu_ == nullptr) {
+  if (enemy_layer_ == nullptr) {
     return;
   }
-  enemy_menu_->removeAllChildren();
+  enemy_layer_->removeAllChildren();
 
-  float y = 0.0f;
+  // 收集存活的敌人。
+  std::vector<const EnemyViewData*> alive;
   for (const auto& enemy : data.enemies) {
-    if (enemy.hp <= 0) {
-      continue;
+    if (enemy.hp > 0) {
+      alive.push_back(&enemy);
     }
-    std::string text = enemy.name + "  HP " + std::to_string(enemy.hp) + "/" +
-                       std::to_string(enemy.max_hp);
+  }
+  const int count = static_cast<int>(alive.size());
+  if (count == 0) {
+    return;
+  }
+
+  const cocos2d::Size visible =
+      cocos2d::Director::getInstance()->getVisibleSize();
+
+  for (int i = 0; i < count; ++i) {
+    const EnemyViewData& enemy = *alive[i];
+
+    // 敌人横向居中排布在屏幕右侧，与玩家立绘同一水平基线。
+    // 立绘较宽时允许轻微重叠（类似 StS）；当前遭遇最多 2 名敌人。
+    const float x = (count == 1)
+                        ? visible.width * 0.78f
+                        : visible.width * (0.56f + 0.28f * i / (count - 1));
+
+    auto* unit = cocos2d::Node::create();
+    unit->setPosition(cocos2d::Vec2(x, kPortraitBaseline));
+    enemy_layer_->addChild(unit);
+
+    // 立绘：与玩家统一高度，锚点底部中心。
+    cocos2d::Sprite* portrait =
+        cocos2d::Sprite::create(EnemyPortraitPath(enemy.def_id));
+    if (portrait == nullptr) {
+      // 没有立绘素材时用色块占位，保证仍是同样高度的可点击目标。
+      portrait = cocos2d::Sprite::create();
+      portrait->setContentSize(cocos2d::Size(300.0f, kPortraitHeight));
+      auto* box = cocos2d::LayerColor::create(
+          cocos2d::Color4B(110, 90, 130, 255), 300.0f, kPortraitHeight);
+      box->setPosition(cocos2d::Vec2(-150.0f, 0.0f));
+      portrait->addChild(box);
+    }
+    portrait->setAnchorPoint(cocos2d::Vec2(0.5f, 0.0f));
+    const cocos2d::Size isize = portrait->getContentSize();
+    portrait->setScale(isize.height > 0.0f ? kPortraitHeight / isize.height
+                                           : 1.0f);
+    unit->addChild(portrait);
+
+    // 名字 + 血量，放在头顶。
+    std::string hp_text = enemy.name + "  HP " + std::to_string(enemy.hp) +
+                          "/" + std::to_string(enemy.max_hp);
     if (enemy.block > 0) {
-      text += "  护盾 " + std::to_string(enemy.block);
+      hp_text += "  护盾 " + std::to_string(enemy.block);
     }
-    auto* item = cocos2d::MenuItemLabel::create(
-        MakeLabel(text, kSmallSize, kTextColor),
-        [this, enemy](cocos2d::Ref*) { OnEnemyClicked(enemy.enemy_id); });
-    item->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    item->setPosition(cocos2d::Vec2(0.0f, y));
-    enemy_menu_->addChild(item);
+    auto* hp_label = MakeLabel(hp_text, kSmallSize, kTextColor);
+    hp_label->setPosition(cocos2d::Vec2(0.0f, kPortraitHeight + 18.0f));
+    unit->addChild(hp_label);
 
-    // 目前只有 slime / cultist 的素材 id 与敌人定义完全一致；
-    // 其余敌人不乱配图，仍显示文字，等对应立绘后再补。
-    std::string portrait_path;
-    if (enemy.def_id == "slime") {
-      portrait_path = "enemies/portrait_green_slime.png";
-    } else if (enemy.def_id == "cultist") {
-      portrait_path = "enemies/portrait_cultist.png";
-    }
-    if (!portrait_path.empty()) {
-      if (auto* portrait = cocos2d::Sprite::create(portrait_path)) {
-        portrait->setScale(90.0f / portrait->getContentSize().width);
-        portrait->setPosition(cocos2d::Vec2(50.0f, 58.0f));
-        item->addChild(portrait);
-      }
-    }
-
-    // 意图图标 + 数值文字（images/battle/intent_*.png）。
+    // 意图图标 + 数值文字，放在血量上方。
     std::string intent_icon_path;
     if (enemy.intent.kind == "attack" ||
         enemy.intent.kind == "attack_defend") {
@@ -312,21 +341,40 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     } else if (enemy.intent.kind == "debuff") {
       intent_icon_path = "images/battle/intent_debuff.png";
     }
-    const float text_width = item->getContentSize().width;
+
+    float intent_x = -40.0f;
     if (!intent_icon_path.empty()) {
       if (auto* icon = cocos2d::Sprite::create(intent_icon_path)) {
         icon->setScale(0.55f);
-        icon->setPosition(cocos2d::Vec2(text_width + 30.0f, 0.0f));
-        item->addChild(icon);
+        icon->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+        icon->setPosition(cocos2d::Vec2(-46.0f, kPortraitHeight + 46.0f));
+        unit->addChild(icon);
+        intent_x = -46.0f + 26.0f;
       }
     }
     auto* intent_label =
         MakeLabel(FormatIntent(enemy.intent), kSmallSize, kTextColor);
     intent_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    intent_label->setPosition(cocos2d::Vec2(text_width + 56.0f, 0.0f));
-    item->addChild(intent_label);
+    intent_label->setPosition(
+        cocos2d::Vec2(intent_x, kPortraitHeight + 46.0f));
+    unit->addChild(intent_label);
 
-    y -= 130.0f;
+    // 点击立绘选中目标（同玩家立绘的命中逻辑）。
+    const int enemy_id = enemy.enemy_id;
+    auto* listener = cocos2d::EventListenerTouchOneByOne::create();
+    listener->setSwallowTouches(true);
+    listener->onTouchBegan = [portrait](cocos2d::Touch* touch,
+                                        cocos2d::Event* /*event*/) {
+      const cocos2d::Vec2 p = portrait->convertTouchToNodeSpace(touch);
+      const cocos2d::Size s = portrait->getContentSize();
+      const cocos2d::Rect box(-s.width * 0.5f, 0.0f, s.width, s.height);
+      return box.containsPoint(p);
+    };
+    listener->onTouchEnded = [this, enemy_id](cocos2d::Touch*,
+                                              cocos2d::Event*) {
+      OnEnemyClicked(enemy_id);
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, unit);
   }
 }
 
