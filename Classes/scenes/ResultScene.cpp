@@ -87,8 +87,8 @@ std::string CurrentCharacterId() {
         // 右下角返回按钮：胜利用金色按钮，失败用岩石按钮。
         cocos2d::MenuItem* backItem = nullptr;
         const std::string button_path = victory_
-            ? "images/result/btn_back_menu_victory.png"
-            : "images/result/btn_back_menu_defeat.png";
+            ? "images/result/btn_back_map_victory.png"
+            : "images/result/btn_back_map_defeat.png";
         if (cocos2d::FileUtils::getInstance()->isFileExist(button_path)) {
             backItem = cocos2d::MenuItemImage::create(
                 button_path,

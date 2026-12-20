@@ -16,8 +16,8 @@
 - `Resources/images/result/result_defeat_ironwall.png`
 - `Resources/images/result/result_victory_poisonblade.png`
 - `Resources/images/result/result_defeat_poisonblade.png`
-- `Resources/images/result/btn_back_menu_victory.png`（去背景裁边后 460×161）
-- `Resources/images/result/btn_back_menu_defeat.png`（去背景裁边后 449×140）
+- `Resources/images/result/btn_back_map_victory.png`（去背景裁边后 450×117）
+- `Resources/images/result/btn_back_map_defeat.png`（去背景裁边后 449×141）
 - `Classes/scenes/ResultScene.h/.cpp`：
   - 新增 `SetCharacter`，单机和联机进入结算前设置角色
   - 按 `result_<victory|defeat>_<角色>.png` 选择背景并铺满窗口
