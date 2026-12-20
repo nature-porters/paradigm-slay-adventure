@@ -1,4 +1,4 @@
-﻿#include "scenes/MainMenuScene.h"
+#include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
 #include "scenes/SceneManager.h"
 
@@ -108,8 +108,16 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             [this](cocos2d::Ref*) { OnQuit(); }
         );
 
+        // 联机入口：LobbyScene 已注册，主菜单先放一个文字按钮。
+        auto* coopItem = cocos2d::MenuItemLabel::create(
+            cocos2d::Label::createWithSystemFont("Co-op", "Arial", 30),
+            [this](cocos2d::Ref*) {
+                SceneManager::Get().GoTo(SceneId::kLobby);
+            }
+        );
+
         auto* menu = cocos2d::Menu::create(
-            newItem, continueItem, settingsItem, quitItem, nullptr
+            newItem, continueItem, settingsItem, quitItem, coopItem, nullptr
         );
 
         menu->alignItemsVerticallyWithPadding(6.0f);

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+ï»¿cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
@@ -8,12 +8,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if (MSVC)
-  # Ô´Âëº¬ÖĞÎÄ×¢ÊÍÓëÖĞÎÄÌáÊ¾£¬±ØĞë¸æËß MSVC ÓÃ UTF-8
+  # æºç å«ä¸­æ–‡æ³¨é‡Šä¸ä¸­æ–‡æç¤ºï¼Œå¿…é¡»å‘Šè¯‰ MSVC ç”¨ UTF-8
   add_compile_options(/utf-8 /W4)
 endif()
 
 # -----------------------------------------------------------------------------
-# Ã°ÑÌ²âÊÔ£º²»ÒÀÀµ Cocos2d-x£¬×°Íê±àÒëÆ÷¾ÍÄÜÅÜ
+# å†’çƒŸæµ‹è¯•ï¼šä¸ä¾èµ– Cocos2d-xï¼Œè£…å®Œç¼–è¯‘å™¨å°±èƒ½è·‘
 #
 #   cmake -S . -B build
 #   cmake --build build --config Debug
@@ -25,10 +25,10 @@ target_include_directories(smoke PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
 # -----------------------------------------------------------------------------
-# Âß¼­²ã¾²Ì¬¿â£º°Ñ Classes ÏÂËùÓĞ .cpp ±à½øÀ´
+# é€»è¾‘å±‚é™æ€åº“ï¼šæŠŠ Classes ä¸‹æ‰€æœ‰ .cpp ç¼–è¿›æ¥
 #
-# ×÷ÓÃ£ºÔÚ VS Àï°´ Ctrl+Shift+B ¾ÍÄÜÒ»´Î±àÒëÈ«²¿Ô´ÎÄ¼ş£¬²»ÓÃÒ»¸ö¸öÇÃ cl¡£
-# ¾²Ì¬¿âÖ»±àÒë²»Á´½Ó£¬ËùÒÔ"º¯Êı»¹Ã»ÊµÏÖÍê"Ò²²»»á±¨ LNK2019¡£
+# ä½œç”¨ï¼šåœ¨ VS é‡ŒæŒ‰ Ctrl+Shift+B å°±èƒ½ä¸€æ¬¡ç¼–è¯‘å…¨éƒ¨æºæ–‡ä»¶ï¼Œä¸ç”¨ä¸€ä¸ªä¸ªæ•² clã€‚
+# é™æ€åº“åªç¼–è¯‘ä¸é“¾æ¥ï¼Œæ‰€ä»¥"å‡½æ•°è¿˜æ²¡å®ç°å®Œ"ä¹Ÿä¸ä¼šæŠ¥ LNK2019ã€‚
 #
 #   cmake -S . -B build
 #   cmake --build build --config Debug
@@ -36,8 +36,8 @@ target_include_directories(smoke PRIVATE
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp")
 
-# Cocos ³¡¾°¼° UI ÎÄ¼şµ¥¶À±àÈëÓÎÏ·¿ÉÖ´ĞĞÄ¿±ê£¬
-# ±ÜÃâ²»ÒÀÀµ Cocos2d-x µÄÂß¼­²ã¾²Ì¬¿âÒıÓÃÒıÇæÍ·ÎÄ¼ş¡£
+# Cocos åœºæ™¯åŠ UI æ–‡ä»¶å•ç‹¬ç¼–å…¥æ¸¸æˆå¯æ‰§è¡Œç›®æ ‡ï¼Œ
+# é¿å…ä¸ä¾èµ– Cocos2d-x çš„é€»è¾‘å±‚é™æ€åº“å¼•ç”¨å¼•æ“å¤´æ–‡ä»¶ã€‚
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/scenes/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/ui/")
@@ -50,9 +50,9 @@ if (GAME_SOURCES)
 endif()
 
 # -----------------------------------------------------------------------------
-# ÕıÊ½ÓÎÏ·Ä¿±ê£¨µÚÈıÖÜ½ÓÈë Cocos2d-x ºóÔÙÈ¡Ïû×¢ÊÍ£©
+# æ­£å¼æ¸¸æˆç›®æ ‡ï¼ˆç¬¬ä¸‰å‘¨æ¥å…¥ Cocos2d-x åå†å–æ¶ˆæ³¨é‡Šï¼‰
 #
-#   ĞèÒªÏÈÉèÖÃ COCOS2DX_ROOT£¬ÀıÈç£º
+#   éœ€è¦å…ˆè®¾ç½® COCOS2DX_ROOTï¼Œä¾‹å¦‚ï¼š
 #     cmake -S . -B build -DCOCOS2DX_ROOT=D:/cocos2d-x-3.17.2
 #
 # add_executable(paradigm-slay-adventure
@@ -64,7 +64,7 @@ endif()
 # target_link_libraries(paradigm-slay-adventure PRIVATE cocos2d)
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------
-# ²âÊÔÄ¿±ê
+# æµ‹è¯•ç›®æ ‡
 # -----------------------------------------------------------------------------
 enable_testing()
 
@@ -102,8 +102,8 @@ target_include_directories(battle_flow_test PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/Classes
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
-# ¹Ø¼ü£ºVS Àï°´ F5 Ê±£¬¹¤×÷Ä¿Â¼Ä¬ÈÏÊÇ build Êä³öÄ¿Â¼£¬
-# ²»¼ÓÕâÒ»ĞĞ£¬battle_flow_test ÕÒ²»µ½ Resources/data/cards.json
+# å…³é”®ï¼šVS é‡ŒæŒ‰ F5 æ—¶ï¼Œå·¥ä½œç›®å½•é»˜è®¤æ˜¯ build è¾“å‡ºç›®å½•ï¼Œ
+# ä¸åŠ è¿™ä¸€è¡Œï¼Œbattle_flow_test æ‰¾ä¸åˆ° Resources/data/cards.json
 set_target_properties(battle_flow_test PROPERTIES
   VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
@@ -115,7 +115,7 @@ add_test(NAME battle_flow_test COMMAND battle_flow_test
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # -----------------------------------------------------------------------------
-# ÍøÂç²âÊÔÄ¿±ê£ºÖ±½ÓÁ´½Ó game_logic£¬²»ÓÃÖØ¸´ÁĞÔ´ÎÄ¼ş
+# ç½‘ç»œæµ‹è¯•ç›®æ ‡ï¼šç›´æ¥é“¾æ¥ game_logicï¼Œä¸ç”¨é‡å¤åˆ—æºæ–‡ä»¶
 # -----------------------------------------------------------------------------
 foreach(net_test
     network_protocol_test
@@ -165,10 +165,10 @@ if(COCOS2DX_ROOT)
     "${CMAKE_CURRENT_SOURCE_DIR}/Classes/ui/*.cpp"
   )
 
-  # Âß¼­²ã£¨²»º¬ ui/£©±à³É game_logic ¾²Ì¬¿â£»½çÃæÎÄ¼şÒÀÀµÒıÇæ£¬¸ú exe Ò»Æğ±à¡£
+  # é€»è¾‘å±‚ï¼ˆä¸å« ui/ï¼‰ç¼–æˆ game_logic é™æ€åº“ï¼›ç•Œé¢æ–‡ä»¶ä¾èµ–å¼•æ“ï¼Œè·Ÿ exe ä¸€èµ·ç¼–ã€‚
   #
-  # game.rc ±ØĞëÁĞ½øÀ´£¬·ñÔò exe Ã»ÓĞÍ¼±ê£ºÍ¼±êºÍ"ÊôĞÔ¡úÏêÏ¸ĞÅÏ¢"µÄ°æ±¾ĞÅÏ¢
-  # ¶¼À´×ÔÕâ¸ö Windows ×ÊÔ´½Å±¾£¬¸ú cocos2d-x ÎŞ¹Ø¡£
+  # game.rc å¿…é¡»åˆ—è¿›æ¥ï¼Œå¦åˆ™ exe æ²¡æœ‰å›¾æ ‡ï¼šå›¾æ ‡å’Œ"å±æ€§â†’è¯¦ç»†ä¿¡æ¯"çš„ç‰ˆæœ¬ä¿¡æ¯
+  # éƒ½æ¥è‡ªè¿™ä¸ª Windows èµ„æºè„šæœ¬ï¼Œè·Ÿ cocos2d-x æ— å…³ã€‚
   add_executable(paradigm-slay-adventure WIN32
     Classes/app/AppDelegate.h
     Classes/app/AppDelegate.cpp
@@ -190,12 +190,12 @@ if(COCOS2DX_ROOT)
     game_logic
   )
 
-  # ºÍ battle_flow_test Ò»Ñù£ºVS Àï F5 Ê±¹¤×÷Ä¿Â¼Éè³É²Ö¿â¸ù£¬
-  # ÕâÑù FileUtils ÄÜ°´ "Resources/data/..." ÕÒµ½ÄÚÈİ JSON¡£
+  # å’Œ battle_flow_test ä¸€æ ·ï¼šVS é‡Œ F5 æ—¶å·¥ä½œç›®å½•è®¾æˆä»“åº“æ ¹ï¼Œ
+  # è¿™æ · FileUtils èƒ½æŒ‰ "Resources/data/..." æ‰¾åˆ°å†…å®¹ JSONã€‚
   #
-  # CXX_STANDARD ±ØĞëÏÔÊ½Ğ´ 17£ºcocos µÄ CocosBuildSet »á°Ñµ±Ç°×÷ÓÃÓòµÄ
-  # ±ê×¼Ñ¹»Ø C++11£¬¶ø common/Types.h ÓÃÁË C++17 µÄ inline constexpr£¬
-  # ²»Ğ´¾Í»á±¨ C7525¡¸ÄÚÁª±äÁ¿ÖÁÉÙĞèÒª /std:c++17¡¹¡£
+  # CXX_STANDARD å¿…é¡»æ˜¾å¼å†™ 17ï¼šcocos çš„ CocosBuildSet ä¼šæŠŠå½“å‰ä½œç”¨åŸŸçš„
+  # æ ‡å‡†å‹å› C++11ï¼Œè€Œ common/Types.h ç”¨äº† C++17 çš„ inline constexprï¼Œ
+  # ä¸å†™å°±ä¼šæŠ¥ C7525ã€Œå†…è”å˜é‡è‡³å°‘éœ€è¦ /std:c++17ã€ã€‚
     setup_cocos_app_config(paradigm-slay-adventure)
 
   set_target_properties(paradigm-slay-adventure PROPERTIES
@@ -212,9 +212,9 @@ if(COCOS2DX_ROOT)
     FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
   )
 
-  # ÉÏÃæÄÇ¸öº¯ÊıÔÚ¡¸ÅäÖÃ½×¶Î¡¹¾ÍÓÃ GLOB_RECURSE °ÑÎÄ¼şÇåµ¥¹Ì¶¨ÏÂÀ´ÁË£¬
-  # Ö®ºóĞÂÔöµÄÍ¼Æ¬/JSON ²»»á½ø¿½±´ÃüÁî£¬±íÏÖÎª¡¸Ã÷Ã÷·Å½ø Resources ÁË£¬ÓÎÏ·ÀïÃ»ÓĞ¡¹¡£
-  # ÕâÀïÔÙ²¹Ò»ÌõÕûÄ¿Â¼Í¬²½£¬Ã¿´ÎÉú³É¶¼¸²¸ÇÒ»±é£¬Ê¡µÃÃ¿¼ÓÒ»ÕÅÍ¼¶¼ÒªÖØĞÂ configure¡£
+  # ä¸Šé¢é‚£ä¸ªå‡½æ•°åœ¨ã€Œé…ç½®é˜¶æ®µã€å°±ç”¨ GLOB_RECURSE æŠŠæ–‡ä»¶æ¸…å•å›ºå®šä¸‹æ¥äº†ï¼Œ
+  # ä¹‹åæ–°å¢çš„å›¾ç‰‡/JSON ä¸ä¼šè¿›æ‹·è´å‘½ä»¤ï¼Œè¡¨ç°ä¸ºã€Œæ˜æ˜æ”¾è¿› Resources äº†ï¼Œæ¸¸æˆé‡Œæ²¡æœ‰ã€ã€‚
+  # è¿™é‡Œå†è¡¥ä¸€æ¡æ•´ç›®å½•åŒæ­¥ï¼Œæ¯æ¬¡ç”Ÿæˆéƒ½è¦†ç›–ä¸€éï¼Œçœå¾—æ¯åŠ ä¸€å¼ å›¾éƒ½è¦é‡æ–° configureã€‚
   add_custom_command(TARGET paradigm-slay-adventure POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
       "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
