@@ -15,9 +15,10 @@
 
 - `Resources/characters/hero_ironwall.png`、`hero_poisonblade.png`：英雄卡正面
 - `Resources/characters/hero_back_ironwall.png`、`hero_back_poisonblade.png`：英雄卡背面
-- `Resources/images/bg_character_select.png`：选角色整体背景
-- `Resources/images/title_select_hero.png`：标题素材（已去除深色背景并裁边）
-- `Resources/images/btn_back.png`：返回按钮（已去除深色背景并裁边）
+- `Resources/images/select/bg_character_select.png`：选角色整体背景
+- `Resources/images/select/title_select_hero.png`：标题素材（已去除深色背景并裁边）
+- `Resources/images/select/btn_select.png`：选择按钮（已去除深色背景并裁边）
+- `Resources/images/common/btn_back.png`：返回按钮（已去除深色背景并裁边）
 - `Classes/scenes/CharacterSelectScene.h/.cpp`：
   - 背景、标题、两张英雄卡牌和返回按钮
   - `EventListenerMouse::onMouseMove` 检测鼠标进入/离开卡牌区域
