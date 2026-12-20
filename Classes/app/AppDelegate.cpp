@@ -1,6 +1,7 @@
 #include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "scenes/MainMenuScene.h"
+#include "scenes/ModeSelectScene.h"
 #include "app/GameContext.h"
 #include "scenes/CharacterSelectScene.h"
 #include "scenes/MapScene.h"
@@ -69,6 +70,14 @@ bool AppDelegate::applicationDidFinishLaunching()
         ccg::SceneId::kMainMenu,
         []() -> cocos2d::Scene* {
             return ccg::MainMenuScene::create();
+        }
+    );
+
+    // 注册模式选择场景（开始游戏 -> 单人/联机）
+    sceneManager.Register(
+        ccg::SceneId::kModeSelect,
+        []() -> cocos2d::Scene* {
+            return ccg::ModeSelectScene::create();
         }
     );
 
