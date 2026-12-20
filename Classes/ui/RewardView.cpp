@@ -45,7 +45,7 @@ bool RewardView::init() {
   auto* mouseListener = EventListenerMouse::create();
   mouseListener->onMouseMove = [this](Event* event) {
     auto* mouse = static_cast<EventMouse*>(event);
-    OnMouseMove(convertToNodeSpace(mouse->getLocation()));
+    OnMouseMove(convertToNodeSpace(mouse->getLocationInView()));
   };
   _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
 

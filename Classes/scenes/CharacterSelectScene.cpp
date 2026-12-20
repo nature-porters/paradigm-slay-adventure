@@ -150,7 +150,7 @@ bool CharacterSelectScene::init() {
     auto* mouseListener = cocos2d::EventListenerMouse::create();
     mouseListener->onMouseMove = [this](cocos2d::Event* event) {
         auto* mouse = static_cast<cocos2d::EventMouse*>(event);
-        OnMouseMove(mouse->getLocation());
+        OnMouseMove(mouse->getLocationInView());
     };
     _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
 
