@@ -33,7 +33,7 @@ bool CharacterSelectScene::init() {
 
     // 选择英雄整体背景。
     if (auto* background =
-            cocos2d::Sprite::create("images/bg_character_select.png")) {
+            cocos2d::Sprite::create("images/select/bg_character_select.png")) {
         const auto bgSize = background->getContentSize();
         if (bgSize.width > 0.0f && bgSize.height > 0.0f) {
             background->setScale(
@@ -50,7 +50,7 @@ bool CharacterSelectScene::init() {
 
     // “请选择你的英雄”标题素材。
     if (auto* title =
-            cocos2d::Sprite::create("images/title_select_hero.png")) {
+            cocos2d::Sprite::create("images/select/title_select_hero.png")) {
         const float scale = kTitleWidth / title->getContentSize().width;
         title->setScale(scale);
         const float titleHeight = title->getContentSize().height * scale;
@@ -118,15 +118,30 @@ bool CharacterSelectScene::init() {
 
         cards_.push_back(std::move(card));
 
-        // 选择角色按钮。
-        auto* selectLabel =
-            cocos2d::Label::createWithSystemFont("Select", "Arial", 28);
-        selectLabel->setColor(cocos2d::Color3B(231, 213, 173));
-        auto* selectItem = cocos2d::MenuItemLabel::create(
-            selectLabel,
-            [this, id = ids[i]](cocos2d::Ref*) {
-                OnCharacterPicked(id);
-            });
+        // 选择角色按钮：优先使用图片素材，找不到时退回文字。
+        cocos2d::MenuItem* selectItem = nullptr;
+        if (cocos2d::FileUtils::getInstance()->isFileExist(
+                "images/select/btn_select.png")) {
+            selectItem = cocos2d::MenuItemImage::create(
+                "images/select/btn_select.png",
+                "images/select/btn_select.png",
+                [this, id = ids[i]](cocos2d::Ref*) {
+                    OnCharacterPicked(id);
+                });
+            if (selectItem != nullptr) {
+                selectItem->setScale(0.44f);
+            }
+        }
+        if (selectItem == nullptr) {
+            auto* selectLabel =
+                cocos2d::Label::createWithSystemFont("Select", "Arial", 28);
+            selectLabel->setColor(cocos2d::Color3B(231, 213, 173));
+            selectItem = cocos2d::MenuItemLabel::create(
+                selectLabel,
+                [this, id = ids[i]](cocos2d::Ref*) {
+                    OnCharacterPicked(id);
+                });
+        }
         selectItem->setPosition(cocos2d::Vec2(x, origin.y + 68.0f));
         menu->addChild(selectItem);
     }
@@ -141,10 +156,11 @@ bool CharacterSelectScene::init() {
 
     // 返回按钮。
     cocos2d::MenuItem* backItem = nullptr;
-    if (cocos2d::FileUtils::getInstance()->isFileExist("images/btn_back.png")) {
+    if (cocos2d::FileUtils::getInstance()->isFileExist(
+            "images/common/btn_back.png")) {
         backItem = cocos2d::MenuItemImage::create(
-            "images/btn_back.png",
-            "images/btn_back.png",
+            "images/common/btn_back.png",
+            "images/common/btn_back.png",
             [this](cocos2d::Ref*) { OnBack(); });
         if (backItem != nullptr) {
             backItem->setScale(0.44f);
