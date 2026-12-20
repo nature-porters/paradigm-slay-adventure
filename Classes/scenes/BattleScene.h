@@ -14,6 +14,8 @@
 
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "cocos2d.h"
 
@@ -71,6 +73,10 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;
   cocos2d::MenuItem* end_turn_item_ = nullptr;
+
+  // 敌人点选命中：(enemy_id, 立绘 Sprite)，RebuildEnemies 时重建。
+  std::vector<std::pair<int, cocos2d::Sprite*>> enemy_hits_;
+  int pending_enemy_ = kNoEnemy;  // 触摸开始命中的敌人，结束时结算
 
   int selected_card_ = kNoCard;
   uint32_t last_seq_ = 0;

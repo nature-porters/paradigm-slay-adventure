@@ -12,6 +12,7 @@
 #include "battle/BattleManager.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <utility>
@@ -247,6 +248,7 @@ bool BattleManager::EndTurn(int player_id) {
 // -----------------------------------------------------------------------------
 void BattleManager::DealDamageToEnemy(int player_id, int enemy_id, int amount,
                                       int times) {
+  fprintf(stderr, "[BattleManager] DealDamageToEnemy enemy_id=%d\n", enemy_id);  // 临时调试
   Player* player = FindPlayer(player_id);
   Enemy* enemy = FindEnemy(enemy_id);
   if (enemy == nullptr || !enemy->alive()) {

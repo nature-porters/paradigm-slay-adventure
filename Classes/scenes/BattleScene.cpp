@@ -5,6 +5,7 @@
 #include "scenes/BattleScene.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <new>
 #include <string>
 #include <utility>
@@ -99,6 +100,18 @@ void BattleScene::update(float dt) {
 void BattleScene::BuildLayout() {
   const cocos2d::Size visible = cocos2d::Director::getInstance()->getVisibleSize();
 
+  // 临时调试：打印各分辨率，用于定位命中坐标左偏。
+  {
+    auto* director = cocos2d::Director::getInstance();
+    auto* glview = director->getOpenGLView();
+    fprintf(stderr,
+            "[BattleScene] visible=%.0fx%.0f win=%.0fx%.0f frame=%.0fx%.0f\n",
+            visible.width, visible.height,
+            director->getWinSize().width, director->getWinSize().height,
+            glview ? glview->getFrameSize().width : 0.0f,
+            glview ? glview->getFrameSize().height : 0.0f);
+  }
+
   // 使用正式战斗背景，纯文字版本不再保留纯色底。
   if (auto* background =
           cocos2d::Sprite::create("images/battle/bg_battle.png")) {
@@ -126,6 +139,48 @@ void BattleScene::BuildLayout() {
 
   enemy_layer_ = cocos2d::Node::create();
   addChild(enemy_layer_, 2);
+
+  // 敌人区只挂一个触摸监听器，统一做命中测试，避免多个监听器互相吞触摸
+  // 导致「两只敌人只能点到其中一只」的问题。
+  auto* enemy_touch = cocos2d::EventListenerTouchOneByOne::create();
+  enemy_touch->setSwallowTouches(true);
+  enemy_touch->onTouchBegan = [this](cocos2d::Touch* touch,
+                                     cocos2d::Event* /*event*/) {
+    pending_enemy_ = kNoEnemy;
+    const cocos2d::Vec2 loc = touch->getLocation();
+    const cocos2d::Vec2 locView = touch->getLocationInView();
+    fprintf(stderr, "[BattleScene] touch loc=(%.1f,%.1f) view=(%.1f,%.1f)\n",
+            loc.x, loc.y, locView.x, locView.y);
+    // 从最后添加（视觉最上层）往下一只只找，重叠时命中上层那只。
+    for (auto it = enemy_hits_.rbegin(); it != enemy_hits_.rend(); ++it) {
+      cocos2d::Sprite* portrait = it->second;
+      if (portrait == nullptr) {
+        continue;
+      }
+      const cocos2d::Vec2 p = portrait->convertTouchToNodeSpace(touch);
+      const cocos2d::Size s = portrait->getContentSize();
+      // convertToNodeSpace 的坐标原点是内容左下角，范围 [0, w]×[0, h]。
+      const cocos2d::Rect box(0.0f, 0.0f, s.width, s.height);
+      const bool inside = box.containsPoint(p);
+      fprintf(stderr,
+              "[BattleScene]   enemy=%d local=(%.1f,%.1f) box=(-%.0f,0,%.0f,%.0f) in=%d\n",
+              it->first, p.x, p.y, s.width * 0.5f, s.width, s.height, inside);
+      if (inside) {
+        pending_enemy_ = it->first;
+        return true;
+      }
+    }
+    return false;
+  };
+  enemy_touch->onTouchEnded = [this](cocos2d::Touch* /*touch*/,
+                                     cocos2d::Event* /*event*/) {
+    if (pending_enemy_ != kNoEnemy) {
+      OnEnemyClicked(pending_enemy_);
+      pending_enemy_ = kNoEnemy;
+    }
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(enemy_touch,
+                                                           enemy_layer_);
 
   hand_layer_ = cocos2d::Node::create();
   addChild(hand_layer_, 3);
@@ -272,6 +327,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     return;
   }
   enemy_layer_->removeAllChildren();
+  enemy_hits_.clear();
 
   // 收集存活的敌人。
   std::vector<const EnemyViewData*> alive;
@@ -318,6 +374,8 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     portrait->setScale(isize.height > 0.0f ? kPortraitHeight / isize.height
                                            : 1.0f);
     unit->addChild(portrait);
+    enemy_hits_.emplace_back(enemy.enemy_id, portrait);
+    fprintf(stderr, "[BattleScene] enemy id=%d x=%.1f\n", enemy.enemy_id, x);
 
     // 名字 + 血量，放在头顶。
     std::string hp_text = enemy.name + "  HP " + std::to_string(enemy.hp) +
@@ -359,22 +417,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
         cocos2d::Vec2(intent_x, kPortraitHeight + 46.0f));
     unit->addChild(intent_label);
 
-    // 点击立绘选中目标（同玩家立绘的命中逻辑）。
-    const int enemy_id = enemy.enemy_id;
-    auto* listener = cocos2d::EventListenerTouchOneByOne::create();
-    listener->setSwallowTouches(true);
-    listener->onTouchBegan = [portrait](cocos2d::Touch* touch,
-                                        cocos2d::Event* /*event*/) {
-      const cocos2d::Vec2 p = portrait->convertTouchToNodeSpace(touch);
-      const cocos2d::Size s = portrait->getContentSize();
-      const cocos2d::Rect box(-s.width * 0.5f, 0.0f, s.width, s.height);
-      return box.containsPoint(p);
-    };
-    listener->onTouchEnded = [this, enemy_id](cocos2d::Touch*,
-                                              cocos2d::Event*) {
-      OnEnemyClicked(enemy_id);
-    };
-    _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, unit);
+    // 命中测试由 BuildLayout 里挂在 enemy_layer_ 上的单一监听器统一处理。
   }
 }
 
@@ -428,6 +471,7 @@ void BattleScene::OnSelfClicked() {
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
+  fprintf(stderr, "[BattleScene] OnEnemyClicked enemy_id=%d\n", enemy_id);  // 临时调试
   if (driver_ == nullptr || selected_card_ == kNoCard) {
     return;
   }
