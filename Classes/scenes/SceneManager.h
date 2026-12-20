@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "cocos2d.h"
 #include <functional>
@@ -9,6 +9,7 @@ namespace ccg {
 
     enum class SceneId {
         kMainMenu,
+        kModeSelect,
         kCharacterSelect,
         kMap,
         kBattle,
