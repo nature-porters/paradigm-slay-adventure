@@ -1,6 +1,13 @@
-
+﻿
 #include "network/RoomManager.h"
 #include "network/GameStateCodec.h"
+#include "adventure/ContentDatabase.h"
+#include "adventure/RelicManager.h"
+#include "cards/Character.h"
+#include "cards/CardManager.h"
+
+#include <chrono>
+#include <memory>
 
 #include <algorithm>
 #include <random>
@@ -191,13 +198,29 @@ namespace ccg
         network_.Close();
     }
 
+    void RoomManager::ConfigureBattle(
+        const CharacterDatabase* characters,
+        CardManager* cards)
+    {
+        characters_ = characters;
+        cards_ = cards;
+    }
+
     void RoomManager::ResetRoom()
     {
+        // 按照依赖顺序释放联机战斗资源
+        battle_.reset();
+        relics_.reset();
+        content_.reset();
+
+        // 重置房间信息
         room_ = RoomInfo{};
         room_.phase = RoomPhase::kClosed;
 
+        // 重置战斗快照
         state_ = GameState{};
 
+        // 重置网络身份及状态
         is_host_ = false;
         was_connected_ = false;
         local_player_ = 0;
@@ -562,23 +585,212 @@ namespace ccg
                host->character != client->character;
     }
 
+    bool RoomManager::BuildBattleConfig(
+        BattleConfig* config,
+        std::string* error)
+    {
+        auto fail = [&](const std::string& message) {
+            if (error) {
+                *error = message;
+            }
+            return false;
+            };
+
+        // 1. 检查数据库是否已经初始化
+        if (!config || !characters_ || !cards_) {
+            return fail("联机战斗数据库尚未初始化");
+        }
+
+        // 2. 检查开战条件
+        if (!CanStartGame()) {
+            return fail("双方尚未满足开战条件");
+        }
+
+        // 3. 加载敌人及遭遇数据库
+        auto content = std::make_unique<ContentDatabase>();
+
+        std::string load_error;
+
+        if (!content->Load(
+            "Resources/data/enemies.json",
+            "Resources/data/encounters.json",
+            &load_error))
+        {
+            return fail("加载敌人数据库失败: " + load_error);
+        }
+
+        // 4. 加载联机专用遗物数据库
+        auto relics = std::make_unique<RelicManager>();
+
+        if (!relics->LoadFromJson(
+            "Resources/data/relics.json",
+            &load_error))
+        {
+            return fail("加载遗物数据库失败: " + load_error);
+        }
+
+        // 5. 创建战斗配置
+        BattleConfig result;
+
+        // 随机种子由房主统一生成
+        result.seed = static_cast<uint64_t>(
+            std::chrono::steady_clock::now()
+            .time_since_epoch().count()
+            );
+
+        // 6. 构建两名玩家的初始配置
+        for (int player_id = 0;
+            player_id < kMaxPlayers;
+            ++player_id)
+        {
+            const RoomPlayer* room_player =
+                FindPlayer(player_id);
+
+            if (!room_player) {
+                return fail("房间玩家不存在");
+            }
+
+            const CharacterDef* def =
+                characters_->Get(room_player->character);
+
+            if (!def) {
+                return fail(
+                    "未知角色: " + room_player->character
+                );
+            }
+
+            PlayerSetup player;
+
+            player.player_id = player_id;
+            player.character = def->id;
+            player.max_hp = def->max_hp;
+            player.max_energy = def->max_energy;
+            player.retain_block = def->retain_block;
+            player.deck = def->starting_deck;
+            player.relics = def->starting_relics;
+
+            // 检查初始遗物是否合法
+            for (const auto& relic_id : player.relics) {
+                if (!relics->Get(relic_id)) {
+                    return fail("未知遗物: " + relic_id);
+                }
+            }
+
+            // 为当前玩家装备初始遗物
+            relics->Attach(
+                player.player_id,
+                player.relics
+            );
+
+            result.players.push_back(std::move(player));
+        }
+
+        // 7. 获取第一场联机战斗的遭遇
+        const EncounterDef* encounter =
+            content->Encounter("encounter_slime");
+
+        if (!encounter || encounter->enemies.empty()) {
+            return fail("找不到联机战斗遭遇");
+        }
+
+        // 8. 构建敌人配置
+        int enemy_id = 0;
+
+        for (const auto& def_id : encounter->enemies) {
+
+            const EnemyDef* def =
+                content->Enemy(def_id);
+
+            if (!def) {
+                return fail("未知敌人: " + def_id);
+            }
+
+            EnemySetup enemy;
+
+            enemy.enemy_id = enemy_id++;
+            enemy.def_id = def_id;
+            enemy.max_hp = 0;
+            enemy.def = def;
+
+            result.enemies.push_back(enemy);
+        }
+
+        // 9. 保存数据库，保证战斗期间指针有效
+        content_ = std::move(content);
+        relics_ = std::move(relics);
+
+        // 10. 输出完整战斗配置
+        *config = std::move(result);
+
+        if (error) {
+            error->clear();
+        }
+
+        return true;
+    }
+    
     void RoomManager::StartGame()
     {
+        // 1. 只有房主可以开始游戏
         if (!is_host_)
         {
             last_error_ = "只有房主可以开始游戏";
             return;
         }
 
+        // 2. 检查双方是否满足开战条件
         if (!CanStartGame())
         {
             last_error_ = "双方尚未满足开战条件";
             return;
         }
 
-        // 第二阶段接入 BattleManager 和 CardManager。
-        // 当前不伪造战斗状态，也不提前进入战斗阶段。
-        last_error_ = "联机战斗模块尚未接入";
+        // 3. 构建真实的双人战斗配置
+        BattleConfig config;
+        std::string error;
+
+        if (!BuildBattleConfig(&config, &error))
+        {
+            last_error_ = error;
+            return;
+        }
+
+        // 4. 创建房主权威战斗管理器
+        battle_ = std::make_unique<BattleManager>();
+
+        // 5. 重置战斗状态
+        state_ = GameState{};
+        last_seq_ = 0;
+        last_error_.clear();
+
+        // 6. 进入战斗阶段
+        // StartBattle 期间可能同步触发观察者回调，
+        // 因此需要提前设置房间阶段。
+        room_.phase = RoomPhase::kInBattle;
+
+        // 7. 调用 A 模块的真实战斗初始化接口
+        battle_->StartBattle(
+            config,
+            cards_,
+            relics_.get(),
+            nullptr
+        );
+
+        // 战斗初始化完成后，再挂载网络观察者。
+        battle_->SetObserver(this);
+
+        // 8. 保存房主的最新战斗快照
+        state_ = battle_->state();
+        last_seq_ = state_.seq;
+
+        // 9. 根据实际战斗状态确定房间阶段
+        room_.phase = battle_->IsOver()
+            ? RoomPhase::kResult
+            : RoomPhase::kInBattle;
+
+        // 10. 同步房间信息及战斗快照
+        BroadcastRoomInfo();
+        BroadcastState();
     }
 
     // ============================================================
@@ -612,6 +824,35 @@ namespace ccg
         network_.Send(MakeMessage(
             MessageType::kRoomInfo,
             EncodeRoomInfo(room_)));
+    }
+
+    void RoomManager::BroadcastState()
+    {
+        if (!is_host_ || !network_.connected())
+        {
+            return;
+        }
+
+        Message msg;
+        msg.type = MessageType::kGameState;
+        msg.seq = state_.seq;
+        msg.payload = GameStateCodec::Encode(state_);
+
+        network_.Send(msg);
+    }
+
+    void RoomManager::BroadcastGameOver(
+        BattleResult result)
+    {
+        if (!is_host_ || !network_.connected())
+        {
+            return;
+        }
+
+        network_.Send(MakeMessage(
+            MessageType::kGameOver,
+            { {"result", static_cast<int>(result)} },
+            state_.seq));
     }
 
     void RoomManager::SendError(
@@ -714,9 +955,86 @@ namespace ccg
                 break;
 
             case MessageType::kPlayCard:
-            case MessageType::kEndTurn:
-                SendError("联机战斗模块尚未接入");
+            {
+                const auto& seq = data.at("seq");
+
+                if (!seq.is_number_integer() ||
+                    seq < 0 ||
+                    seq > 4294967295ULL)
+                {
+                    SendError("无效的状态版本号");
+                    break;
+                }
+
+                if (!data.at("player_id").is_number_integer() ||
+                    data.at("player_id") != 1)
+                {
+                    SendError("玩家身份不合法");
+                    break;
+                }
+
+                if (!data.at("card_instance_id").is_number_integer() ||
+                    !data.at("target_enemy_id").is_number_integer() ||
+                    !data.at("target_player_id").is_number_integer())
+                {
+                    SendError("出牌参数格式错误");
+                    break;
+                }
+
+                PlayCardRequest request;
+
+                // 客机身份固定为 1。
+                request.player_id = 1;
+
+                request.card_instance_id =
+                    data.at("card_instance_id").get<int>();
+
+                request.target_enemy_id =
+                    data.at("target_enemy_id").get<int>();
+
+                request.target_player_id =
+                    data.at("target_player_id").get<int>();
+
+                request.expected_seq = seq.get<uint32_t>();
+
+                if (request.expected_seq != msg.seq)
+                {
+                    SendError("消息版本号不一致");
+                    break;
+                }
+
+                ApplyPlayCard(request);
                 break;
+            }
+
+            case MessageType::kEndTurn:
+            {
+                const auto& seq = data.at("seq");
+
+                if (!seq.is_number_integer() ||
+                    seq < 0 ||
+                    seq > 4294967295ULL)
+                {
+                    SendError("无效的状态版本号");
+                    break;
+                }
+
+                if (!data.at("player_id").is_number_integer() ||
+                    data.at("player_id") != 1)
+                {
+                    SendError("玩家身份不合法");
+                    break;
+                }
+
+                if (seq.get<uint32_t>() != msg.seq)
+                {
+                    SendError("消息版本号不一致");
+                    break;
+                }
+
+                ApplyEndTurn(1, seq.get<uint32_t>());
+                break;
+            }
 
             case MessageType::kPing:
                 network_.Send(MakeMessage(
@@ -987,25 +1305,37 @@ namespace ccg
         int target_enemy_id,
         int target_player_id)
     {
-        if (is_host_)
-        {
-            last_error_ = "主机战斗模块尚未接入";
-            return;
-        }
-
         if (!CanAct())
         {
             last_error_ = "当前不能出牌";
             return;
         }
 
+        // 房主直接调用本地战斗管理器。
+        if (is_host_)
+        {
+            PlayCardRequest request;
+
+            request.player_id = local_player_;
+            request.card_instance_id = card_instance_id;
+            request.target_enemy_id = target_enemy_id;
+            request.target_player_id = target_player_id;
+            request.expected_seq = state_.seq;
+
+            ApplyPlayCard(request);
+            return;
+        }
+
+        // 客机通过网络向房主提交请求。
         network_.Send(MakeMessage(
             MessageType::kPlayCard,
-            {{"player_id", local_player_},
-             {"card_instance_id", card_instance_id},
-             {"target_enemy_id", target_enemy_id},
-             {"target_player_id", target_player_id},
-             {"seq", state_.seq}},
+            {
+                {"player_id", local_player_},
+                {"card_instance_id", card_instance_id},
+                {"target_enemy_id", target_enemy_id},
+                {"target_player_id", target_player_id},
+                {"seq", state_.seq}
+            },
             state_.seq));
 
         last_error_.clear();
@@ -1013,22 +1343,26 @@ namespace ccg
 
     void RoomManager::SubmitEndTurn()
     {
-        if (is_host_)
-        {
-            last_error_ = "主机战斗模块尚未接入";
-            return;
-        }
-
         if (!CanAct())
         {
             last_error_ = "当前不能结束回合";
             return;
         }
 
+        // 房主直接处理结束回合。
+        if (is_host_)
+        {
+            ApplyEndTurn(local_player_, state_.seq);
+            return;
+        }
+
+        // 客机向房主发送结束回合请求。
         network_.Send(MakeMessage(
             MessageType::kEndTurn,
-            {{"player_id", local_player_},
-             {"seq", state_.seq}},
+            {
+                {"player_id", local_player_},
+                {"seq", state_.seq}
+            },
             state_.seq));
 
         last_error_.clear();
@@ -1036,8 +1370,7 @@ namespace ccg
 
     bool RoomManager::CanAct() const
     {
-        if (is_host_ ||
-            !network_.connected() ||
+        if (!network_.connected() ||
             room_.phase != RoomPhase::kInBattle ||
             state_.phase != Phase::kPlayerTurn ||
             state_.result != BattleResult::kNone ||
@@ -1046,7 +1379,12 @@ namespace ccg
             return false;
         }
 
-        for (const auto &player : state_.players)
+        if (is_host_ && !battle_)
+        {
+            return false;
+        }
+
+        for (const auto& player : state_.players)
         {
             if (player.player_id == local_player_)
             {
@@ -1055,6 +1393,180 @@ namespace ccg
         }
 
         return false;
+    }
+
+    // ============================================================
+// IBattleObserver
+// ============================================================
+
+    void RoomManager::OnEvent(
+        const BattleEvent& event)
+    {
+        // 当前联机版本通过完整战斗快照同步状态。
+        // 暂不单独发送动画事件。
+        (void)event;
+    }
+
+    void RoomManager::OnStateChanged(
+        const GameState& state)
+    {
+        if (!is_host_ ||
+            room_.phase != RoomPhase::kInBattle)
+        {
+            return;
+        }
+
+        state_ = state;
+        last_seq_ = state.seq;
+
+        const bool finished =
+            state_.result != BattleResult::kNone;
+
+        if (finished)
+        {
+            room_.phase = RoomPhase::kResult;
+        }
+
+        // 先同步完整战斗状态。
+        BroadcastState();
+
+        // 再通知客机战斗结束。
+        if (finished)
+        {
+            BroadcastRoomInfo();
+            BroadcastGameOver(state_.result);
+        }
+    }
+
+    void RoomManager::OnBattleEnd(
+        BattleResult result)
+    {
+        // 统一由 OnStateChanged 发送最终状态及结果，
+        // 避免在最终快照生成前提前发送 GAME_OVER。
+        (void)result;
+    }
+
+    void RoomManager::RejectAction(
+        int player_id,
+        RejectReason reason,
+        const std::string& message)
+    {
+        // 房主自己的非法操作，直接在本地记录。
+        if (player_id == local_player_)
+        {
+            OnRejected(reason, message, state_.seq);
+            return;
+        }
+
+        // 客机的非法操作，通过网络返回拒绝原因。
+        if (is_host_ && network_.connected())
+        {
+            network_.Send(MakeMessage(
+                MessageType::kActionRejected,
+                {
+                    {"reason", static_cast<int>(reason)},
+                    {"message", message},
+                    {"seq", state_.seq}
+                },
+                state_.seq));
+        }
+    }
+
+    void RoomManager::ApplyPlayCard(
+        const PlayCardRequest& request)
+    {
+        if (!is_host_)
+        {
+            return;
+        }
+
+        if (!battle_ ||
+            room_.phase != RoomPhase::kInBattle ||
+            battle_->IsOver())
+        {
+            RejectAction(
+                request.player_id,
+                RejectReason::kBattleOver,
+                "当前没有正在进行的战斗"
+            );
+            return;
+        }
+
+        // 检查客户端看到的状态版本。
+        if (request.expected_seq != state_.seq)
+        {
+            RejectAction(
+                request.player_id,
+                RejectReason::kStaleSeq,
+                "战斗状态已更新，请重新操作"
+            );
+            return;
+        }
+
+        // 调用 A 模块的统一出牌接口。
+        const PlayCardResult result =
+            battle_->PlayCard(request);
+
+        if (!result.ok)
+        {
+            RejectAction(
+                request.player_id,
+                result.reason,
+                result.message
+            );
+            return;
+        }
+
+        last_error_.clear();
+
+        // 成功后的状态同步由 OnStateChanged() 负责。
+    }
+
+    void RoomManager::ApplyEndTurn(
+        int player_id,
+        uint32_t expected_seq)
+    {
+        if (!is_host_)
+        {
+            return;
+        }
+
+        if (!battle_ ||
+            room_.phase != RoomPhase::kInBattle ||
+            battle_->IsOver())
+        {
+            RejectAction(
+                player_id,
+                RejectReason::kBattleOver,
+                "当前没有正在进行的战斗"
+            );
+            return;
+        }
+
+        // 防止重复或过期的结束回合请求。
+        if (expected_seq != state_.seq)
+        {
+            RejectAction(
+                player_id,
+                RejectReason::kStaleSeq,
+                "战斗状态已更新，请重新操作"
+            );
+            return;
+        }
+
+        if (!battle_->EndTurn(player_id))
+        {
+            RejectAction(
+                player_id,
+                RejectReason::kNotYourTurn,
+                "当前不是你的回合"
+            );
+            return;
+        }
+
+        last_error_.clear();
+
+        // 成功后的状态同步由 OnStateChanged() 负责。
     }
 
 } // namespace ccg

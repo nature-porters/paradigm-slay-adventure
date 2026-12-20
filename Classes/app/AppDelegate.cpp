@@ -6,6 +6,8 @@
 #include "scenes/MapScene.h"
 #include "scenes/RewardScene.h"
 #include "scenes/BattleScene.h"
+#include "scenes/LobbyScene.h"
+#include "scenes/JoinScene.h"
 
 USING_NS_CC;
 
@@ -143,6 +145,113 @@ bool AppDelegate::applicationDidFinishLaunching()
 
             scene->addChild(battle);
             return scene;
+        }
+    );
+
+    // 注册联机战斗场景
+    sceneManager.Register(
+        ccg::SceneId::kCoopBattle,
+        []() -> cocos2d::Scene* {
+            auto* scene = cocos2d::Scene::create();
+
+            auto& room = ccg::GameContext::Get().room();
+
+            auto* battle = ccg::BattleScene::Create(
+                &room,
+                room.LocalPlayer()
+            );
+
+            if (battle == nullptr) {
+                return scene;
+            }
+
+            // 1. 战斗期间持续处理网络消息
+            scene->schedule(
+                [scene](float) {
+                    auto& manager =
+                        ccg::GameContext::Get().room();
+
+                    manager.Tick();
+
+                    const auto result = manager.state().result;
+
+                    // 优先处理正常战斗结算
+                    if (result != ccg::BattleResult::kNone)
+                    {
+                        scene->unschedule("coop_network_tick");
+
+                        cocos2d::MessageBox(
+                            result == ccg::BattleResult::kVictory
+                            ? "Co-op battle victory!"
+                            : "Co-op battle defeat!",
+                            "Battle Result"
+                        );
+
+                        // 玩家确认结算后再关闭房间
+                        manager.CloseRoom();
+
+                        ccg::SceneManager::Get().GoTo(
+                            ccg::SceneId::kMainMenu
+                        );
+
+                        return;
+                    }
+
+                    // 战斗尚未结束时，才判定为异常断线
+                    if (manager.room().phase ==
+                        ccg::RoomPhase::kClosed)
+                    {
+                        scene->unschedule("coop_network_tick");
+
+                        manager.CloseRoom();
+
+                        cocos2d::MessageBox(
+                            "Connection lost.",
+                            "Co-op Disconnected"
+                        );
+
+                        ccg::SceneManager::Get().GoTo(
+                            ccg::SceneId::kMainMenu
+                        );
+
+                        return;
+                    }
+                },
+                0.0f,
+                "coop_network_tick"
+            );
+
+            // 2. 玩家主动退出战斗
+            battle->SetOnBack([scene]() {
+                // 主动退出时，先停止网络轮询
+                scene->unschedule("coop_network_tick");
+
+                ccg::GameContext::Get().room().CloseRoom();
+
+                ccg::SceneManager::Get().GoTo(
+                    ccg::SceneId::kMainMenu
+                );
+                });
+
+            scene->addChild(battle);
+
+            return scene;
+        }
+    );
+    
+    // 注册联机大厅场景
+    sceneManager.Register(
+        ccg::SceneId::kLobby,
+        []() -> cocos2d::Scene* {
+            return ccg::LobbyScene::create();
+        }
+    );
+
+    // 注册加入房间场景
+    sceneManager.Register(
+        ccg::SceneId::kJoin,
+        []() -> cocos2d::Scene* {
+            return ccg::JoinScene::create();
         }
     );
 

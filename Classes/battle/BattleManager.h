@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/battle/BattleManager.h
 // 模块：battle（战斗门面）
 // 所有者：A
@@ -48,6 +48,8 @@ struct PlayerSetup {
   int player_id = 0;
   std::string character;           // 角色 id，用来查 CharacterDef
   int max_hp = 70;
+  // 开局当前血量；小于 0 表示用 max_hp（兼容旧配置）。
+  int hp = -1;
   int max_energy = kBaseEnergy;
   // 铁壁的专属机制：回合开始是否保留护盾。
   // 由 C/D 从 CharacterDef 复制过来，A 不依赖 cards 模块。

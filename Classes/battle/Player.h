@@ -37,6 +37,8 @@ class Player {
   int hp() const { return hp_; }
   int max_hp() const { return max_hp_; }
   bool alive() const { return hp_ > 0; }
+  // 开局/跨战斗继承血量；0 表示死亡，超过上限会被截断。
+  void SetHp(int hp);
 
   // ---- 护盾 ----
   int block() const { return block_; }

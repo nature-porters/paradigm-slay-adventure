@@ -58,7 +58,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             cocos2d::Color4B(20, 28, 41, 255), size.width, size.height);
         fallback->setPosition(origin);
         addChild(fallback, -3);
-        AddCoverBackground(this, "images/bg_menu.png", size, origin);
+        AddCoverBackground(this, "images/menu/bg_menu.png", size, origin);
 
         // 压一层暗色，保证按钮和文字在背景上清晰。
         auto* shade = cocos2d::LayerColor::create(
@@ -67,8 +67,8 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
         addChild(shade, -1);
 
         // 游戏 logo。
-        if (auto* logo = cocos2d::Sprite::create("images/logo.png")) {
-            logo->setScale(0.40f);
+        if (auto* logo = cocos2d::Sprite::create("images/common/logo.png")) {
+            logo->setScale(0.32f);
             logo->setPosition(
                 centerX,
                 origin.y + size.height * 0.76f
@@ -89,27 +89,35 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
 
         // 四个图片按钮。
         auto* newItem = MakeImageButton(
-            "images/btn_new_game.png",
+            "images/menu/btn_new_game.png",
             [this](cocos2d::Ref*) { OnSingle(); }
         );
 
         auto* continueItem = MakeImageButton(
-            "images/btn_continue.png",
+            "images/menu/btn_continue.png",
             [this](cocos2d::Ref*) { OnContinue(); }
         );
 
         auto* settingsItem = MakeImageButton(
-            "images/btn_settings.png",
+            "images/menu/btn_settings.png",
             [this](cocos2d::Ref*) { OnSettings(); }
         );
 
         auto* quitItem = MakeImageButton(
-            "images/btn_quit.png",
+            "images/menu/btn_quit.png",
             [this](cocos2d::Ref*) { OnQuit(); }
         );
 
+        // 联机入口：LobbyScene 已注册，主菜单先放一个文字按钮。
+        auto* coopItem = cocos2d::MenuItemLabel::create(
+            cocos2d::Label::createWithSystemFont("Co-op", "Arial", 30),
+            [this](cocos2d::Ref*) {
+                SceneManager::Get().GoTo(SceneId::kLobby);
+            }
+        );
+
         auto* menu = cocos2d::Menu::create(
-            newItem, continueItem, settingsItem, quitItem, nullptr
+            newItem, continueItem, settingsItem, quitItem, coopItem, nullptr
         );
 
         menu->alignItemsVerticallyWithPadding(6.0f);

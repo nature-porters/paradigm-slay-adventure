@@ -78,6 +78,12 @@ namespace ccg {
             return false;
         }
 
+        // 为联机房间管理器注入游戏数据库
+        room_manager_.ConfigureBattle(
+            &characters_,
+            &cards_
+        );
+
         initialized_ = true;
         return true;
     }
@@ -181,6 +187,7 @@ namespace ccg {
         if (!initialized_) {
             return false;
         }
+
         return run_manager_.Save(RunSavePath());
     }
 
@@ -189,9 +196,14 @@ namespace ccg {
         if (!Initialize(nullptr)) {
             return false;
         }
+
         return run_manager_.Load(RunSavePath());
     }
 
+    RoomManager& GameContext::room()
+    {
+        return room_manager_;
+    }
     bool GameContext::initialized() const
     {
         return initialized_;

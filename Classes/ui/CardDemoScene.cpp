@@ -179,7 +179,7 @@ void CardDemoScene::BuildUi() {
   const Vec2 origin = Director::getInstance()->getVisibleOrigin();
 
   // 背景：有素材就铺满，没有就退回深色底。
-  if (Sprite* bg = Sprite::create("images/bg_battle.png")) {
+  if (Sprite* bg = Sprite::create("images/battle/bg_battle.png")) {
     bg_loaded_ = true;
     const Size s = bg->getContentSize();
     if (s.width > 0 && s.height > 0) {

@@ -31,6 +31,10 @@ void Player::GainBlock(int amount) {
   block_ += amount;
 }
 
+void Player::SetHp(int hp) {
+  hp_ = std::max(0, std::min(hp, max_hp_));
+}
+
 bool Player::ClearBlock() {
   // 铁壁的专属机制：回合开始不清盾。
   if (retain_block_ || block_ == 0) {

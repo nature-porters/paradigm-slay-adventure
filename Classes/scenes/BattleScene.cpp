@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/scenes/BattleScene.cpp
 // 所有者：A
 // =============================================================================
@@ -89,7 +89,7 @@ void BattleScene::BuildLayout() {
 
   // 使用正式战斗背景，纯文字版本不再保留纯色底。
   if (auto* background =
-          cocos2d::Sprite::create("images/bg_battle.png")) {
+          cocos2d::Sprite::create("images/battle/bg_battle.png")) {
     const auto bg_size = background->getContentSize();
     background->setScale(
         std::max(visible.width / bg_size.width,

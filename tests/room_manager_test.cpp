@@ -1,4 +1,4 @@
-
+﻿
 #include <chrono>
 #include <functional>
 #include <iostream>
@@ -6,6 +6,10 @@
 #include <thread>
 
 #include "network/RoomManager.h"
+#include "network/GameStateCodec.h"
+#include "cards/Character.h"
+#include "cards/CardManager.h"
+#include <filesystem>
 
 using namespace ccg;
 
@@ -98,12 +102,168 @@ bool SameRoom(const RoomManager &host,
     return true;
 }
 
+bool SameBattleState(
+    const RoomManager& host,
+    const RoomManager& client)
+{
+    return GameStateCodec::Encode(host.state()) ==
+        GameStateCodec::Encode(client.state());
+}
+
+bool TryPlayOneCard(RoomManager& manager)
+{
+    // 复制快照，避免出牌后原有引用失效。
+    const GameState snapshot = manager.state();
+
+    for (const auto& player : snapshot.players)
+    {
+        if (player.player_id != manager.LocalPlayer())
+        {
+            continue;
+        }
+
+        for (const auto& card : player.hand)
+        {
+            if (card.cost > player.energy)
+            {
+                continue;
+            }
+
+            for (const auto& enemy : snapshot.enemies)
+            {
+                if (enemy.hp <= 0)
+                {
+                    continue;
+                }
+
+                manager.SubmitPlayCard(
+                    card.instance_id,
+                    enemy.enemy_id,
+                    kNoPlayer
+                );
+
+                if (manager.state().seq != snapshot.seq)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool TryClientPlayOneCard(
+    RoomManager& host,
+    RoomManager& client)
+{
+    const GameState snapshot = client.state();
+
+    for (const auto& player : snapshot.players)
+    {
+        if (player.player_id != client.LocalPlayer())
+        {
+            continue;
+        }
+
+        for (const auto& card : player.hand)
+        {
+            if (card.cost > player.energy)
+            {
+                continue;
+            }
+
+            for (const auto& enemy : snapshot.enemies)
+            {
+                if (enemy.hp <= 0)
+                {
+                    continue;
+                }
+
+                client.SubmitPlayCard(
+                    card.instance_id,
+                    enemy.enemy_id,
+                    kNoPlayer
+                );
+
+                bool received = WaitUntil(
+                    host, client, [&]
+                    {
+                        return client.state().seq >
+                            snapshot.seq ||
+                            !client.LastError().empty();
+                    },
+                    1000
+                );
+
+                if (!received)
+                {
+                    return false;
+                }
+
+                if (client.state().seq > snapshot.seq)
+                {
+                    return SameBattleState(host, client);
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
 int main()
 {
-    RoomManager host;
-    RoomManager client;
+    // 定位项目根目录，确保能够加载 Resources。
+    namespace fs = std::filesystem;
+
+    fs::path root = fs::current_path();
+
+    while (!fs::exists(root / "Resources/data/characters.json"))
+    {
+        if (root == root.parent_path())
+        {
+            std::cout << "[FAIL] Cannot locate Resources\n";
+            return 1;
+        }
+
+        root = root.parent_path();
+    }
+
+    fs::current_path(root);
 
     std::string error;
+
+    CharacterDatabase characters;
+    CardManager cards;
+
+    if (!characters.LoadFromJson(
+        "Resources/data/characters.json", &error))
+    {
+        std::cout << "[FAIL] " << error << '\n';
+        return 1;
+    }
+
+    if (!cards.LoadFromJson(
+        "Resources/data/cards.json", &error))
+    {
+        std::cout << "[FAIL] " << error << '\n';
+        return 1;
+    }
+
+    cards.SetCharacterDatabase(&characters);
+
+    for (const auto& id : characters.ids())
+    {
+        if (!cards.ValidateCharacterCards(id, &error))
+        {
+            std::cout << "[FAIL] " << error << '\n';
+            return 1;
+        }
+    }
+
+    RoomManager host;
+    RoomManager client;
 
     // 1. 创建房间
     bool created = host.CreateRoom("Host", &error);
@@ -273,14 +433,250 @@ int main()
                              SameRoom(host, client); }),
           "Ready again and room synchronized");
 
-    // 13. 战斗模块尚未接入
+    // 13. 未配置数据库时不能开启战斗
     host.StartGame();
 
     Check(host.LastError() ==
-                  "联机战斗模块尚未接入" &&
-              host.room().phase == RoomPhase::kLobby,
-          "No fake battle before battle integration");
+        "联机战斗数据库尚未初始化" &&
+        host.room().phase == RoomPhase::kLobby,
+        "Cannot start battle without databases");
 
+    // 13.1 注入真实游戏数据库
+    host.ConfigureBattle(&characters, &cards);
+
+    // 13.2 开启真实双人战斗
+    host.StartGame();
+
+    Check(
+        host.room().phase == RoomPhase::kInBattle,
+        "Host starts real co-op battle"
+    );
+
+    if (host.room().phase != RoomPhase::kInBattle)
+    {
+        std::cout << host.LastError() << '\n';
+        return 1;
+    }
+
+    // 13.3 等待客机收到初始战斗快照
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return client.room().phase ==
+                    RoomPhase::kInBattle &&
+                    client.state().players.size() == 2 &&
+                    !client.state().enemies.empty() &&
+                    GameStateCodec::Encode(host.state()) ==
+                    GameStateCodec::Encode(client.state());
+            }),
+        "Initial battle state synchronized"
+    );
+
+    // 13.4 检查真实战斗配置
+    Check(
+        host.state().players.size() == 2,
+        "Battle contains two players"
+    );
+
+    Check(
+        !host.state().enemies.empty(),
+        "Battle contains enemies"
+    );
+
+    Check(
+        host.state().result == BattleResult::kNone,
+        "Battle starts without result"
+    );
+
+    Check(
+        host.state().phase == Phase::kPlayerTurn,
+        "Battle enters player turn"
+    );
+
+    // 13.5 检查双方初始行动权限
+    Check(
+        host.CanAct() && !client.CanAct(),
+        "Only host can act on first turn"
+    );
+
+    // 13.6 检查房间阶段同步
+    Check(
+        SameRoom(host, client),
+        "Battle room phase synchronized"
+    );
+
+    // 13.7 房主出牌
+    uint32_t before_host_play = host.state().seq;
+
+    Check(
+        TryPlayOneCard(host),
+        "Host plays a real card"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return host.state().seq > before_host_play &&
+                    SameBattleState(host, client);
+            }),
+        "Host card result synchronized"
+    );
+
+    // 13.8 非当前玩家不能行动
+    Check(
+        host.CanAct() && !client.CanAct(),
+        "Client cannot act during host turn"
+    );
+
+    uint32_t before_invalid = host.state().seq;
+
+    client.SubmitEndTurn();
+
+    Check(
+        client.LastError() == "当前不能结束回合" &&
+        host.state().seq == before_invalid,
+        "Client cannot end host turn"
+    );
+
+    // 13.9 房主结束回合
+    host.SubmitEndTurn();
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return !host.CanAct() &&
+                    client.CanAct() &&
+                    SameBattleState(host, client);
+            }),
+        "Turn switches from host to client"
+    );
+
+    // 13.9.1 客机真实出牌
+    uint32_t before_client_play = client.state().seq;
+
+    Check(
+        TryClientPlayOneCard(host, client),
+        "Client plays a real card"
+    );
+
+    Check(
+        host.state().seq > before_client_play &&
+        SameBattleState(host, client),
+        "Client card result synchronized"
+    );
+    
+    // 13.10 客机结束回合
+    uint32_t before_client_end = host.state().seq;
+
+    client.SubmitEndTurn();
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return host.state().seq > before_client_end &&
+                    SameBattleState(host, client);
+            }),
+        "Client end turn synchronized"
+    );
+
+    Check(
+        host.CanAct() && !client.CanAct(),
+        "Next round returns to host"
+    );
+
+    // 13.11 持续战斗，直到产生胜负结果
+    bool battle_sync_ok = true;
+
+    for (int step = 0; step < 300; ++step)
+    {
+        if (host.state().result != BattleResult::kNone)
+        {
+            break;
+        }
+
+        const uint32_t before_seq = host.state().seq;
+
+        if (host.CanAct())
+        {
+            if (!TryPlayOneCard(host))
+            {
+                host.SubmitEndTurn();
+            }
+        }
+        else if (client.CanAct())
+        {
+            if (!TryClientPlayOneCard(host, client))
+            {
+                client.SubmitEndTurn();
+            }
+        }
+        else
+        {
+            battle_sync_ok = false;
+            break;
+        }
+
+        if (!WaitUntil(host, client, [&]
+            {
+                return host.state().seq > before_seq &&
+                    SameBattleState(host, client);
+            }))
+        {
+            battle_sync_ok = false;
+            break;
+        }
+    }
+
+    Check(
+        battle_sync_ok,
+        "Battle states remain synchronized"
+    );
+
+    // 13.12 验证战斗确实结束
+    Check(
+        host.state().result != BattleResult::kNone,
+        "Co-op battle reaches a result"
+    );
+
+    // 13.13 验证最终结果同步
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return host.room().phase == RoomPhase::kResult &&
+                    client.room().phase == RoomPhase::kResult &&
+                    host.state().result != BattleResult::kNone &&
+                    SameBattleState(host, client) &&
+                    SameRoom(host, client);
+            }),
+        "Final battle result synchronized"
+    );
+
+    // 13.14 战斗结束后双方均不能继续操作
+    Check(
+        !host.CanAct() && !client.CanAct(),
+        "No actions allowed after battle ends"
+    );
+
+    // 13.15 验证战斗结束后的操作不会改变状态
+    const std::string final_state =
+        GameStateCodec::Encode(host.state());
+
+    host.SubmitEndTurn();
+    client.SubmitEndTurn();
+
+    host.Tick();
+    client.Tick();
+
+    Check(
+        GameStateCodec::Encode(host.state()) == final_state &&
+        SameBattleState(host, client),
+        "Finished battle state remains unchanged"
+    );
+
+    std::cout << "Battle result: "
+        << static_cast<int>(host.state().result)
+        << '\n';
+    
     // 14. 客机退出
     client.CloseRoom();
 
