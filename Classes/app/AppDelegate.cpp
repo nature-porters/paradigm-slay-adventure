@@ -27,14 +27,45 @@ bool AppDelegate::applicationDidFinishLaunching()
 {
     auto director = Director::getInstance();
     auto glview = director->getOpenGLView();
+    GLViewImpl* glview_impl = nullptr;
 
     if (!glview)
     {
-        glview = GLViewImpl::createWithFullScreen(
-            "Paradigm Slay Adventure"
+        // 可拖动边框调整大小的普通窗口（resizable = true）。
+        // 初始尺寸在下面根据显示器分辨率计算，默认先建一个 16:9 的窗口。
+        glview_impl = GLViewImpl::createWithRect(
+            "Paradigm Slay Adventure",
+            Rect(0, 0, 1600, 900),
+            1.0f,
+            true
         );
+        glview = glview_impl;
 
         director->setOpenGLView(glview);
+    }
+
+    if (glview_impl != nullptr)
+    {
+        // 初始窗口取显示器分辨率的 80%，保持 16:9，避免高 DPI 屏幕下窗口过小。
+        const Size monitor = glview_impl->getMonitorSize();
+        if (monitor.width > 0.0f && monitor.height > 0.0f)
+        {
+            float w = monitor.width * 0.8f;
+            float h = w * 9.0f / 16.0f;
+            if (h > monitor.height * 0.85f)
+            {
+                h = monitor.height * 0.85f;
+                w = h * 16.0f / 9.0f;
+            }
+            glview->setFrameSize(w, h);
+        }
+
+        // 防止窗口被拖得过小，导致界面完全看不清。
+        glfwSetWindowSizeLimits(
+            glview_impl->getWindow(),
+            960, 540,
+            GLFW_DONT_CARE, GLFW_DONT_CARE
+        );
     }
 
     glview->setDesignResolutionSize(
