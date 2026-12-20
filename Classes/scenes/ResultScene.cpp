@@ -84,16 +84,6 @@ std::string CurrentCharacterId() {
             addChild(image, 0);
         }
 
-        // 胜负标题。
-        auto* title = cocos2d::Label::createWithSystemFont(
-            victory_ ? "VICTORY" : "DEFEAT", "Arial", 64
-        );
-        title->setColor(victory_
-            ? cocos2d::Color3B(231, 213, 173)
-            : cocos2d::Color3B(220, 120, 120));
-        title->setPosition(centerX, origin.y + size.height * 0.88f);
-        addChild(title, 1);
-
         // 右下角返回按钮：胜利用金色按钮，失败用岩石按钮。
         cocos2d::MenuItem* backItem = nullptr;
         const std::string button_path = victory_

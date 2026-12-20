@@ -21,7 +21,6 @@
 - `Classes/scenes/ResultScene.h/.cpp`：
   - 新增 `SetCharacter`，单机和联机进入结算前设置角色
   - 按 `result_<victory|defeat>_<角色>.png` 选择背景并铺满窗口
-  - 胜负标题显示 VICTORY / DEFEAT
   - 右下角返回按钮：胜利用金色按钮，失败用岩石按钮
   - 返回按钮点击后进入地图界面
 - `Classes/app/AppDelegate.cpp`：
