@@ -1,4 +1,4 @@
-﻿#include "scenes/LobbyScene.h"
+#include "scenes/LobbyScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
 
@@ -7,6 +7,19 @@
 USING_NS_CC;
 
 namespace ccg {
+
+namespace {
+
+MenuItemImage* MakeImageButton(const std::string& path,
+                               const ccMenuCallback& callback) {
+    auto* item = MenuItemImage::create(path, path, callback);
+    if (item != nullptr) {
+        item->setScale(0.28f);
+    }
+    return item;
+}
+
+}  // namespace
 
     bool LobbyScene::init()
     {
@@ -113,13 +126,9 @@ namespace ccg {
         addChild(status_label_);
 
         // 6. 创建房间按钮
-        create_item_ = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Create Room", "Arial", 30
-            ),
-            [this](Ref*) {
-                OnCreateRoom();
-            }
+        create_item_ = MakeImageButton(
+            "images/lobby/btn_create_room.png",
+            [this](Ref*) { OnCreateRoom(); }
         );
 
         create_item_->setPosition(
@@ -127,13 +136,9 @@ namespace ccg {
         );
 
         // 7. 加入房间按钮
-        join_item_ = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Join Room", "Arial", 30
-            ),
-            [this](Ref*) {
-                OnJoinRoom();
-            }
+        join_item_ = MakeImageButton(
+            "images/lobby/btn_join_room.png",
+            [this](Ref*) { OnJoinRoom(); }
         );
 
         join_item_->setPosition(
@@ -141,13 +146,9 @@ namespace ccg {
         );
 
         // 8. Ironwall 角色选择按钮
-        ironwall_item_ = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Select Ironwall", "Arial", 28
-            ),
-            [this](Ref*) {
-                OnSelectIronwall();
-            }
+        ironwall_item_ = MakeImageButton(
+            "images/lobby/btn_select_ironwall.png",
+            [this](Ref*) { OnSelectIronwall(); }
         );
 
         ironwall_item_->setPosition(
@@ -155,13 +156,9 @@ namespace ccg {
         );
 
         // 9. Poisonblade 角色选择按钮
-        poisonblade_item_ = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Select Poisonblade", "Arial", 28
-            ),
-            [this](Ref*) {
-                OnSelectPoisonblade();
-            }
+        poisonblade_item_ = MakeImageButton(
+            "images/lobby/btn_select_poisonblade.png",
+            [this](Ref*) { OnSelectPoisonblade(); }
         );
 
         poisonblade_item_->setPosition(
@@ -169,15 +166,9 @@ namespace ccg {
         );
 
         // 10. 准备按钮
-        ready_label_ = Label::createWithSystemFont(
-            "Ready", "Arial", 30
-        );
-
-        ready_item_ = MenuItemLabel::create(
-            ready_label_,
-            [this](Ref*) {
-                OnToggleReady();
-            }
+        ready_item_ = MakeImageButton(
+            "images/lobby/btn_ready.png",
+            [this](Ref*) { OnToggleReady(); }
         );
 
         ready_item_->setPosition(
@@ -185,13 +176,9 @@ namespace ccg {
         );
 
         // 11. 开始游戏按钮
-        start_item_ = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Start Game", "Arial", 30
-            ),
-            [this](Ref*) {
-                OnStartGame();
-            }
+        start_item_ = MakeImageButton(
+            "images/lobby/btn_start_game.png",
+            [this](Ref*) { OnStartGame(); }
         );
 
         start_item_->setPosition(
@@ -199,13 +186,9 @@ namespace ccg {
         );
 
         // 12. 返回按钮
-        auto backItem = MenuItemLabel::create(
-            Label::createWithSystemFont(
-                "Back", "Arial", 26
-            ),
-            [this](Ref*) {
-                OnBack();
-            }
+        auto backItem = MakeImageButton(
+            "images/common/btn_back.png",
+            [this](Ref*) { OnBack(); }
         );
 
         backItem->setPosition(
@@ -519,7 +502,6 @@ namespace ccg {
 
         const bool inRoom = !room.players.empty();
 
-        bool localReady = false;
         bool localConnected = false;
 
         std::string localCharacter;
@@ -528,7 +510,6 @@ namespace ccg {
         for (const auto& player : room.players) {
 
             if (player.id == manager.LocalPlayer()) {
-                localReady = player.ready;
                 localConnected = player.connected;
                 localCharacter = player.character;
             }
@@ -572,17 +553,6 @@ namespace ccg {
         ready_item_->setEnabled(
             canOperate && !localCharacter.empty()
         );
-
-        const std::string readyText =
-            localReady ? "Cancel Ready" : "Ready";
-
-        if (ready_label_->getString() != readyText) {
-            ready_label_->setString(readyText);
-
-            ready_item_->setContentSize(
-                ready_label_->getContentSize()
-            );
-        }
 
         // 只有房主能够看到开始游戏按钮
         start_item_->setVisible(

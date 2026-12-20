@@ -6,6 +6,7 @@
 #include "scenes/CharacterSelectScene.h"
 #include "scenes/MapScene.h"
 #include "scenes/RewardScene.h"
+#include "scenes/ResultScene.h"
 #include "scenes/BattleScene.h"
 #include "scenes/LobbyScene.h"
 #include "scenes/JoinScene.h"
@@ -144,11 +145,13 @@ bool AppDelegate::applicationDidFinishLaunching()
                 // 战斗结算后存档，主菜单“继续”能恢复到最新进度。
                 context.SaveRun();
 
-                // 胜利且尚未通关 -> 进奖励三选一；否则回主菜单。
+                // 胜利且尚未通关 -> 进奖励三选一；否则进结算。
                 if (result == ccg::BattleResult::kVictory && !run.finished()) {
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kReward);
                 } else {
-                    ccg::SceneManager::Get().GoTo(ccg::SceneId::kMainMenu);
+                    ccg::ResultScene::SetVictory(
+                        result == ccg::BattleResult::kVictory);
+                    ccg::SceneManager::Get().GoTo(ccg::SceneId::kResult);
                 }
             });
 
@@ -189,18 +192,13 @@ bool AppDelegate::applicationDidFinishLaunching()
                     {
                         scene->unschedule("coop_network_tick");
 
-                        cocos2d::MessageBox(
-                            result == ccg::BattleResult::kVictory
-                            ? "Co-op battle victory!"
-                            : "Co-op battle defeat!",
-                            "Battle Result"
-                        );
-
-                        // 玩家确认结算后再关闭房间
+                        // 玩家确认结算后关闭房间，再进结算场景。
+                        ccg::ResultScene::SetVictory(
+                            result == ccg::BattleResult::kVictory);
                         manager.CloseRoom();
 
                         ccg::SceneManager::Get().GoTo(
-                            ccg::SceneId::kMainMenu
+                            ccg::SceneId::kResult
                         );
 
                         return;
@@ -285,6 +283,14 @@ bool AppDelegate::applicationDidFinishLaunching()
         ccg::SceneId::kReward,
         []() -> cocos2d::Scene* {
             return ccg::RewardScene::create();
+        }
+    );
+
+    // 注册结算场景
+    sceneManager.Register(
+        ccg::SceneId::kResult,
+        []() -> cocos2d::Scene* {
+            return ccg::ResultScene::create();
         }
     );
 
