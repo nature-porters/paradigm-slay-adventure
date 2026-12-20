@@ -23,8 +23,8 @@ constexpr const char* kCjkFont = "Microsoft YaHei";
 // 奖励卡牌比战斗手牌放大一些，方便看清卡面。
 constexpr float kRewardCardScale = 1.35f;
 constexpr float kRewardCardGap = 40.0f;
-constexpr float kRewardTitleY = 155.0f;
-constexpr float kRewardSkipY = -175.0f;
+constexpr float kRewardTitleY = 185.0f;
+constexpr float kRewardSkipY = -188.0f;
 }  // namespace
 
 RewardView* RewardView::create() {
@@ -55,7 +55,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
   if (auto* title = Sprite::create("images/reward/title_reward_pick.png")) {
     const auto img = title->getContentSize();
     if (img.width > 0.0f && img.height > 0.0f) {
-      title->setScale(420.0f / img.width);
+      title->setScale(380.0f / img.width);
     }
     title->setPosition(Vec2(0.0f, kRewardTitleY));
     root_->addChild(title);
