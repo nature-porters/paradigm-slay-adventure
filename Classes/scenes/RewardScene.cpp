@@ -91,7 +91,7 @@ bool RewardScene::init() {
 
   view_ = RewardView::create();
   view_->SetCardManager(&GameContext::Get().cards());
-  view_->setPosition(origin + Vec2(size.width / 2, size.height * 0.41f));
+  view_->setPosition(origin + Vec2(size.width / 2, size.height * 0.39f));
   view_->on_card_picked = [this](const CardDefId& card) { OnCardPicked(card); };
   view_->on_skip = [this]() { OnSkip(); };
   view_->ShowCards(choices_);

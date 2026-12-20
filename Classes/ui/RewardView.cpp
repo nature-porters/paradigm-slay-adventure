@@ -20,6 +20,11 @@ namespace ccg {
 
 namespace {
 constexpr const char* kCjkFont = "Microsoft YaHei";
+// 奖励卡牌比战斗手牌放大一些，方便看清卡面。
+constexpr float kRewardCardScale = 1.35f;
+constexpr float kRewardCardGap = 40.0f;
+constexpr float kRewardTitleY = 155.0f;
+constexpr float kRewardSkipY = -175.0f;
 }  // namespace
 
 RewardView* RewardView::create() {
@@ -52,19 +57,19 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     if (img.width > 0.0f && img.height > 0.0f) {
       title->setScale(420.0f / img.width);
     }
-    title->setPosition(Vec2(0.0f, 140.0f));
+    title->setPosition(Vec2(0.0f, kRewardTitleY));
     root_->addChild(title);
   } else {
     auto titleLabel =
         Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 24);
-    titleLabel->setPosition(Vec2(0.0f, 120.0f));
+    titleLabel->setPosition(Vec2(0.0f, kRewardTitleY));
     titleLabel->setTextColor(Color4B(231, 213, 173, 255));
     root_->addChild(titleLabel);
   }
 
-  // 三张卡，横向排开、整体居中
-  const float w = CardView::kWidth;
-  const float gap = 40.0f;
+  // 三张卡，横向排开、整体居中；奖励界面卡牌放大显示。
+  const float w = CardView::kWidth * kRewardCardScale;
+  const float gap = kRewardCardGap;
   const float total = static_cast<float>(cards.size()) * w +
                       static_cast<float>(cards.size() - 1) * gap;
   const float start_x = -total / 2.0f + w / 2.0f;
@@ -84,6 +89,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     view->Bind(snap, *def);
     // 使用真实卡面素材：与 cards.json 的 id 一一对应。
     view->SetFullCardTexture("cards/art/" + def_id + ".png");
+    view->setScale(kRewardCardScale);
     view->setPosition(Vec2(start_x + static_cast<float>(i) * (w + gap), 0.0f));
     // CardView 点击回调传的是 instance_id，这里用捕获的 def_id 转成"选了哪张"。
     view->on_tap = [this, def_id](int /*instance_id*/) {
@@ -111,7 +117,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
       if (on_skip) on_skip();
     });
   }
-  skip_item->setPosition(Vec2(0.0f, -150.0f));
+  skip_item->setPosition(Vec2(0.0f, kRewardSkipY));
   auto menu = Menu::create(skip_item, nullptr);
   menu->setPosition(Vec2::ZERO);
   root_->addChild(menu);
