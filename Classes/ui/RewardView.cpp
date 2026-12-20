@@ -7,6 +7,7 @@
 // =============================================================================
 #include "ui/RewardView.h"
 
+#include <cmath>
 #include <string>
 
 #include "battle/GameState.h"  // CardSnapshot
@@ -39,6 +40,15 @@ RewardView* RewardView::create() {
 
 bool RewardView::init() {
   if (!Node::init()) return false;
+
+  // 鼠标移动：悬停的奖励卡牌轻微放大，移开后恢复。
+  auto* mouseListener = EventListenerMouse::create();
+  mouseListener->onMouseMove = [this](Event* event) {
+    auto* mouse = static_cast<EventMouse*>(event);
+    OnMouseMove(convertToNodeSpace(mouse->getLocation()));
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
+
   return true;
 }
 
@@ -91,6 +101,13 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     view->SetFullCardTexture("cards/art/" + def_id + ".png");
     view->setScale(kRewardCardScale);
     view->setPosition(Vec2(start_x + static_cast<float>(i) * (w + gap), 0.0f));
+
+    HoverCard hover;
+    hover.node = view;
+    hover.center = view->getPosition();
+    hover.base_scale = kRewardCardScale;
+    hover_cards_.push_back(hover);
+
     // CardView 点击回调传的是 instance_id，这里用捕获的 def_id 转成"选了哪张"。
     view->on_tap = [this, def_id](int /*instance_id*/) {
       if (on_card_picked) on_card_picked(def_id);
@@ -144,9 +161,35 @@ void RewardView::ShowRelic(const RelicDefId& relic) {
 }
 
 void RewardView::Clear() {
+  hover_cards_.clear();
   if (root_ != nullptr) {
     root_->removeFromParent();
     root_ = nullptr;
+  }
+}
+
+void RewardView::OnMouseMove(const cocos2d::Vec2& position) {
+  for (auto& card : hover_cards_) {
+    if (card.node == nullptr) {
+      continue;
+    }
+    const float half_w = CardView::kWidth * card.base_scale * 0.5f;
+    const float half_h = CardView::kHeight * card.base_scale * 0.5f;
+    const bool inside =
+        std::fabs(position.x - card.center.x) <= half_w &&
+        std::fabs(position.y - card.center.y) <= half_h;
+    if (inside == card.hovered) {
+      continue;
+    }
+    card.hovered = inside;
+
+    // 悬停时轻微放大，移开后恢复原大小。
+    const float target = card.base_scale * (inside ? 1.06f : 1.0f);
+
+    card.node->stopActionByTag(1);
+    auto* scale = ScaleTo::create(0.08f, target);
+    scale->setTag(1);
+    card.node->runAction(scale);
   }
 }
 

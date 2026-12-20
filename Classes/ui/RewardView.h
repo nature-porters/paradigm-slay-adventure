@@ -39,10 +39,19 @@ class RewardView : public cocos2d::Node {
   std::function<void()> on_skip;
 
  private:
+  struct HoverCard {
+    cocos2d::Node* node = nullptr;
+    cocos2d::Vec2 center;
+    float base_scale = 1.0f;
+    bool hovered = false;
+  };
+
   void Clear();
+  void OnMouseMove(const cocos2d::Vec2& position);
 
   cocos2d::Node* root_ = nullptr;
   const CardManager* cards_ = nullptr;
+  std::vector<HoverCard> hover_cards_;
 };
 
 }  // namespace ccg
