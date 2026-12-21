@@ -126,6 +126,26 @@ bool RunManager::EnterNode(int node_id, std::string* error) {
   return true;
 }
 
+void RunManager::AbortNode() {
+  if (run_.finished || run_.visited.empty()) {
+    return;
+  }
+
+  const int current = run_.current_node;
+
+  // 上一个节点：visited 里倒数第二个；只进过一个节点时回到起点。
+  const int prev = (run_.visited.size() >= 2)
+                       ? run_.visited[run_.visited.size() - 2]
+                       : map_.start_node();
+
+  run_.current_node = prev;
+  if (run_.floor > 0) {
+    --run_.floor;
+  }
+  run_.visited.pop_back();
+  map_.UnmarkVisited(current);
+}
+
 NodeType RunManager::current_node_type() const {
   const MapNode* node = map_.Get(run_.current_node);
   if (node == nullptr) return NodeType::kBattle;

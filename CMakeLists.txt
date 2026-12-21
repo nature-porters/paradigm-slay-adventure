@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+﻿cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
@@ -157,6 +157,40 @@ foreach(c_test
   add_test(NAME ${c_test} COMMAND ${c_test}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
+
+# -----------------------------------------------------------------------------
+# Relay integration test: requires a running Python relay server.
+# -----------------------------------------------------------------------------
+add_executable(network_relay_test
+  tests/network_relay_test.cpp)
+
+target_link_libraries(network_relay_test PRIVATE game_logic)
+
+target_include_directories(network_relay_test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/Classes
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+set_target_properties(network_relay_test PROPERTIES
+  VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+  # Room manager relay integration test.
+# Requires a running Python relay server.
+add_executable(room_relay_test
+    tests/room_relay_test.cpp
+)
+
+target_link_libraries(room_relay_test PRIVATE
+    game_logic
+)
+
+target_include_directories(room_relay_test PRIVATE
+    Classes
+    third_party
+)
+
+set_target_properties(room_relay_test PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 # -----------------------------------------------------------------------------
 # Cocos2d-x game application

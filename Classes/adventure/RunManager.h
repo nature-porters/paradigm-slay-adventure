@@ -65,6 +65,11 @@ class RunManager {
   // 失败时 error 说明原因（不可达/已结束/不存在）。
   bool EnterNode(int node_id, std::string* error);
 
+  // 撤销最近一次 EnterNode，回到上一个节点。
+  // 用于「未完成节点就退回」的情况：战斗中途返回、休息删牌时取消等。
+  // 已经结束（finished）或从未进过节点时不做任何事。
+  void AbortNode();
+
   NodeType current_node_type() const;
 
   // 把当前节点拼成一场单机战斗（玩家 0 + 该节点的敌人）。

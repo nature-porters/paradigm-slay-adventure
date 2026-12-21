@@ -223,6 +223,11 @@ namespace ccg
         // 重置网络身份及状态
         is_host_ = false;
         was_connected_ = false;
+
+        relay_mode_ = false;
+        relay_join_pending_ = false;
+        relay_nickname_.clear();
+
         local_player_ = 0;
         last_seq_ = 0;
 
@@ -343,6 +348,137 @@ namespace ccg
         return true;
     }
 
+
+    // ============================================================
+    // 中继服务器房间
+    // ============================================================
+
+    bool RoomManager::CreateRelayRoom(
+        const std::string& server_ip,
+        uint16_t server_port,
+        const std::string& nickname,
+        std::string* error)
+    {
+        if (!ValidNickname(nickname) ||
+            server_ip.empty() || server_port == 0)
+        {
+            last_error_ = "创建中继房间参数不合法";
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        CloseRoom();
+
+        std::string network_error;
+
+        if (!network_.HostRelay(
+            server_ip,
+            server_port,
+            &network_error))
+        {
+            last_error_ = network_error;
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        relay_mode_ = true;
+        is_host_ = true;
+        local_player_ = 0;
+
+        // 房间号由服务器分配，不再本地随机生成。
+        room_.code.clear();
+        room_.phase = RoomPhase::kLobby;
+
+        RoomPlayer host;
+        host.id = 0;
+        host.nickname = nickname;
+        host.connected = true;
+
+        room_.players.push_back(std::move(host));
+
+        if (error)
+        {
+            error->clear();
+        }
+
+        return true;
+    }
+
+    bool RoomManager::JoinRelayRoom(
+        const std::string& server_ip,
+        uint16_t server_port,
+        const std::string& room_code,
+        const std::string& nickname,
+        std::string* error)
+    {
+        if (!ValidNickname(nickname) ||
+            server_ip.empty() ||
+            server_port == 0 ||
+            room_code.size() != 6 ||
+            room_code.find_first_not_of("0123456789") !=
+            std::string::npos)
+        {
+            last_error_ = "加入中继房间参数不合法";
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        CloseRoom();
+
+        std::string network_error;
+
+        if (!network_.JoinRelay(
+            server_ip,
+            server_port,
+            room_code,
+            &network_error))
+        {
+            last_error_ = network_error;
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        relay_mode_ = true;
+        is_host_ = false;
+        local_player_ = 1;
+
+        room_.code = room_code;
+        room_.phase = RoomPhase::kLobby;
+
+        // 等待中继连接建立后再发送 JOIN_ROOM。
+        relay_join_pending_ = true;
+        relay_nickname_ = nickname;
+
+        if (error)
+        {
+            error->clear();
+        }
+
+        return true;
+    }
+
+
+
     void RoomManager::CloseRoom()
     {
         network_.Close();
@@ -353,21 +489,62 @@ namespace ccg
     // 主线程更新
     // ============================================================
 
+
     void RoomManager::Tick()
     {
+        // 获取中继服务器分配的房间号。
+        if (relay_mode_ && is_host_ &&
+            room_.phase != RoomPhase::kClosed)
+        {
+            const std::string code =
+                network_.relay_room_code();
+
+            if (!code.empty())
+            {
+                room_.code = code;
+            }
+        }
+
+        // 客机完成中继握手后，发送一次加入请求。
+        if (relay_mode_ &&
+            relay_join_pending_ &&
+            network_.connected() &&
+            room_.phase == RoomPhase::kLobby)
+        {
+            network_.Send(MakeMessage(
+                MessageType::kJoinRoom,
+                { {"nickname", relay_nickname_} }));
+
+            relay_join_pending_ = false;
+            relay_nickname_.clear();
+        }
+
+        // 在主线程处理收到的网络消息。
         network_.Poll();
 
         const bool connected = network_.connected();
 
+        // 中继连接失败，包括尚未完成配对时的失败。
+        if (relay_mode_ &&
+            network_.relay_state() ==
+            NetworkManager::RelayState::kFailed &&
+            room_.phase != RoomPhase::kClosed)
+        {
+            OnError(last_error_.empty()
+                ? "中继服务器连接失败"
+                : last_error_);
+        }
+
+        // 已经建立的连接发生断开。
         if (was_connected_ && !connected &&
             room_.phase != RoomPhase::kClosed)
         {
-
             OnError("网络连接已断开");
         }
 
         was_connected_ = connected;
     }
+
 
     // ============================================================
     // 玩家查询
@@ -814,6 +991,7 @@ namespace ccg
         }
     }
 
+
     void RoomManager::BroadcastRoomInfo()
     {
         if (!is_host_ || !network_.connected())
@@ -821,10 +999,25 @@ namespace ccg
             return;
         }
 
+        // 确保广播的是服务器分配的真实房间号。
+        if (relay_mode_)
+        {
+            const std::string code =
+                network_.relay_room_code();
+
+            if (code.empty())
+            {
+                return;
+            }
+
+            room_.code = code;
+        }
+
         network_.Send(MakeMessage(
             MessageType::kRoomInfo,
             EncodeRoomInfo(room_)));
     }
+
 
     void RoomManager::BroadcastState()
     {
@@ -1266,10 +1459,10 @@ namespace ccg
         last_error_ = message;
     }
 
-    void RoomManager::OnError(
-        const std::string &message)
-    {
 
+    void RoomManager::OnError(
+        const std::string& message)
+    {
         last_error_ = message;
 
         // 普通业务错误不会关闭房间。
@@ -1278,15 +1471,28 @@ namespace ccg
             return;
         }
 
-        // 主机尚在等待客机时，也不能误判为断线。
+        // 判断中继服务器是否已经连接失败。
+        const bool relay_failed =
+            relay_mode_ &&
+            network_.relay_state() ==
+            NetworkManager::RelayState::kFailed;
+
+        // 正常等待客机时，不应误判为断线。
+        // 但中继连接失败时，必须关闭房间。
         if (is_host_ &&
             !was_connected_ &&
-            !FindPlayer(1))
+            !FindPlayer(1) &&
+            !relay_failed)
         {
             return;
         }
 
-        for (auto &player : room_.players)
+        // 取消尚未发送的加入请求。
+        relay_join_pending_ = false;
+        relay_nickname_.clear();
+
+        // 更新所有玩家的连接状态。
+        for (auto& player : room_.players)
         {
             player.connected = false;
             player.ready = false;
@@ -1294,6 +1500,7 @@ namespace ccg
 
         room_.phase = RoomPhase::kClosed;
     }
+
 
     // ============================================================
     // IBattleDriver

@@ -1,27 +1,38 @@
-#include "scenes/JoinScene.h"
+﻿#include "scenes/JoinScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
+#include "network/RelayConfig.h"
 #include "audio/AudioManager.h"
 
 #include <string>
 #include <cstdint>
+#include <chrono>
 
 USING_NS_CC;
 
 namespace ccg {
 
-namespace {
+    namespace {
 
-MenuItemImage* MakeImageButton(const std::string& path,
-                               const ccMenuCallback& callback) {
-    auto* item = MenuItemImage::create(path, path, callback);
-    if (item != nullptr) {
-        item->setScale(0.28f);
-    }
-    return item;
-}
+        MenuItemImage* MakeImageButton(const std::string& path,
+            const ccMenuCallback& callback) {
+            auto* item = MenuItemImage::create(path, path, callback);
+            if (item != nullptr) {
+                item->setScale(0.28f);
+            }
+            return item;
+        }
 
-}  // namespace
+        std::string LocalizeError(const std::string& error) {
+            if (error == "room_not_found") return "房间不存在或已关闭。";
+            if (error == "room_full") return "房间已满。";
+            if (error == "room_timeout") return "房间等待超时。";
+            if (error == "Failed to connect to relay server") return "无法连接中继服务器。";
+            return error;
+        }
+
+    }  // namespace
+
 
     bool JoinScene::init()
     {
@@ -40,14 +51,36 @@ MenuItemImage* MakeImageButton(const std::string& path,
 
         // 1. 背景
         auto background = LayerColor::create(
-            Color4B(20, 28, 41, 255)
+            Color4B(22, 18, 16, 255)
         );
         addChild(background);
 
+        auto* artwork = Sprite::create("images/lobby/bg_lobby.png");
+        if (artwork) {
+            artwork->setPosition(Vec2(cx, origin.y + size.height / 2));
+            artwork->setScaleX(size.width / artwork->getContentSize().width);
+            artwork->setScaleY(size.height / artwork->getContentSize().height);
+            addChild(artwork);
+        }
+
+        auto* shade = LayerColor::create(Color4B(0, 0, 0, 85),
+            size.width, size.height);
+        shade->setPosition(origin);
+        addChild(shade);
+
+        auto* frame = Sprite::create("images/lobby/panel_room.png");
+        if (frame) {
+            frame->setPosition(cx, origin.y + size.height * 0.52f);
+            frame->setScaleX(size.width * 0.65f / frame->getContentSize().width);
+            frame->setScaleY(size.height * 0.47f / frame->getContentSize().height);
+            addChild(frame);
+        }
+
         // 2. 标题
         auto title = Label::createWithSystemFont(
-            "JOIN ROOM", "Arial", 48
+            "加 入 房 间", "Microsoft YaHei", 48
         );
+
         title->setColor(Color3B(231, 213, 173));
         title->setPosition(
             cx, origin.y + size.height - 65
@@ -55,33 +88,37 @@ MenuItemImage* MakeImageButton(const std::string& path,
         addChild(title);
 
         // 3. 提示文字
-        auto hint = Label::createWithSystemFont(
-            "Enter the host's IP address and port",
-            "Arial", 22
+        hint_label_ = Label::createWithSystemFont(
+            "请输入六位房间号",
+            "Microsoft YaHei", 22
         );
-        hint->setColor(Color3B(180, 190, 205));
-        hint->setPosition(
+
+        hint_label_->setColor(Color3B(210, 198, 175));
+        hint_label_->setPosition(
             cx, origin.y + size.height - 125
         );
-        addChild(hint);
+        addChild(hint_label_);
 
         // 4. 创建输入框的辅助函数
         auto createInput =
             [this, cx](
                 const std::string& labelText,
                 const std::string& placeholder,
-                float y
+                float y,
+                Node*& group
                 ) -> ui::EditBox*
             {
+                group = Node::create();
+                addChild(group);
+
                 auto label = Label::createWithSystemFont(
-                    labelText, "Arial", 26
+                    labelText, "Microsoft YaHei", 26
                 );
 
                 label->setAnchorPoint(Vec2(1.0f, 0.5f));
                 label->setPosition(cx - 210, y);
-                addChild(label);
+                group->addChild(label);
 
-                // 使用纯色背景，不依赖额外图片资源
                 auto inputBackground =
                     ui::Scale9Sprite::create();
 
@@ -91,23 +128,29 @@ MenuItemImage* MakeImageButton(const std::string& path,
                 );
 
                 auto panel = LayerColor::create(
-                    Color4B(38, 51, 69, 255),
+                    Color4B(35, 26, 22, 255),
                     420,
                     55
                 );
 
                 panel->setPosition(cx - 180, y - 27.5f);
-                addChild(panel);
+                group->addChild(panel);
+                auto* border = DrawNode::create();
+                border->drawRect(Vec2(cx - 180, y - 27.5f),
+                    Vec2(cx + 240, y + 27.5f),
+                    Color4F(0.62f, 0.45f, 0.25f, 1.0f));
+                group->addChild(border);
+                label->setColor(Color3B(231, 213, 173));
 
                 input->setPosition(Vec2(cx + 30, y));
-                input->setFontName("Arial");
+                input->setFontName("Microsoft YaHei");
                 input->setFontSize(24);
                 input->setFontColor(Color3B::WHITE);
 
-                input->setPlaceholderFontName("Arial");
+                input->setPlaceholderFontName("Microsoft YaHei");
                 input->setPlaceholderFontSize(22);
                 input->setPlaceholderFontColor(
-                    Color3B(160, 170, 185)
+                    Color3B(160, 145, 125)
                 );
 
                 input->setPlaceHolder(
@@ -122,90 +165,208 @@ MenuItemImage* MakeImageButton(const std::string& path,
                     ui::EditBox::KeyboardReturnType::DONE
                 );
 
-                addChild(input);
+                group->addChild(input);
 
                 return input;
             };
 
-        // 5. IP 地址输入框
+        // 5. 六位房间号输入框
+        code_input_ = createInput(
+            "房间号",
+            "六位数字房间号",
+            origin.y + size.height * 0.60f,
+            code_group_
+        );
+
+        code_input_->setMaxLength(6);
+        code_input_->setInputMode(
+            ui::EditBox::InputMode::NUMERIC
+        );
+
+        // 6. IP 地址输入框
         ip_input_ = createInput(
-            "Host IP",
+            "房主 IP",
             "127.0.0.1",
-            origin.y + size.height * 0.70f
+            origin.y + size.height * 0.60f,
+            ip_group_
         );
 
         ip_input_->setText("127.0.0.1");
         ip_input_->setMaxLength(15);
 
-        // 6. 端口输入框
+        // 7. 端口输入框
         port_input_ = createInput(
-            "Port",
-            "Enter host port",
-            origin.y + size.height * 0.56f
+            "端口",
+            "请输入房主端口",
+            origin.y + size.height * 0.50f,
+            port_group_
         );
 
         port_input_->setMaxLength(5);
-
         port_input_->setInputMode(
             ui::EditBox::InputMode::NUMERIC
         );
 
-        // 7. 昵称输入框
+        // 8. 公共昵称输入框
+        Node* nicknameGroup = nullptr;
+
         nickname_input_ = createInput(
-            "Nickname",
+            "昵称",
             "Guest",
-            origin.y + size.height * 0.42f
+            origin.y + size.height * 0.40f,
+            nicknameGroup
         );
 
         nickname_input_->setText("Guest");
         nickname_input_->setMaxLength(20);
 
-        // 8. 状态提示
+        // 9. 状态提示
         status_label_ = Label::createWithSystemFont(
-            "Ready to connect", "Arial", 20
+            "请输入连接信息", "Microsoft YaHei", 20
         );
 
         status_label_->setColor(
-            Color3B(180, 190, 205)
+            Color3B(210, 198, 175)
         );
 
         status_label_->setPosition(
-            cx, origin.y + size.height * 0.30f
+            cx, origin.y + size.height * 0.255f
         );
 
         addChild(status_label_);
 
-        // 9. 加入房间按钮
-        auto joinItem = MakeImageButton(
+        // 10. 连接模式切换按钮
+        mode_label_ = Label::createWithSystemFont(
+            "切换至 IP 直连模式",
+            "Microsoft YaHei", 22
+        );
+
+        mode_label_->setColor(
+            Color3B(231, 213, 173)
+        );
+
+        mode_item_ = MenuItemLabel::create(
+            mode_label_,
+            [this](Ref*) { OnSwitchMode(); }
+        );
+
+        mode_item_->setPosition(
+            cx, origin.y + size.height * 0.775f
+        );
+
+        // 11. 加入房间按钮
+        join_item_ = MakeImageButton(
             "images/lobby/btn_join_room.png",
             [this](Ref*) { OnJoin(); }
         );
 
-        // 10. 返回按钮
+        join_item_->setScale(0.34f);
+        join_item_->setPosition(
+            cx, origin.y + size.height * 0.165f
+        );
+
+        // 12. 返回按钮
         auto backItem = MakeImageButton(
             "images/common/btn_back.png",
             [this](Ref*) { OnBack(); }
         );
 
+        backItem->setPosition(
+            cx, origin.y + 55
+        );
+
+        // 13. 添加按钮
         auto menu = Menu::create(
-            joinItem,
+            mode_item_,
+            join_item_,
             backItem,
             nullptr
         );
 
-        menu->alignItemsVerticallyWithPadding(25);
-
-        menu->setPosition(
-            cx, origin.y + size.height * 0.15f
-        );
-
+        menu->setPosition(Vec2::ZERO);
         addChild(menu);
+
+        // 14. 初始化连接模式
+        RefreshMode();
 
         // 每帧处理网络消息
         scheduleUpdate();
 
         return true;
     }
+
+
+    void JoinScene::OnSwitchMode()
+    {
+        if (joining_) {
+            return;
+        }
+
+        relay_mode_ = !relay_mode_;
+
+        RefreshMode();
+
+        status_label_->setString("请输入连接信息");
+
+        status_label_->setColor(
+            Color3B(210, 198, 175)
+        );
+    }
+
+    void JoinScene::RefreshMode()
+    {
+        // 切换输入区域
+        code_group_->setVisible(relay_mode_);
+        ip_group_->setVisible(!relay_mode_);
+        port_group_->setVisible(!relay_mode_);
+
+        const float height = Director::getInstance()->getVisibleSize().height;
+        code_group_->setPositionY(relay_mode_ ? -height * 0.025f : 0.0f);
+        nickname_input_->getParent()->setPositionY(relay_mode_ ? height * 0.025f : 0.0f);
+
+        // 禁止操作隐藏的输入框
+        code_input_->setEnabled(relay_mode_ && !joining_);
+        ip_input_->setEnabled(!relay_mode_ && !joining_);
+        port_input_->setEnabled(!relay_mode_ && !joining_);
+
+        if (relay_mode_) {
+            hint_label_->setString(
+                "请输入六位房间号"
+            );
+
+            mode_label_->setString(
+                "切换至 IP 直连模式"
+            );
+        }
+        else {
+            hint_label_->setString(
+                "请输入房主的 IP 地址和端口"
+            );
+
+            mode_label_->setString(
+                "切换至房间号联机"
+            );
+        }
+    }
+
+    void JoinScene::SetJoining(bool joining)
+    {
+        joining_ = joining;
+
+        if (joining_) {
+            join_started_ =
+                std::chrono::steady_clock::now();
+        }
+
+        join_item_->setEnabled(!joining_);
+        mode_item_->setEnabled(!joining_);
+
+        nickname_input_->setEnabled(!joining_);
+
+        RefreshMode();
+    }
+
+
 
     void JoinScene::OnJoin()
     {
@@ -214,90 +375,141 @@ MenuItemImage* MakeImageButton(const std::string& path,
             return;
         }
 
-        const std::string ip =
-            ip_input_->getText();
-
-        const std::string portText =
-            port_input_->getText();
+        status_label_->setColor(
+            Color3B(210, 198, 175)
+        );
 
         const std::string nickname =
             nickname_input_->getText();
 
-        // 1. 检查 IP
-        if (ip.empty()) {
-            status_label_->setString(
-                "Please enter the host IP."
-            );
-            return;
-        }
-
-        // 2. 检查端口
-        if (portText.empty() ||
-            portText.size() > 5 ||
-            portText.find_first_not_of(
-                "0123456789"
-            ) != std::string::npos) {
-
-            status_label_->setString(
-                "Please enter a valid port."
-            );
-            return;
-        }
-
-        const int port = std::stoi(portText);
-
-        if (port < 1 || port > 65535) {
-            status_label_->setString(
-                "Port must be between 1 and 65535."
-            );
-            return;
-        }
-
-        // 3. 检查昵称
+        // 1. 检查昵称
         if (nickname.empty() ||
-            nickname.find_first_not_of(
-                " \t\r\n"
-            ) == std::string::npos) {
+            nickname.find_first_not_of(" \t\r\n") ==
+            std::string::npos) {
 
             status_label_->setString(
-                "Please enter your nickname."
+                "请输入昵称。"
             );
             return;
         }
 
-        // 4. 调用真实网络接口
         auto& manager = GameContext::Get().room();
 
         std::string error;
+        bool started = false;
 
-        if (!manager.JoinRoom(
-            ip,
-            static_cast<uint16_t>(port),
-            nickname,
-            &error
-        )) {
-            status_label_->setString(
-                "Connection failed: " + error
+        // 2. 房间号中继模式
+        if (relay_mode_) {
+
+            const std::string code =
+                code_input_->getText();
+
+            if (code.size() != 6 ||
+                code.find_first_not_of("0123456789") !=
+                std::string::npos) {
+
+                status_label_->setString(
+                    "请输入有效的六位房间号。"
+                );
+                return;
+            }
+
+            started = manager.JoinRelayRoom(
+                relay_config::kServerIp,
+                relay_config::kServerPort,
+                code,
+                nickname,
+                &error
             );
+        }
+
+        // 3. IP 直连模式
+        else {
+
+            const std::string ip =
+                ip_input_->getText();
+
+            const std::string portText =
+                port_input_->getText();
+
+            if (ip.empty()) {
+                status_label_->setString(
+                    "请输入房主 IP 地址。"
+                );
+                return;
+            }
+
+            if (portText.empty() ||
+                portText.size() > 5 ||
+                portText.find_first_not_of("0123456789") !=
+                std::string::npos) {
+
+                status_label_->setString(
+                    "请输入有效端口。"
+                );
+                return;
+            }
+
+            const int port = std::stoi(portText);
+
+            if (port < 1 || port > 65535) {
+                status_label_->setString(
+                    "端口范围为 1 至 65535。"
+                );
+                return;
+            }
+
+            started = manager.JoinRoom(
+                ip,
+                static_cast<uint16_t>(port),
+                nickname,
+                &error
+            );
+        }
+
+        // 4. 检查连接请求是否成功启动
+        if (!started) {
+
+            status_label_->setColor(
+                Color3B(240, 130, 130)
+            );
+
+            status_label_->setString(
+                "连接失败：" + LocalizeError(error)
+            );
+
             return;
         }
 
-        // TCP 已连接，等待房主确认加入
-        joining_ = true;
+        // 5. 进入等待状态
+        SetJoining(true);
 
-        status_label_->setString(
-            "Connected. Waiting for room information..."
-        );
+        if (relay_mode_) {
+            status_label_->setString(
+                "正在连接中继服务器……"
+            );
+        }
+        else {
+            status_label_->setString(
+                "连接成功，正在等待房间信息……"
+            );
+        }
     }
+
 
     void JoinScene::OnBack()
     {
+        unscheduleUpdate();
+
         GameContext::Get().room().CloseRoom();
+
+        SetJoining(false);
 
         SceneManager::Get().GoTo(
             SceneId::kLobby
         );
     }
+
 
     void JoinScene::update(float dt)
     {
@@ -309,51 +521,110 @@ MenuItemImage* MakeImageButton(const std::string& path,
 
         auto& manager = GameContext::Get().room();
 
-        // 处理收到的网络消息
+        // 1. 处理网络消息
         manager.Tick();
 
-        // 检查连接是否断开
-        if (!manager.IsConnected()) {
+        // 统一处理失败并恢复输入界面
+        auto failJoin = [this, &manager](
+            const std::string& message)
+            {
+                manager.CloseRoom();
 
-            std::string error =
-                manager.LastError();
+                SetJoining(false);
 
-            manager.CloseRoom();
+                status_label_->setColor(
+                    Color3B(240, 130, 130)
+                );
 
-            joining_ = false;
+                status_label_->setString(message);
+            };
 
-            status_label_->setString(
-                error.empty()
-                ? "Connection lost."
-                : error
-            );
-
-            return;
-        }
-
-        // 检查房主是否拒绝加入
+        // 2. 检查服务器或房主返回的错误
         if (!manager.LastError().empty()) {
 
             const std::string error =
                 manager.LastError();
 
-            manager.CloseRoom();
-
-            joining_ = false;
-
-            status_label_->setString(error);
-
+            failJoin(LocalizeError(error));
             return;
         }
 
-        // 收到房间信息，并确认本地玩家已加入
+        // 3. 检查房间是否关闭
+        if (manager.room().phase ==
+            RoomPhase::kClosed) {
+
+            failJoin("房间已关闭或连接断开。");
+            return;
+        }
+
+        // 4. 检查连接超时
+        const auto elapsed =
+            std::chrono::steady_clock::now() -
+            join_started_;
+
+        if (elapsed >= std::chrono::seconds(20)) {
+
+            failJoin("连接超时，请重试。");
+            return;
+        }
+
+        // 5. 处理中继异步连接状态
+        if (manager.IsRelayMode()) {
+
+            const auto relayState =
+                manager.GetRelayState();
+
+            if (relayState ==
+                NetworkManager::RelayState::kFailed) {
+
+                failJoin("中继服务器连接失败。");
+                return;
+            }
+
+            if (relayState ==
+                NetworkManager::RelayState::kConnecting) {
+
+                status_label_->setString(
+                    "正在连接中继服务器……"
+                );
+
+                return;
+            }
+
+            if (relayState ==
+                NetworkManager::RelayState::kPairing ||
+                relayState ==
+                NetworkManager::RelayState::kWaitingForGuest) {
+
+                status_label_->setString(
+                    "正在连接房主……"
+                );
+
+                return;
+            }
+        }
+
+        // 6. 检查已建立的连接是否断开
+        if (!manager.IsConnected()) {
+
+            failJoin("连接已断开。");
+            return;
+        }
+
+        status_label_->setString(
+            "连接成功，正在等待房间信息……"
+        );
+
+        // 7. 收到房间信息后进入大厅
         for (const auto& player :
             manager.room().players) {
 
-            if (player.id == manager.LocalPlayer()
-                && player.connected) {
+            if (player.id == manager.LocalPlayer() &&
+                player.connected) {
 
-                joining_ = false;
+                SetJoining(false);
+
+                unscheduleUpdate();
 
                 SceneManager::Get().GoTo(
                     SceneId::kLobby
@@ -363,5 +634,6 @@ MenuItemImage* MakeImageButton(const std::string& path,
             }
         }
     }
+
 
 } // namespace ccg

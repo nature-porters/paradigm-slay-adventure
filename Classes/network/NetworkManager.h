@@ -28,6 +28,38 @@ namespace ccg
     bool Join(const std::string &ip, uint16_t port,
               std::string *error);
 
+    // Relay connection states.
+    enum class RelayState
+    {
+        kIdle,
+        kConnecting,
+        kWaitingForGuest,
+        kPairing,
+        kConnected,
+        kFailed
+    };
+
+    // Create a room through the relay server.
+    bool HostRelay(
+        const std::string& server_ip,
+        uint16_t server_port,
+        std::string* error
+    );
+
+    // Join a relay room using its six-digit code.
+    bool JoinRelay(
+        const std::string& server_ip,
+        uint16_t server_port,
+        const std::string& room_code,
+        std::string* error
+    );
+
+    // Query relay connection state.
+    RelayState relay_state() const;
+
+    // Get the room code assigned by the relay server.
+    std::string relay_room_code() const;
+
     // 关闭连接并释放网络资源
     void Close();
 

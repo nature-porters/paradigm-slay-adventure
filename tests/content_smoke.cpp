@@ -63,13 +63,13 @@ int main() {
 
   // 敌人：round_at_least 条件
   {
-    const EnemyDef* miner = db.Enemy("miner");
-    check(miner != nullptr, "查到 miner");
-    if (miner != nullptr && !miner->rules.empty()) {
-      check(miner->rules[0].condition.kind ==
+    const EnemyDef* jaw_worm = db.Enemy("jaw_worm");
+    check(jaw_worm != nullptr, "查到 jaw_worm");
+    if (jaw_worm != nullptr && !jaw_worm->rules.empty()) {
+      check(jaw_worm->rules[0].condition.kind ==
                 IntentCondition::Kind::kRoundAtLeast &&
-                miner->rules[0].condition.value == 3,
-            "miner 规则 0：第 3 轮起触发");
+                jaw_worm->rules[0].condition.value == 3,
+            "jaw_worm 规则 0：第 3 轮起触发");
     }
   }
 
@@ -84,9 +84,9 @@ int main() {
           "encounter_slime -> 1 个 slime，非 boss");
     const EncounterDef* e2 = db.Encounter("encounter_slimes");
     check(e2 != nullptr && e2->enemies.size() == 2, "encounter_slimes -> 2 个敌人");
-    const EncounterDef* e3 = db.Encounter("encounter_guardian");
-    check(e3 != nullptr && e3->boss && e3->enemies[0] == "forge_guardian",
-          "encounter_guardian 是 boss 战");
+    const EncounterDef* e3 = db.Encounter("encounter_slime_boss");
+    check(e3 != nullptr && e3->boss && e3->enemies[0] == "slime_boss",
+          "encounter_slime_boss 是 boss 战");
     check(db.Encounter("nonexistent") == nullptr, "查不到的遭遇返回 nullptr");
   }
 

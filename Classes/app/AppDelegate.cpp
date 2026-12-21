@@ -126,6 +126,10 @@ bool AppDelegate::applicationDidFinishLaunching()
             }
 
             battle->SetOnBack([]() {
+                // 中止战斗：撤销进入本节点，回到上一个节点，避免「返回」就解锁下一节点。
+                auto& context = ccg::GameContext::Get();
+                context.run().AbortNode();
+                context.SaveRun();
                 ccg::SceneManager::Get().GoTo(ccg::SceneId::kMap);
             });
 

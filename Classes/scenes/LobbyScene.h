@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "cocos2d.h"
 
@@ -15,6 +15,10 @@ namespace ccg {
         void OnCreateRoom();
         void OnJoinRoom();
         void OnBack();
+
+        // 切换房间创建模式
+        void OnSwitchMode();
+        void RefreshMode();
 
         // 角色选择
         void OnSelectIronwall();
@@ -46,7 +50,17 @@ namespace ccg {
 
         // 准备与开始按钮
         cocos2d::MenuItemImage* ready_item_ = nullptr;
+        cocos2d::Label* ready_label_ = nullptr;
+        cocos2d::Label* ironwall_name_ = nullptr;
+        cocos2d::Label* poisonblade_name_ = nullptr;
         cocos2d::MenuItemImage* start_item_ = nullptr;
+
+        // 联机模式切换
+        cocos2d::MenuItemLabel* mode_item_ = nullptr;
+        cocos2d::Label* mode_label_ = nullptr;
+
+        // 默认使用房间号中继模式
+        bool relay_mode_ = true;
     };
 
 } // namespace ccg

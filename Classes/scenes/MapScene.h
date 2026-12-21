@@ -43,6 +43,8 @@ namespace ccg {
         void ResolveTreasureNode();
         // 文本事件：展示选项，点选后结算
         void ShowEventChoice();
+        // 获得遗物：展示遗物图标 + 名称 + 描述（代替 MessageBox）
+        void ShowRelicObtained(const std::string& relic_id);
         // 通用弹层：标题 + 一组按钮（label -> 回调）
         void ShowChoiceOverlay(
             const std::string& title,

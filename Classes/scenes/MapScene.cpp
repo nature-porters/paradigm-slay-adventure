@@ -3,13 +3,15 @@
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
 #include "ui/MapView.h"
+#include "ui/RelicView.h"
 
 #include <algorithm>
 #include <map>
 #include <string>
 
-#include "adventure/EventManager.h"  // EventOutcome
-#include "cards/Card.h"              // Card::name()，休息删牌时显示卡名
+#include "adventure/EventManager.h"   // EventOutcome
+#include "adventure/RelicManager.h"  // RelicDef（遗物名称/描述）
+#include "cards/Card.h"               // Card::name()，休息删牌时显示卡名
 
 namespace ccg {
 
@@ -273,10 +275,7 @@ namespace ccg {
                     [this]() {
                         auto& ctx = GameContext::Get();
                         if (ctx.run().run().deck.empty()) {
-                            CloseOverlay();
-                            ctx.SaveRun();
-                            RefreshMap();
-                            RefreshStatus();
+                            // 牌组为空：保持休息选择弹层打开，玩家还能选回血。
                             cocos2d::MessageBox(
                                 "牌组为空，无法删牌。",
                                 "休息"
@@ -324,9 +323,8 @@ namespace ccg {
         choices.push_back({
             "取消",
             [this]() {
-                CloseOverlay();
-                RefreshMap();
-                RefreshStatus();
+                // 取消删牌：回到「回血/删牌」选择，而不是关闭弹层露出地图。
+                ShowRestChoice();
             }
         });
 
@@ -339,20 +337,17 @@ namespace ccg {
 
         const EventOutcome outcome = context.run().ResolveTreasure();
 
-        std::string msg;
-        if (outcome == EventOutcome::kGainedRelic) {
-            const auto& relics = context.run().run().relics;
-            msg = relics.empty() ? "获得了一件遗物。"
-                                 : "获得遗物：" + relics.back();
-        } else {
-            msg = "没有新的遗物可以获得。";
-        }
-
         context.SaveRun();
         RefreshMap();
         RefreshStatus();
 
-        cocos2d::MessageBox(msg.c_str(), "宝箱");
+        if (outcome == EventOutcome::kGainedRelic &&
+            !context.run().run().relics.empty()) {
+            // 拿到遗物：展示遗物素材图，而不是弹窗。
+            ShowRelicObtained(context.run().run().relics.back());
+        } else {
+            cocos2d::MessageBox("没有新的遗物可以获得。", "宝箱");
+        }
     }
 
     void MapScene::ShowEventChoice()
@@ -364,12 +359,20 @@ namespace ccg {
                     "换取遗物（-10 生命）",
                     [this]() {
                         auto& ctx = GameContext::Get();
+                        // 记录结算前的遗物数：结算后变多说明真拿到了遗物，
+                        // 用素材图展示；否则退回文字提示。
+                        const size_t before = ctx.run().run().relics.size();
                         const std::string result = ctx.run().ResolveEvent(0, 0);
+                        const bool gained = ctx.run().run().relics.size() > before;
                         ctx.SaveRun();
-                        CloseOverlay();
                         RefreshMap();
                         RefreshStatus();
-                        cocos2d::MessageBox(result.c_str(), "事件");
+                        if (gained) {
+                            ShowRelicObtained(ctx.run().run().relics.back());
+                        } else {
+                            CloseOverlay();
+                            cocos2d::MessageBox(result.c_str(), "事件");
+                        }
                     }
                 },
                 {
@@ -386,6 +389,36 @@ namespace ccg {
                 },
             }
         );
+    }
+
+    void MapScene::ShowRelicObtained(const std::string& relic_id)
+    {
+        auto& ctx = GameContext::Get();
+        const RelicDef* def = ctx.relics().Get(relic_id);
+        const std::string name = (def != nullptr) ? def->name : relic_id;
+        const std::string text = (def != nullptr) ? def->text : "";
+
+        // 复用非战斗节点弹层：深色遮罩 + 居中的遗物展示。
+        CloseOverlay();
+
+        auto* director = cocos2d::Director::getInstance();
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 170), size.width, size.height);
+        overlay->setPosition(origin);
+        addChild(overlay, 20);
+        overlay_ = overlay;
+
+        auto* view = RelicView::create();
+        view->setPosition(
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.5f));
+        view->on_continue = [this]() {
+            CloseOverlay();
+        };
+        view->Show(relic_id, name, text);
+        overlay->addChild(view);
     }
 
     void MapScene::ShowChoiceOverlay(

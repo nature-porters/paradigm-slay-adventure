@@ -32,6 +32,12 @@ constexpr int kSmallSize = 16;
 constexpr float kPortraitHeight = 410.0f;    // 约 512×0.8
 constexpr float kPortraitBaseline = 150.0f;  // 立绘底部 y 坐标
 
+// 敌人头顶 UI（相对 unit 节点，立绘顶 = kPortraitHeight）：从下往上依次是
+// 血条 → 名字/血量 → 意图。血条底边贴着头顶，其余往上排，避免重叠。
+constexpr float kEnemyBarBottom = 416.0f;  // 血条底边（立绘顶 + 6）
+constexpr float kEnemyNameY = 456.0f;      // 名字 + 血量/护盾文字
+constexpr float kEnemyIntentY = 486.0f;    // 意图图标 + 数值
+
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
   auto* label = cocos2d::Label::createWithSystemFont(
@@ -345,6 +351,7 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
 
 void BattleScene::RebuildEnemies(const BattleViewData& data) {
   if (enemy_layer_ == nullptr) {
+    enemy_hit_prev_ratio_.clear();
     return;
   }
   enemy_layer_->removeAllChildren();
@@ -359,6 +366,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
   }
   const int count = static_cast<int>(alive.size());
   if (count == 0) {
+    enemy_hit_prev_ratio_.clear();
     return;
   }
 
@@ -367,6 +375,11 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
 
   for (int i = 0; i < count; ++i) {
     const EnemyViewData& enemy = *alive[i];
+
+    // 本帧是否被打，以及被打前的血量比例（供血条掉血动画使用）。
+    const bool hit = enemy_hit_prev_ratio_.count(enemy.enemy_id) > 0;
+    const float prev_ratio =
+        hit ? enemy_hit_prev_ratio_[enemy.enemy_id] : -1.0f;
 
     // 敌人横向居中排布在屏幕右侧，与玩家立绘同一水平基线。
     // 立绘较宽时允许轻微重叠（类似 StS）；当前遭遇最多 2 名敌人。
@@ -398,17 +411,41 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     enemy_hits_.emplace_back(enemy.enemy_id, portrait);
     fprintf(stderr, "[BattleScene] enemy id=%d x=%.1f\n", enemy.enemy_id, x);
 
-    // 名字 + 血量，放在头顶。
+    // 血条：背景槽 + 按比例缩放的填充（复用玩家血条的底槽，填充用敌人蓝条）。
+    if (auto* bar_bg = cocos2d::Sprite::create("images/battle/blood_bg.png")) {
+      bar_bg->setAnchorPoint(cocos2d::Vec2(0.5f, 0.0f));  // 底部中心
+      bar_bg->setPosition(cocos2d::Vec2(0.0f, kEnemyBarBottom));
+      unit->addChild(bar_bg);
+
+      if (auto* bar_fill =
+              cocos2d::Sprite::create("images/battle/enemy_blood_fill.png")) {
+        bar_fill->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));  // 左中，从右往左收缩
+        bar_fill->setPosition(cocos2d::Vec2(
+            0.0f, bar_bg->getContentSize().height * 0.5f));
+        const float ratio = std::max(
+            0.0f, std::min(1.0f, static_cast<float>(enemy.hp) / enemy.max_hp));
+        if (hit) {
+          // 受击：血条从受击前比例平滑掉到当前比例。
+          bar_fill->setScaleX(prev_ratio);
+          bar_fill->runAction(cocos2d::ScaleTo::create(0.25f, ratio, 1.0f));
+        } else {
+          bar_fill->setScaleX(ratio);
+        }
+        bar_bg->addChild(bar_fill);
+      }
+    }
+
+    // 名字 + 血量，放在血条上方。
     std::string hp_text = enemy.name + "  HP " + std::to_string(enemy.hp) +
                           "/" + std::to_string(enemy.max_hp);
     if (enemy.block > 0) {
       hp_text += "  护盾 " + std::to_string(enemy.block);
     }
     auto* hp_label = MakeLabel(hp_text, kSmallSize, kTextColor);
-    hp_label->setPosition(cocos2d::Vec2(0.0f, kPortraitHeight + 18.0f));
+    hp_label->setPosition(cocos2d::Vec2(0.0f, kEnemyNameY));
     unit->addChild(hp_label);
 
-    // 意图图标 + 数值文字，放在血量上方。
+    // 意图图标 + 数值文字，放在名字上方。
     std::string intent_icon_path;
     if (enemy.intent.kind == "attack" ||
         enemy.intent.kind == "attack_defend") {
@@ -426,7 +463,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
       if (auto* icon = cocos2d::Sprite::create(intent_icon_path)) {
         icon->setScale(0.55f);
         icon->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-        icon->setPosition(cocos2d::Vec2(-46.0f, kPortraitHeight + 46.0f));
+        icon->setPosition(cocos2d::Vec2(-46.0f, kEnemyIntentY));
         unit->addChild(icon);
         intent_x = -46.0f + 26.0f;
       }
@@ -434,12 +471,28 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     auto* intent_label =
         MakeLabel(FormatIntent(enemy.intent), kSmallSize, kTextColor);
     intent_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    intent_label->setPosition(
-        cocos2d::Vec2(intent_x, kPortraitHeight + 46.0f));
+    intent_label->setPosition(cocos2d::Vec2(intent_x, kEnemyIntentY));
     unit->addChild(intent_label);
+
+    // 受击动画：立绘红色闪一下 + 左右晃动（和玩家 PlayHit 一致）。
+    if (hit) {
+      auto* flash = cocos2d::Sequence::create(
+          cocos2d::TintTo::create(0.06f, 255, 80, 80),
+          cocos2d::TintTo::create(0.10f, 255, 255, 255),
+          nullptr);
+      auto* shake = cocos2d::Sequence::create(
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(6.0f, 0.0f)),
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(-12.0f, 0.0f)),
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(6.0f, 0.0f)),
+          nullptr);
+      portrait->runAction(cocos2d::Spawn::create(flash, shake, nullptr));
+    }
 
     // 命中测试由 BuildLayout 里挂在 enemy_layer_ 上的单一监听器统一处理。
   }
+
+  // 受击动画已经消费完，清空标记。
+  enemy_hit_prev_ratio_.clear();
 }
 
 const Card* BattleScene::SelectedCardDef() const {
@@ -486,9 +539,11 @@ void BattleScene::OnSelfClicked() {
   }
   // 对自己生效的牌（self / none / single_ally / all_allies）：
   // 点自己的立绘即出牌，target_player 填本地玩家。
-  driver_->SubmitPlayCard(selected_card_, kNoEnemy, local_player_);
+  // 先把选牌清掉再提交：SubmitPlayCard 内部会触发 OnStateChanged → Refresh，
+  // 这里不再重复 Refresh，否则会把刚建的受击动画节点立即销毁。
+  const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
-  Refresh();
+  driver_->SubmitPlayCard(card_instance_id, kNoEnemy, local_player_);
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
@@ -505,9 +560,11 @@ void BattleScene::OnEnemyClicked(int enemy_id) {
       def->target_type() != TargetType::kAllEnemies) {
     return;
   }
-  driver_->SubmitPlayCard(selected_card_, enemy_id, kNoPlayer);
+  // 先把选牌清掉再提交：SubmitPlayCard 内部会触发 OnStateChanged → Refresh，
+  // 这里不再重复 Refresh，否则会把刚建的受击动画节点立即销毁。
+  const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
-  Refresh();
+  driver_->SubmitPlayCard(card_instance_id, enemy_id, kNoPlayer);
 }
 
 void BattleScene::OnEndTurnClicked() {
@@ -586,6 +643,25 @@ void BattleScene::OnEvent(const BattleEvent& event) {
 
   if (event.kind == EventKind::kBlockGained) {
     AudioManager::Get().PlayBlock();
+  }
+
+  // 敌人受击：记录被打前血量比例，RebuildEnemies 重建时据此播放掉血动画。
+  // 注意：事件回调发生在 PublishState 之前，driver_->state() 此刻还是受击前的快照。
+  if (event.kind == EventKind::kDamageDealt && event.target_enemy != kNoEnemy) {
+    float prev_ratio = 1.0f;
+    if (driver_ != nullptr) {
+      const GameState& state = driver_->state();
+      for (const auto& enemy : state.enemies) {
+        if (enemy.enemy_id == event.target_enemy) {
+          prev_ratio = enemy.max_hp > 0
+                           ? static_cast<float>(enemy.hp) /
+                                 static_cast<float>(enemy.max_hp)
+                           : 1.0f;
+          break;
+        }
+      }
+    }
+    enemy_hit_prev_ratio_[event.target_enemy] = prev_ratio;
   }
 
   if (character_ == nullptr) {
