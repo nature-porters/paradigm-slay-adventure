@@ -1,6 +1,7 @@
-#include "scenes/LobbyScene.h"
+﻿#include "scenes/LobbyScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
+#include "network/RelayConfig.h"
 
 #include <string>
 
@@ -195,6 +196,26 @@ MenuItemImage* MakeImageButton(const std::string& path,
             cx, origin.y + 55
         );
 
+        // 联机模式切换按钮
+        mode_label_ = Label::createWithSystemFont(
+            "Switch to Direct IP Mode",
+            "Arial",
+            22
+        );
+
+        mode_label_->setColor(
+            Color3B(231, 213, 173)
+        );
+
+        mode_item_ = MenuItemLabel::create(
+            mode_label_,
+            [this](Ref*) { OnSwitchMode(); }
+        );
+
+        mode_item_->setPosition(
+            cx, cy - 215
+        );
+
         // 13. 添加所有按钮
         auto menu = Menu::create(
             create_item_,
@@ -203,6 +224,7 @@ MenuItemImage* MakeImageButton(const std::string& path,
             poisonblade_item_,
             ready_item_,
             start_item_,
+            mode_item_,
             backItem,
             nullptr
         );
@@ -223,6 +245,10 @@ MenuItemImage* MakeImageButton(const std::string& path,
     {
         auto& manager = GameContext::Get().room();
 
+        if (manager.room().phase == RoomPhase::kClosed) {
+            manager.CloseRoom();
+        }
+
         if (!manager.room().players.empty()) {
             MessageBox(
                 "You are already in a room.",
@@ -232,8 +258,24 @@ MenuItemImage* MakeImageButton(const std::string& path,
         }
 
         std::string error;
+        bool success = false;
 
-        if (!manager.CreateRoom("Host", &error)) {
+        if (relay_mode_) {
+            success = manager.CreateRelayRoom(
+                relay_config::kServerIp,
+                relay_config::kServerPort,
+                "Host",
+                &error
+            );
+        }
+        else {
+            success = manager.CreateRoom(
+                "Host",
+                &error
+            );
+        }
+
+        if (!success) {
             MessageBox(
                 error.c_str(),
                 "Create Room Failed"
@@ -245,9 +287,47 @@ MenuItemImage* MakeImageButton(const std::string& path,
         RefreshButtons();
     }
 
+    void LobbyScene::OnSwitchMode()
+    {
+        auto& manager = GameContext::Get().room();
+
+        if (manager.room().phase != RoomPhase::kClosed) {
+            return;
+        }
+
+        manager.CloseRoom();
+
+        relay_mode_ = !relay_mode_;
+
+        RefreshRoomInfo();
+        RefreshButtons();
+    }
+
+    void LobbyScene::RefreshMode()
+    {
+        auto& manager = GameContext::Get().room();
+
+        const bool inRoom =
+            manager.room().phase != RoomPhase::kClosed;
+
+        mode_item_->setVisible(!inRoom);
+        mode_item_->setEnabled(!inRoom);
+
+        mode_label_->setString(
+            relay_mode_
+            ? "Switch to Direct IP Mode"
+            : "Switch to Room Code Mode"
+        );
+    }
+
     void LobbyScene::OnJoinRoom()
     {
         auto& manager = GameContext::Get().room();
+
+        // 清理已经关闭的房间
+        if (manager.room().phase == RoomPhase::kClosed) {
+            manager.CloseRoom();
+        }
 
         if (!manager.room().players.empty()) {
             MessageBox(
@@ -345,20 +425,32 @@ MenuItemImage* MakeImageButton(const std::string& path,
         const auto& room = manager.room();
 
         // 房间编号及本地身份
-        if (room.players.empty()) {
-            room_label_->setString(
-                "Room: Not created"
-            );
+        if (room.phase == RoomPhase::kClosed ||
+            room.players.empty()) {
+            room_label_->setString("Room: Not created");
+        }
+        else if (manager.IsRelayMode()) {
+            std::string text = "Room Code: ";
+
+            if (room.code.empty()) {
+                text += "------";
+            }
+            else {
+                text += room.code;
+            }
+
+            text += manager.IsHost()
+                ? "    [HOST]"
+                : "    [CLIENT]";
+
+            room_label_->setString(text);
         }
         else {
-            std::string text =
-                "Room Code: " + room.code;
+            std::string text = "Direct Connection";
 
             if (manager.IsHost()) {
                 text += "    Port: ";
-                text += std::to_string(
-                    manager.LocalPort()
-                );
+                text += std::to_string(manager.LocalPort());
                 text += "    [HOST]";
             }
             else {
@@ -463,10 +555,38 @@ MenuItemImage* MakeImageButton(const std::string& path,
                 Color3B(240, 130, 130)
             );
         }
+
+        else if (manager.IsRelayMode() &&
+            manager.GetRelayState() ==
+            NetworkManager::RelayState::kConnecting) {
+
+            status_label_->setString(
+                "Connecting to relay server..."
+            );
+        }
+        else if (manager.IsRelayMode() &&
+            manager.GetRelayState() ==
+            NetworkManager::RelayState::kWaitingForGuest) {
+
+            status_label_->setString(
+                "Share your room code with a friend"
+            );
+        }
+        else if (manager.IsRelayMode() &&
+            manager.GetRelayState() ==
+            NetworkManager::RelayState::kPairing) {
+
+            status_label_->setString(
+                "Connecting players..."
+            );
+        }
+
         else if (room.players.empty()) {
 
             status_label_->setString(
-                "Create or join a room"
+                relay_mode_
+                ? "Room Code Mode"
+                : "Direct IP Mode"
             );
         }
         else if (room.players.size() < 2) {
@@ -500,7 +620,9 @@ MenuItemImage* MakeImageButton(const std::string& path,
         auto& manager = GameContext::Get().room();
         const auto& room = manager.room();
 
-        const bool inRoom = !room.players.empty();
+        const bool inRoom =
+            room.phase != RoomPhase::kClosed &&
+            !room.players.empty();
 
         bool localConnected = false;
 
@@ -518,9 +640,18 @@ MenuItemImage* MakeImageButton(const std::string& path,
             }
         }
 
+        const bool relayReady =
+            !manager.IsRelayMode() ||
+            manager.GetRelayState() ==
+            NetworkManager::RelayState::kWaitingForGuest ||
+            manager.GetRelayState() ==
+            NetworkManager::RelayState::kConnected;
+
         const bool canOperate =
             inRoom &&
+            room.phase == RoomPhase::kLobby &&
             localConnected &&
+            relayReady &&
             (manager.IsHost() || manager.IsConnected());
 
         // 未加入房间时显示创建和加入按钮
@@ -554,6 +685,20 @@ MenuItemImage* MakeImageButton(const std::string& path,
             canOperate && !localCharacter.empty()
         );
 
+        // 根据本地玩家身份调整准备按钮位置
+        const float leftX =
+            ironwall_item_->getPositionX();
+
+        const float rightX =
+            poisonblade_item_->getPositionX();
+
+        const float readyX =
+            manager.IsHost()
+            ? leftX
+            : (leftX + rightX) / 2.0f;
+
+        ready_item_->setPositionX(readyX);
+
         // 只有房主能够看到开始游戏按钮
         start_item_->setVisible(
             inRoom && manager.IsHost()
@@ -564,6 +709,8 @@ MenuItemImage* MakeImageButton(const std::string& path,
             manager.IsHost() &&
             manager.CanStartGame()
         );
+
+        RefreshMode();
     }
 
     void LobbyScene::update(float dt)
