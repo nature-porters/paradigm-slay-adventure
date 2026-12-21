@@ -31,6 +31,12 @@ constexpr int kSmallSize = 16;
 constexpr float kPortraitHeight = 410.0f;    // 约 512×0.8
 constexpr float kPortraitBaseline = 150.0f;  // 立绘底部 y 坐标
 
+// 敌人头顶 UI（相对 unit 节点，立绘顶 = kPortraitHeight）：从下往上依次是
+// 血条 → 名字/血量 → 意图。血条底边贴着头顶，其余往上排，避免重叠。
+constexpr float kEnemyBarBottom = 416.0f;  // 血条底边（立绘顶 + 6）
+constexpr float kEnemyNameY = 456.0f;      // 名字 + 血量/护盾文字
+constexpr float kEnemyIntentY = 486.0f;    // 意图图标 + 数值
+
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
   auto* label = cocos2d::Label::createWithSystemFont(
@@ -377,17 +383,35 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     enemy_hits_.emplace_back(enemy.enemy_id, portrait);
     fprintf(stderr, "[BattleScene] enemy id=%d x=%.1f\n", enemy.enemy_id, x);
 
-    // 名字 + 血量，放在头顶。
+    // 血条：背景槽 + 按比例缩放的填充（复用玩家血条的底槽，填充用敌人蓝条）。
+    if (auto* bar_bg = cocos2d::Sprite::create("images/battle/blood_bg.png")) {
+      bar_bg->setAnchorPoint(cocos2d::Vec2(0.5f, 0.0f));  // 底部中心
+      bar_bg->setPosition(cocos2d::Vec2(0.0f, kEnemyBarBottom));
+      unit->addChild(bar_bg);
+
+      if (auto* bar_fill =
+              cocos2d::Sprite::create("images/battle/enemy_blood_fill.png")) {
+        bar_fill->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));  // 左中，从右往左收缩
+        bar_fill->setPosition(cocos2d::Vec2(
+            0.0f, bar_bg->getContentSize().height * 0.5f));
+        const float ratio = std::max(
+            0.0f, std::min(1.0f, static_cast<float>(enemy.hp) / enemy.max_hp));
+        bar_fill->setScaleX(ratio);
+        bar_bg->addChild(bar_fill);
+      }
+    }
+
+    // 名字 + 血量，放在血条上方。
     std::string hp_text = enemy.name + "  HP " + std::to_string(enemy.hp) +
                           "/" + std::to_string(enemy.max_hp);
     if (enemy.block > 0) {
       hp_text += "  护盾 " + std::to_string(enemy.block);
     }
     auto* hp_label = MakeLabel(hp_text, kSmallSize, kTextColor);
-    hp_label->setPosition(cocos2d::Vec2(0.0f, kPortraitHeight + 18.0f));
+    hp_label->setPosition(cocos2d::Vec2(0.0f, kEnemyNameY));
     unit->addChild(hp_label);
 
-    // 意图图标 + 数值文字，放在血量上方。
+    // 意图图标 + 数值文字，放在名字上方。
     std::string intent_icon_path;
     if (enemy.intent.kind == "attack" ||
         enemy.intent.kind == "attack_defend") {
@@ -405,7 +429,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
       if (auto* icon = cocos2d::Sprite::create(intent_icon_path)) {
         icon->setScale(0.55f);
         icon->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-        icon->setPosition(cocos2d::Vec2(-46.0f, kPortraitHeight + 46.0f));
+        icon->setPosition(cocos2d::Vec2(-46.0f, kEnemyIntentY));
         unit->addChild(icon);
         intent_x = -46.0f + 26.0f;
       }
@@ -413,8 +437,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     auto* intent_label =
         MakeLabel(FormatIntent(enemy.intent), kSmallSize, kTextColor);
     intent_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    intent_label->setPosition(
-        cocos2d::Vec2(intent_x, kPortraitHeight + 46.0f));
+    intent_label->setPosition(cocos2d::Vec2(intent_x, kEnemyIntentY));
     unit->addChild(intent_label);
 
     // 命中测试由 BuildLayout 里挂在 enemy_layer_ 上的单一监听器统一处理。
