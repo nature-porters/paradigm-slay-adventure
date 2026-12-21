@@ -90,6 +90,15 @@ void MapManager::MarkVisited(int id) {
   }
 }
 
+void MapManager::UnmarkVisited(int id) {
+  for (auto& node : nodes_) {
+    if (node.id == id) {
+      node.visited = false;
+      return;
+    }
+  }
+}
+
 // -----------------------------------------------------------------------------
 // 生成（StS 路径追踪风格）
 //
@@ -193,7 +202,7 @@ void MapManager::Generate(uint64_t seed) {
         node.encounter = "encounter_slime";
       } else if (r == kMapRows - 1) {
         node.type = NodeType::kBoss;
-        node.encounter = "encounter_guardian";
+        node.encounter = "encounter_slime_boss";
       } else if (r == kMapRows - 2) {
         node.type = NodeType::kRest;
         node.encounter = "";
@@ -211,7 +220,7 @@ void MapManager::Generate(uint64_t seed) {
           node.encounter =
               kBattleEncounters[rng.Range(0, 2)];
         } else if (t == NodeType::kElite) {
-          node.encounter = "encounter_sentry";
+          node.encounter = "encounter_nob";
         } else {
           node.encounter = "";
         }

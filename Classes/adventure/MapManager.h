@@ -56,6 +56,9 @@ class MapManager {
   // 标记节点已访问。RunManager 进入节点时调用。
   void MarkVisited(int id);
 
+  // 撤销节点已访问标记。RunManager 中止节点时调用（战斗返回 / 休息取消）。
+  void UnmarkVisited(int id);
+
  private:
   std::vector<MapNode> nodes_;
   int start_node_ = 0;

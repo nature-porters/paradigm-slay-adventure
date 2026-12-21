@@ -273,10 +273,7 @@ namespace ccg {
                     [this]() {
                         auto& ctx = GameContext::Get();
                         if (ctx.run().run().deck.empty()) {
-                            CloseOverlay();
-                            ctx.SaveRun();
-                            RefreshMap();
-                            RefreshStatus();
+                            // 牌组为空：保持休息选择弹层打开，玩家还能选回血。
                             cocos2d::MessageBox(
                                 "牌组为空，无法删牌。",
                                 "休息"
@@ -324,9 +321,8 @@ namespace ccg {
         choices.push_back({
             "取消",
             [this]() {
-                CloseOverlay();
-                RefreshMap();
-                RefreshStatus();
+                // 取消删牌：回到「回血/删牌」选择，而不是关闭弹层露出地图。
+                ShowRestChoice();
             }
         });
 
