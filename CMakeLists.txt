@@ -171,6 +171,25 @@ target_include_directories(network_relay_test PRIVATE
 set_target_properties(network_relay_test PROPERTIES
   VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
+  # Room manager relay integration test.
+# Requires a running Python relay server.
+add_executable(room_relay_test
+    tests/room_relay_test.cpp
+)
+
+target_link_libraries(room_relay_test PRIVATE
+    game_logic
+)
+
+target_include_directories(room_relay_test PRIVATE
+    Classes
+    third_party
+)
+
+set_target_properties(room_relay_test PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
 # -----------------------------------------------------------------------------
 # Cocos2d-x game application
 # -----------------------------------------------------------------------------
