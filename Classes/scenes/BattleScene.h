@@ -13,6 +13,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -77,6 +78,9 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   // 敌人点选命中：(enemy_id, 立绘 Sprite)，RebuildEnemies 时重建。
   std::vector<std::pair<int, cocos2d::Sprite*>> enemy_hits_;
   int pending_enemy_ = kNoEnemy;  // 触摸开始命中的敌人，结束时结算
+
+  // 受击动画：被打的敌人 id -> 受击前血量比例。OnEvent 记录，RebuildEnemies 消费后清空。
+  std::map<int, float> enemy_hit_prev_ratio_;
 
   int selected_card_ = kNoCard;
   uint32_t last_seq_ = 0;

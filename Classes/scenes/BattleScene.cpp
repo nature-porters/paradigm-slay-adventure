@@ -330,6 +330,7 @@ void BattleScene::RebuildHand(const BattleViewData& data) {
 
 void BattleScene::RebuildEnemies(const BattleViewData& data) {
   if (enemy_layer_ == nullptr) {
+    enemy_hit_prev_ratio_.clear();
     return;
   }
   enemy_layer_->removeAllChildren();
@@ -344,6 +345,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
   }
   const int count = static_cast<int>(alive.size());
   if (count == 0) {
+    enemy_hit_prev_ratio_.clear();
     return;
   }
 
@@ -352,6 +354,11 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
 
   for (int i = 0; i < count; ++i) {
     const EnemyViewData& enemy = *alive[i];
+
+    // 本帧是否被打，以及被打前的血量比例（供血条掉血动画使用）。
+    const bool hit = enemy_hit_prev_ratio_.count(enemy.enemy_id) > 0;
+    const float prev_ratio =
+        hit ? enemy_hit_prev_ratio_[enemy.enemy_id] : -1.0f;
 
     // 敌人横向居中排布在屏幕右侧，与玩家立绘同一水平基线。
     // 立绘较宽时允许轻微重叠（类似 StS）；当前遭遇最多 2 名敌人。
@@ -396,7 +403,13 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
             0.0f, bar_bg->getContentSize().height * 0.5f));
         const float ratio = std::max(
             0.0f, std::min(1.0f, static_cast<float>(enemy.hp) / enemy.max_hp));
-        bar_fill->setScaleX(ratio);
+        if (hit) {
+          // 受击：血条从受击前比例平滑掉到当前比例。
+          bar_fill->setScaleX(prev_ratio);
+          bar_fill->runAction(cocos2d::ScaleTo::create(0.25f, ratio, 1.0f));
+        } else {
+          bar_fill->setScaleX(ratio);
+        }
         bar_bg->addChild(bar_fill);
       }
     }
@@ -440,8 +453,25 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     intent_label->setPosition(cocos2d::Vec2(intent_x, kEnemyIntentY));
     unit->addChild(intent_label);
 
+    // 受击动画：立绘红色闪一下 + 左右晃动（和玩家 PlayHit 一致）。
+    if (hit) {
+      auto* flash = cocos2d::Sequence::create(
+          cocos2d::TintTo::create(0.06f, 255, 80, 80),
+          cocos2d::TintTo::create(0.10f, 255, 255, 255),
+          nullptr);
+      auto* shake = cocos2d::Sequence::create(
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(6.0f, 0.0f)),
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(-12.0f, 0.0f)),
+          cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(6.0f, 0.0f)),
+          nullptr);
+      portrait->runAction(cocos2d::Spawn::create(flash, shake, nullptr));
+    }
+
     // 命中测试由 BuildLayout 里挂在 enemy_layer_ 上的单一监听器统一处理。
   }
+
+  // 受击动画已经消费完，清空标记。
+  enemy_hit_prev_ratio_.clear();
 }
 
 const Card* BattleScene::SelectedCardDef() const {
@@ -488,9 +518,11 @@ void BattleScene::OnSelfClicked() {
   }
   // 对自己生效的牌（self / none / single_ally / all_allies）：
   // 点自己的立绘即出牌，target_player 填本地玩家。
-  driver_->SubmitPlayCard(selected_card_, kNoEnemy, local_player_);
+  // 先把选牌清掉再提交：SubmitPlayCard 内部会触发 OnStateChanged → Refresh，
+  // 这里不再重复 Refresh，否则会把刚建的受击动画节点立即销毁。
+  const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
-  Refresh();
+  driver_->SubmitPlayCard(card_instance_id, kNoEnemy, local_player_);
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
@@ -507,9 +539,11 @@ void BattleScene::OnEnemyClicked(int enemy_id) {
       def->target_type() != TargetType::kAllEnemies) {
     return;
   }
-  driver_->SubmitPlayCard(selected_card_, enemy_id, kNoPlayer);
+  // 先把选牌清掉再提交：SubmitPlayCard 内部会触发 OnStateChanged → Refresh，
+  // 这里不再重复 Refresh，否则会把刚建的受击动画节点立即销毁。
+  const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
-  Refresh();
+  driver_->SubmitPlayCard(card_instance_id, enemy_id, kNoPlayer);
 }
 
 void BattleScene::OnEndTurnClicked() {
@@ -531,6 +565,25 @@ void BattleScene::OnBack() {
 void BattleScene::OnEvent(const BattleEvent& event) {
   if (!event.text.empty()) {
     AppendLog(event.text);
+  }
+
+  // 敌人受击：记录被打前血量比例，RebuildEnemies 重建时据此播放掉血动画。
+  // 注意：事件回调发生在 PublishState 之前，driver_->state() 此刻还是受击前的快照。
+  if (event.kind == EventKind::kDamageDealt && event.target_enemy != kNoEnemy) {
+    float prev_ratio = 1.0f;
+    if (driver_ != nullptr) {
+      const GameState& state = driver_->state();
+      for (const auto& enemy : state.enemies) {
+        if (enemy.enemy_id == event.target_enemy) {
+          prev_ratio = enemy.max_hp > 0
+                           ? static_cast<float>(enemy.hp) /
+                                 static_cast<float>(enemy.max_hp)
+                           : 1.0f;
+          break;
+        }
+      }
+    }
+    enemy_hit_prev_ratio_[event.target_enemy] = prev_ratio;
   }
 
   if (character_ == nullptr) {
