@@ -172,6 +172,12 @@ namespace ccg {
         return cards_;
     }
 
+    const RelicManager&
+        GameContext::relics() const
+    {
+        return relics_;
+    }
+
     RunManager& GameContext::run()
     {
         return run_manager_;

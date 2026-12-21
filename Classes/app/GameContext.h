@@ -35,6 +35,9 @@ namespace ccg {
         // 获取卡牌数据库
         const CardManager& cards() const;
 
+        // 获取遗物数据库（按 id 查 RelicDef 的名称/描述，UI 展示用）
+        const RelicManager& relics() const;
+
         // 获取当前冒险管理器
         RunManager& run();
 
