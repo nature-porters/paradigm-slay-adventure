@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
@@ -130,6 +130,29 @@ foreach(net_test
   set_target_properties(${net_test} PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
   add_test(NAME ${net_test} COMMAND ${net_test}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+endforeach()
+
+# -----------------------------------------------------------------------------
+# C 的冒险/内容测试 + JSON 冒烟 + 网络战斗集成测试 + HP 继承测试
+# -----------------------------------------------------------------------------
+foreach(c_test
+    json_smoke_test
+    map_smoke
+    reward_smoke
+    event_relic_smoke
+    content_smoke
+    run_smoke
+    network_battle_test
+    hp_carry_test)
+  add_executable(${c_test} tests/${c_test}.cpp)
+  target_link_libraries(${c_test} PRIVATE game_logic)
+  target_include_directories(${c_test} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Classes
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+  set_target_properties(${c_test} PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME ${c_test} COMMAND ${c_test}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
 
