@@ -36,51 +36,49 @@
     ]
   },
   {
-    "id": "miner",
-    "name": "矿工",
-    "max_hp": 24,
+    "id": "jaw_worm",
+    "name": "颚虫",
+    "max_hp": 45,
     "rules": [
       {
         "when": { "kind": "round_at_least", "value": 3 },
-        "intent": { "kind": "defend", "block": 8, "label": "架起矿车" }
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "撕咬" }
       },
       {
         "when": { "kind": "always" },
-        "intent": { "kind": "attack", "damage": 5, "hits": 1, "label": "镐击" }
+        "intent": { "kind": "attack", "damage": 8, "hits": 1, "label": "撞击" }
       }
     ]
   },
   {
-    "id": "forge_sentry",
-    "name": "熔炉卫兵",
+    "id": "gremlin_nob",
+    "name": "大块头地精",
     "max_hp": 55,
     "rules": [
       {
         "when": { "kind": "hp_below_pct", "value": 40 },
-        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "过载" }
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "狂暴猛击" }
       },
       {
         "when": { "kind": "always" },
-        "intent": { "kind": "attack", "damage": 9, "hits": 1, "label": "灼热劈砍" }
+        "intent": { "kind": "attack", "damage": 9, "hits": 1, "label": "重锤" }
       }
     ]
   },
   {
-    "id": "forge_guardian",
-    "name": "熔炉守卫",
+    "id": "slime_boss",
+    "name": "史莱姆首领",
     "max_hp": 90,
     "rules": [
       {
         "when": { "kind": "hp_below_pct", "value": 50 },
-        "intent": {
-          "kind": "attack", "damage": 12, "hits": 1, "label": "熔火重锤"
-        }
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "重压" }
       },
       {
         "when": { "kind": "always" },
         "intent": {
           "kind": "attack_defend", "damage": 8, "hits": 1, "block": 6,
-          "label": "铁壁冲撞"
+          "label": "黏液护体"
         }
       }
     ]
