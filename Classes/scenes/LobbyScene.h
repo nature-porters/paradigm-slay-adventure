@@ -50,6 +50,9 @@ namespace ccg {
 
         // 准备与开始按钮
         cocos2d::MenuItemImage* ready_item_ = nullptr;
+        cocos2d::Label* ready_label_ = nullptr;
+        cocos2d::Label* ironwall_name_ = nullptr;
+        cocos2d::Label* poisonblade_name_ = nullptr;
         cocos2d::MenuItemImage* start_item_ = nullptr;
 
         // 联机模式切换

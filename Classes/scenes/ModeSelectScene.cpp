@@ -1,4 +1,4 @@
-#include "scenes/ModeSelectScene.h"
+﻿#include "scenes/ModeSelectScene.h"
 #include "scenes/SceneManager.h"
 
 #include <algorithm>
@@ -49,7 +49,7 @@ cocos2d::MenuItemImage* MakeImageButton(
         }
 
         auto* title = cocos2d::Label::createWithSystemFont(
-            "SELECT MODE", "Arial", 48
+            "模 式 选 择", "Microsoft YaHei", 48
         );
         title->setColor(cocos2d::Color3B(231, 213, 173));
         title->setPosition(centerX, origin.y + size.height * 0.72f);
