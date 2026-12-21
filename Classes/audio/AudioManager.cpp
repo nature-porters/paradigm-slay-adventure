@@ -1,0 +1,123 @@
+#include "audio/AudioManager.h"
+
+#include "cocos2d.h"
+#include "audio/include/SimpleAudioEngine.h"
+
+namespace ccg {
+
+namespace {
+constexpr const char* kMusicEnabledKey = "audio_music_enabled";
+constexpr const char* kSfxEnabledKey = "audio_sfx_enabled";
+constexpr float kMusicVolume = 0.35f;
+constexpr float kSfxVolume = 0.65f;
+}  // namespace
+
+AudioManager& AudioManager::Get() {
+  static AudioManager instance;
+  return instance;
+}
+
+AudioManager::AudioManager() {
+  auto* defaults = cocos2d::UserDefault::getInstance();
+  music_enabled_ = defaults->getBoolForKey(kMusicEnabledKey, true);
+  sfx_enabled_ = defaults->getBoolForKey(kSfxEnabledKey, true);
+}
+
+void AudioManager::PlayMenuMusic() {
+  PlayMusic("audio/bgm/menu.wav");
+}
+
+void AudioManager::PlayBattleMusic() {
+  PlayMusic("audio/bgm/battle.wav");
+}
+
+void AudioManager::PlayMusic(const std::string& path) {
+  if (!music_enabled_) {
+    return;
+  }
+  auto* files = cocos2d::FileUtils::getInstance();
+  if (!files->isFileExist(path)) {
+    return;
+  }
+
+  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
+  if (current_music_ == path && engine->isBackgroundMusicPlaying()) {
+    return;
+  }
+
+  engine->playBackgroundMusic(path.c_str(), true);
+  engine->setBackgroundMusicVolume(kMusicVolume);
+  current_music_ = path;
+}
+
+void AudioManager::StopMusic() {
+  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
+  engine->stopBackgroundMusic();
+  current_music_.clear();
+}
+
+void AudioManager::PauseMusic() {
+  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
+  engine->pauseBackgroundMusic();
+}
+
+void AudioManager::ResumeMusic() {
+  if (!music_enabled_) {
+    return;
+  }
+  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
+  engine->resumeBackgroundMusic();
+}
+
+void AudioManager::PlaySfx(const std::string& path) {
+  if (!sfx_enabled_) {
+    return;
+  }
+  auto* files = cocos2d::FileUtils::getInstance();
+  if (!files->isFileExist(path)) {
+    return;
+  }
+  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
+  engine->playEffect(path.c_str());
+  engine->setEffectsVolume(kSfxVolume);
+}
+
+void AudioManager::PlayCard() {
+  PlaySfx("audio/sfx/card.wav");
+}
+
+void AudioManager::PlayHit() {
+  PlaySfx("audio/sfx/hit.wav");
+}
+
+void AudioManager::PlayBlock() {
+  PlaySfx("audio/sfx/block.wav");
+}
+
+void AudioManager::PlayVictory() {
+  PlaySfx("audio/sfx/victory.wav");
+}
+
+void AudioManager::PlayDefeat() {
+  PlaySfx("audio/sfx/defeat.wav");
+}
+
+void AudioManager::SetMusicEnabled(bool enabled) {
+  music_enabled_ = enabled;
+  cocos2d::UserDefault::getInstance()->setBoolForKey(kMusicEnabledKey, enabled);
+  if (!enabled) {
+    StopMusic();
+  }
+}
+
+void AudioManager::SetSfxEnabled(bool enabled) {
+  sfx_enabled_ = enabled;
+  cocos2d::UserDefault::getInstance()->setBoolForKey(kSfxEnabledKey, enabled);
+}
+
+void AudioManager::Shutdown() {
+  StopMusic();
+  CocosDenshion::SimpleAudioEngine::end();
+}
+
+}  // namespace ccg

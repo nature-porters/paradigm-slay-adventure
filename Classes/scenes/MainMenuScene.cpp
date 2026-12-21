@@ -1,5 +1,6 @@
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "scenes/SceneManager.h"
 
 #include <algorithm>
@@ -59,6 +60,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
         fallback->setPosition(origin);
         addChild(fallback, -3);
         AddCoverBackground(this, "images/menu/bg_menu.png", size, origin);
+        AudioManager::Get().PlayMenuMusic();
 
         // 压一层暗色，保证按钮和文字在背景上清晰。
         auto* shade = cocos2d::LayerColor::create(
@@ -198,8 +200,43 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             }
         );
 
+        auto* musicLabel = cocos2d::Label::createWithSystemFont(
+            std::string("音乐：") +
+                (AudioManager::Get().music_enabled() ? "开" : "关"),
+            "Microsoft YaHei", 26
+        );
+        auto* musicItem = cocos2d::MenuItemLabel::create(
+            musicLabel,
+            [musicLabel](cocos2d::Ref*) {
+                auto& audio = AudioManager::Get();
+                audio.SetMusicEnabled(!audio.music_enabled());
+                musicLabel->setString(
+                    std::string("音乐：") +
+                    (audio.music_enabled() ? "开" : "关"));
+                if (audio.music_enabled()) {
+                    audio.PlayMenuMusic();
+                }
+            }
+        );
+
+        auto* sfxLabel = cocos2d::Label::createWithSystemFont(
+            std::string("音效：") +
+                (AudioManager::Get().sfx_enabled() ? "开" : "关"),
+            "Microsoft YaHei", 26
+        );
+        auto* sfxItem = cocos2d::MenuItemLabel::create(
+            sfxLabel,
+            [sfxLabel](cocos2d::Ref*) {
+                auto& audio = AudioManager::Get();
+                audio.SetSfxEnabled(!audio.sfx_enabled());
+                sfxLabel->setString(
+                    std::string("音效：") +
+                    (audio.sfx_enabled() ? "开" : "关"));
+            }
+        );
+
         auto* menu = cocos2d::Menu::create(
-            statsItem, closeItem, nullptr
+            statsItem, musicItem, sfxItem, closeItem, nullptr
         );
 
         menu->alignItemsVerticallyWithPadding(28.0f);

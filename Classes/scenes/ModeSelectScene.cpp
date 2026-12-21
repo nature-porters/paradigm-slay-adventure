@@ -1,5 +1,6 @@
 #include "scenes/ModeSelectScene.h"
 #include "scenes/SceneManager.h"
+#include "audio/AudioManager.h"
 
 #include <algorithm>
 
@@ -35,6 +36,7 @@ cocos2d::MenuItemImage* MakeImageButton(
         );
         fallback->setPosition(origin);
         addChild(fallback, -2);
+        AudioManager::Get().PlayMenuMusic();
 
         if (auto* bg = cocos2d::Sprite::create("images/menu/bg_menu.png")) {
             const auto img = bg->getContentSize();

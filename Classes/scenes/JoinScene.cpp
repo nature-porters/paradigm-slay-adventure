@@ -1,6 +1,7 @@
 #include "scenes/JoinScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 
 #include <string>
 #include <cstdint>
@@ -28,6 +29,7 @@ MenuItemImage* MakeImageButton(const std::string& path,
             return false;
         }
 
+        AudioManager::Get().PlayMenuMusic();
         const auto size =
             Director::getInstance()->getVisibleSize();
 

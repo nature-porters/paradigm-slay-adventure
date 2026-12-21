@@ -41,6 +41,7 @@ file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/app/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/scenes/")
 list(FILTER GAME_SOURCES EXCLUDE REGEX "/ui/")
+list(FILTER GAME_SOURCES EXCLUDE REGEX "/audio/")
 
 if (GAME_SOURCES)
   add_library(game_logic STATIC ${GAME_SOURCES} )
@@ -144,7 +145,8 @@ foreach(c_test
     content_smoke
     run_smoke
     network_battle_test
-    hp_carry_test)
+    hp_carry_test
+    save_load_test)
   add_executable(${c_test} tests/${c_test}.cpp)
   target_link_libraries(${c_test} PRIVATE game_logic)
   target_include_directories(${c_test} PRIVATE
@@ -186,6 +188,7 @@ if(COCOS2DX_ROOT)
     file(GLOB_RECURSE SCENE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Classes/scenes/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Classes/ui/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes/audio/*.cpp"
   )
 
   # 逻辑层（不含 ui/）编成 game_logic 静态库；界面文件依赖引擎，跟 exe 一起编。
@@ -205,6 +208,7 @@ if(COCOS2DX_ROOT)
 
   target_include_directories(paradigm-slay-adventure PRIVATE
     Classes
+    "${COCOS2DX_ROOT_PATH}/cocos"
     "${COCOS2DX_ROOT_PATH}/cocos/audio/include"
   )
 
