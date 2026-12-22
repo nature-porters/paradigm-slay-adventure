@@ -4,6 +4,7 @@
 #include "scenes/SceneManager.h"
 
 #include <algorithm>
+#include <functional>
 #include <string>
 
 namespace ccg {
@@ -38,6 +39,95 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
   }
   return item;
 }
+
+// 设置页用的横向音量滑杆：点击/拖动轨道即可调节 0..1。
+class VolumeSlider : public cocos2d::Node {
+ public:
+  static VolumeSlider* Create(
+      float value, const std::function<void(float)>& on_change) {
+    auto* node = new (std::nothrow) VolumeSlider();
+    if (node != nullptr && node->initWithValue(value, on_change)) {
+      node->autorelease();
+      return node;
+    }
+    CC_SAFE_DELETE(node);
+    return nullptr;
+  }
+
+ private:
+  static constexpr float kWidth = 320.0f;
+
+  bool initWithValue(float value,
+                     const std::function<void(float)>& on_change) {
+    if (!cocos2d::Node::init()) {
+      return false;
+    }
+    on_change_ = on_change;
+    setContentSize(cocos2d::Size(kWidth, 40.0f));
+    setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+
+    track_ = cocos2d::LayerColor::create(
+        cocos2d::Color4B(80, 90, 105, 255), kWidth, 8.0f);
+    track_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    addChild(track_);
+
+    fill_ = cocos2d::LayerColor::create(
+        cocos2d::Color4B(230, 180, 80, 255), kWidth * value, 8.0f);
+    fill_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    addChild(fill_);
+
+    thumb_ = cocos2d::Sprite::create("images/battle/energy_orb.png");
+    if (thumb_ != nullptr) {
+      thumb_->setScale(0.35f);
+    } else {
+      thumb_ = cocos2d::LayerColor::create(
+          cocos2d::Color4B(255, 240, 200, 255), 20.0f, 20.0f);
+    }
+    thumb_->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+    addChild(thumb_);
+    SetValue(value);
+
+    auto* listener = cocos2d::EventListenerTouchOneByOne::create();
+    listener->setSwallowTouches(true);
+    listener->onTouchBegan = [this](cocos2d::Touch* touch,
+                                    cocos2d::Event*) {
+      UpdateFromTouch(touch);
+      return true;
+    };
+    listener->onTouchMoved = [this](cocos2d::Touch* touch,
+                                    cocos2d::Event*) {
+      UpdateFromTouch(touch);
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, this);
+    return true;
+  }
+
+  void SetValue(float value) {
+    value_ = std::max(0.0f, std::min(1.0f, value));
+    if (fill_ != nullptr) {
+      fill_->setContentSize(cocos2d::Size(kWidth * value_, 8.0f));
+    }
+    if (thumb_ != nullptr) {
+      thumb_->setPosition(
+          cocos2d::Vec2(-kWidth * 0.5f + kWidth * value_, 0.0f));
+    }
+  }
+
+  void UpdateFromTouch(cocos2d::Touch* touch) {
+    const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
+    const float value = (p.x + kWidth * 0.5f) / kWidth;
+    SetValue(value);
+    if (on_change_) {
+      on_change_(value_);
+    }
+  }
+
+  cocos2d::LayerColor* track_ = nullptr;
+  cocos2d::LayerColor* fill_ = nullptr;
+  cocos2d::Node* thumb_ = nullptr;
+  std::function<void(float)> on_change_;
+  float value_ = 0.0f;
+};
 
 }  // namespace
 
@@ -167,7 +257,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             "设置", "Microsoft YaHei", 32
         );
         title->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f)
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.74f)
         );
         layer->addChild(title);
 
@@ -200,49 +290,70 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             }
         );
 
-        auto* musicLabel = cocos2d::Label::createWithSystemFont(
-            std::string("音乐：") +
-                (AudioManager::Get().music_enabled() ? "开" : "关"),
-            "Microsoft YaHei", 26
+        auto* musicTitle = cocos2d::Label::createWithSystemFont(
+            "音乐音量", "Microsoft YaHei", 26
         );
-        auto* musicItem = cocos2d::MenuItemLabel::create(
-            musicLabel,
-            [musicLabel](cocos2d::Ref*) {
-                auto& audio = AudioManager::Get();
-                audio.SetMusicEnabled(!audio.music_enabled());
-                musicLabel->setString(
-                    std::string("音乐：") +
-                    (audio.music_enabled() ? "开" : "关"));
-                if (audio.music_enabled()) {
-                    audio.PlayMenuMusic();
-                }
-            }
-        );
+        musicTitle->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f - 220.0f, size.height * 0.64f));
+        layer->addChild(musicTitle);
 
-        auto* sfxLabel = cocos2d::Label::createWithSystemFont(
-            std::string("音效：") +
-                (AudioManager::Get().sfx_enabled() ? "开" : "关"),
+        auto* musicPercent = cocos2d::Label::createWithSystemFont(
+            std::to_string(static_cast<int>(
+                AudioManager::Get().music_volume() * 100.0f)) + "%",
             "Microsoft YaHei", 26
         );
-        auto* sfxItem = cocos2d::MenuItemLabel::create(
-            sfxLabel,
-            [sfxLabel](cocos2d::Ref*) {
-                auto& audio = AudioManager::Get();
-                audio.SetSfxEnabled(!audio.sfx_enabled());
-                sfxLabel->setString(
-                    std::string("音效：") +
-                    (audio.sfx_enabled() ? "开" : "关"));
-            }
+        musicPercent->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f + 220.0f, size.height * 0.64f));
+        layer->addChild(musicPercent);
+
+        if (auto* musicSlider = VolumeSlider::Create(
+                AudioManager::Get().music_volume(),
+                [musicPercent](float value) {
+                    AudioManager::Get().SetMusicVolume(value);
+                    musicPercent->setString(
+                        std::to_string(static_cast<int>(value * 100.0f)) + "%");
+                })) {
+            musicSlider->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * 0.57f));
+            layer->addChild(musicSlider);
+        }
+
+        auto* sfxTitle = cocos2d::Label::createWithSystemFont(
+            "音效音量", "Microsoft YaHei", 26
         );
+        sfxTitle->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f - 220.0f, size.height * 0.48f));
+        layer->addChild(sfxTitle);
+
+        auto* sfxPercent = cocos2d::Label::createWithSystemFont(
+            std::to_string(static_cast<int>(
+                AudioManager::Get().sfx_volume() * 100.0f)) + "%",
+            "Microsoft YaHei", 26
+        );
+        sfxPercent->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f + 220.0f, size.height * 0.48f));
+        layer->addChild(sfxPercent);
+
+        if (auto* sfxSlider = VolumeSlider::Create(
+                AudioManager::Get().sfx_volume(),
+                [sfxPercent](float value) {
+                    AudioManager::Get().SetSfxVolume(value);
+                    sfxPercent->setString(
+                        std::to_string(static_cast<int>(value * 100.0f)) + "%");
+                })) {
+            sfxSlider->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * 0.41f));
+            layer->addChild(sfxSlider);
+        }
 
         auto* menu = cocos2d::Menu::create(
-            statsItem, musicItem, sfxItem, closeItem, nullptr
+            statsItem, closeItem, nullptr
         );
 
         menu->alignItemsVerticallyWithPadding(28.0f);
 
         menu->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.42f)
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.26f)
         );
 
         layer->addChild(menu);

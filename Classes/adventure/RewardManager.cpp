@@ -31,7 +31,13 @@ std::vector<CardDefId> RewardManager::RollCardChoices(const RunState& run,
                                                       int count) {
   Rng rng(run.seed + run.floor);
 
-  std::vector<CardDefId> pool = card_pool_;
+  std::vector<CardDefId> pool;
+  for (const auto& card : card_pool_) {
+    // 只出现本角色卡池里、还没加入当前牌组的牌。
+    if (std::find(run.deck.begin(), run.deck.end(), card) == run.deck.end()) {
+      pool.push_back(card);
+    }
+  }
   rng.Shuffle(pool);  // 洗牌后取前 count 个，天然不重复
 
   if (count < 0) count = 0;

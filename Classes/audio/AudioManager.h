@@ -24,8 +24,12 @@ class AudioManager {
 
   void SetMusicEnabled(bool enabled);
   void SetSfxEnabled(bool enabled);
+  void SetMusicVolume(float volume);
+  void SetSfxVolume(float volume);
   bool music_enabled() const { return music_enabled_; }
   bool sfx_enabled() const { return sfx_enabled_; }
+  float music_volume() const { return music_volume_; }
+  float sfx_volume() const { return sfx_volume_; }
 
   void Shutdown();
 
@@ -38,6 +42,8 @@ class AudioManager {
   std::string current_music_;
   bool music_enabled_ = true;
   bool sfx_enabled_ = true;
+  float music_volume_ = 0.35f;
+  float sfx_volume_ = 0.65f;
 };
 
 }  // namespace ccg
