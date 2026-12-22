@@ -4,6 +4,7 @@
 #include <string>
 
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "scenes/SceneManager.h"
 
 namespace ccg {
@@ -51,6 +52,7 @@ std::string CurrentCharacterId() {
             return false;
         }
 
+        AudioManager::Get().StopMusic();
         auto* director = cocos2d::Director::getInstance();
         const auto size = director->getVisibleSize();
         const auto origin = director->getVisibleOrigin();

@@ -2,6 +2,7 @@
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
 #include "network/RelayConfig.h"
+#include "audio/AudioManager.h"
 
 #include <string>
 #include <cstdint>
@@ -39,6 +40,7 @@ namespace ccg {
             return false;
         }
 
+        AudioManager::Get().PlayMenuMusic();
         const auto size =
             Director::getInstance()->getVisibleSize();
 

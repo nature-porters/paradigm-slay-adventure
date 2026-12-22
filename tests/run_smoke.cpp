@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // RunManager 冒烟测试（C 部分）。
 //
 // 编译（在仓库根目录执行）：
@@ -14,6 +14,7 @@
 // 注意：下面的 CharacterDatabase 实现是【测试专用】的最小桩，
 // 因为 B 的 Character.cpp 还没提供。等 B 补上后，删掉这段即可。
 // =============================================================================
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -88,6 +89,18 @@ int main() {
     r.RestHeal(1000);
     check(r.run().hp == r.run().max_hp, "回血不超过上限");
     check(r.RestRemoveCard("strike"), "删牌成功");
+
+    // 奖励只能出本角色卡池里、还没加入牌组的牌。
+    const auto choices = r.RollCardChoices(10);
+    check(std::find(choices.begin(), choices.end(), "heavy_blow") ==
+              choices.end(),
+          "奖励不出现已加入牌组的 heavy_blow");
+    check(std::find(choices.begin(), choices.end(), "poison_needle") ==
+              choices.end(),
+          "奖励不出现其他角色的 poison_needle");
+    check(std::find(choices.begin(), choices.end(), "iron_wall") !=
+              choices.end(),
+          "奖励仍可出现未拥有的 iron_wall");
   }
 
   // 5. 存档 / 读档
