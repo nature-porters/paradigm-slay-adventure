@@ -537,19 +537,29 @@ void RefreshCharacterCardVisual(
         std::string error;
         bool success = false;
 
-        if (relay_mode_) {
+        switch (connection_mode_) {
+        case ConnectionMode::kLan:
+            success = manager.CreateLanRoom(
+                "Host",
+                &error
+            );
+            break;
+
+        case ConnectionMode::kDirect:
+            success = manager.CreateRoom(
+                "Host",
+                &error
+            );
+            break;
+
+        case ConnectionMode::kRelay:
             success = manager.CreateRelayRoom(
                 relay_config::kServerIp,
                 relay_config::kServerPort,
                 "Host",
                 &error
             );
-        }
-        else {
-            success = manager.CreateRoom(
-                "Host",
-                &error
-            );
+            break;
         }
 
         if (!success) {
@@ -574,7 +584,19 @@ void RefreshCharacterCardVisual(
 
         manager.CloseRoom();
 
-        relay_mode_ = !relay_mode_;
+        switch (connection_mode_) {
+        case ConnectionMode::kLan:
+            connection_mode_ = ConnectionMode::kDirect;
+            break;
+
+        case ConnectionMode::kDirect:
+            connection_mode_ = ConnectionMode::kRelay;
+            break;
+
+        case ConnectionMode::kRelay:
+            connection_mode_ = ConnectionMode::kLan;
+            break;
+        }
 
         RefreshRoomInfo();
         RefreshButtons();
@@ -590,11 +612,19 @@ void RefreshCharacterCardVisual(
         mode_item_->setVisible(!inRoom);
         mode_item_->setEnabled(!inRoom);
 
-        mode_label_->setString(
-            relay_mode_
-            ? "切换至 IP 直连模式"
-            : "切换至房间号联机模式"
-        );
+        switch (connection_mode_) {
+        case ConnectionMode::kLan:
+            mode_label_->setString("高级选项：IP 直连");
+            break;
+
+        case ConnectionMode::kDirect:
+            mode_label_->setString("高级选项：房间号联机");
+            break;
+
+        case ConnectionMode::kRelay:
+            mode_label_->setString("返回局域网联机");
+            break;
+        }
     }
 
     void LobbyScene::OnJoinRoom()
@@ -725,16 +755,17 @@ void RefreshCharacterCardVisual(
             room_label_->setString(text);
         }
         else {
+            std::string text = "房间号：" + room.code;
 
-            std::string text = "IP 直连模式";
+            text += manager.IsHost()
+                ? "    |    房主"
+                : "    |    队员";
 
-            if (manager.IsHost()) {
-                text += "    端口：";
+            if (manager.IsHost() &&
+                connection_mode_ == ConnectionMode::kDirect) {
+
+                text += "    |    端口：";
                 text += std::to_string(manager.LocalPort());
-                text += "    |    房主";
-            }
-            else {
-                text += "    |    队员";
             }
 
             room_label_->setString(text);
@@ -868,18 +899,36 @@ void RefreshCharacterCardVisual(
         }
         else if (room.players.empty()) {
 
-            status_label_->setString(
-                relay_mode_
-                ? "当前模式：房间号联机"
-                : "当前模式：IP 直连"
-            );
+            switch (connection_mode_) {
+            case ConnectionMode::kLan:
+                status_label_->setString(
+                    "局域网联机 · 自动发现附近房间"
+                );
+                break;
+
+            case ConnectionMode::kDirect:
+                status_label_->setString(
+                    "当前模式：IP 直连"
+                );
+                break;
+
+            case ConnectionMode::kRelay:
+                status_label_->setString(
+                    "当前模式：房间号联机"
+                );
+                break;
+            }
         }
+
         else if (room.players.size() < 2) {
 
             status_label_->setString(
-                "正在等待另一位玩家加入……"
+                manager.IsLanHosting()
+                ? "房间已开放，好友可通过局域网搜索加入"
+                : "正在等待另一位玩家加入……"
             );
         }
+
         else if (allReady) {
 
             status_label_->setString(

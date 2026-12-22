@@ -1,4 +1,4 @@
-#include "AppDelegate.h"
+﻿#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "audio/AudioManager.h"
 #include "scenes/MainMenuScene.h"
@@ -157,6 +157,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kReward);
                 } else {
                     ccg::ResultScene::SetCharacter(run.run().character);
+                    ccg::ResultScene::SetCoop(false);
                     ccg::ResultScene::SetVictory(
                         result == ccg::BattleResult::kVictory);
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kResult);
@@ -210,9 +211,15 @@ bool AppDelegate::applicationDidFinishLaunching()
                                 break;
                             }
                         }
+                        ccg::ResultScene::SetCoop(true);
                         ccg::ResultScene::SetVictory(
                             result == ccg::BattleResult::kVictory);
-                        manager.CloseRoom();
+
+                        // 客机收到最终战斗结果后才关闭连接。
+                        // 房主保留网络线程，确保最终消息能够送达。
+                        if (!manager.IsHost()) {
+                            manager.CloseRoom();
+                        }
 
                         ccg::SceneManager::Get().GoTo(
                             ccg::SceneId::kResult

@@ -1,7 +1,6 @@
-#pragma once
+﻿#pragma once
 
 #include <string>
-
 #include "cocos2d.h"
 
 namespace ccg {
@@ -10,17 +9,23 @@ namespace ccg {
     public:
         CREATE_FUNC(ResultScene);
 
-        // 进场景前设置本局结果和角色；单机和联机共用。
         static void SetVictory(bool victory);
         static void SetCharacter(const std::string& character);
+
+        // 设置是否为联机结算
+        static void SetCoop(bool coop);
 
         bool init() override;
 
     private:
         static bool victory_;
         static std::string character_;
+        static bool coop_;
+
+        cocos2d::MenuItem* back_item_ = nullptr;
 
         void OnBack();
+        void update(float dt) override;
     };
 
-}  // namespace ccg
+} // namespace ccg

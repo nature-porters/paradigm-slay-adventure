@@ -59,8 +59,16 @@ namespace ccg {
         cocos2d::MenuItemLabel* mode_item_ = nullptr;
         cocos2d::Label* mode_label_ = nullptr;
 
-        // 默认使用房间号中继模式
-        bool relay_mode_ = true;
+        // 联机模式
+        enum class ConnectionMode
+        {
+            kLan,
+            kDirect,
+            kRelay
+        };
+
+        // 默认使用局域网自动发现
+        ConnectionMode connection_mode_ = ConnectionMode::kLan;
     };
 
 } // namespace ccg

@@ -1,4 +1,4 @@
-#include "scenes/ResultScene.h"
+﻿#include "scenes/ResultScene.h"
 
 #include <algorithm>
 #include <string>
@@ -35,6 +35,13 @@ std::string CurrentCharacterId() {
 
     bool ResultScene::victory_ = false;
     std::string ResultScene::character_;
+
+    bool ResultScene::coop_ = false;
+
+    void ResultScene::SetCoop(bool coop)
+    {
+        coop_ = coop;
+    }
 
     void ResultScene::SetVictory(bool victory)
     {
@@ -91,7 +98,8 @@ std::string CurrentCharacterId() {
         const std::string button_path = victory_
             ? "images/result/btn_back_map_victory.png"
             : "images/result/btn_back_map_defeat.png";
-        if (cocos2d::FileUtils::getInstance()->isFileExist(button_path)) {
+        if (!coop_ &&
+            cocos2d::FileUtils::getInstance()->isFileExist(button_path)) {
             backItem = cocos2d::MenuItemImage::create(
                 button_path,
                 button_path,
@@ -121,13 +129,63 @@ std::string CurrentCharacterId() {
         );
         addChild(menu, 2);
 
+        back_item_ = backItem;
+
+        if (coop_) {
+            scheduleUpdate();
+            update(0.0f);
+        }
+
         return true;
     }
 
     void ResultScene::OnBack()
     {
-        // 按需求返回地图界面。
+        if (coop_) {
+            auto& room = GameContext::Get().room();
+
+            // 等待客机接收结算结果并关闭连接
+            if (room.IsHost() && room.IsConnected()) {
+                return;
+            }
+
+            unscheduleUpdate();
+            room.CloseRoom();
+
+            coop_ = false;
+
+            SceneManager::Get().GoTo(SceneId::kMainMenu);
+            return;
+        }
+
+        // 保留单人模式原有逻辑
         SceneManager::Get().GoTo(SceneId::kMap);
+    }
+
+    void ResultScene::update(float dt)
+    {
+        (void)dt;
+
+        if (!coop_) {
+            return;
+        }
+
+        auto& room = GameContext::Get().room();
+
+        room.Tick();
+
+        const bool waiting =
+            room.IsHost() && room.IsConnected();
+
+        if (back_item_ != nullptr) {
+            back_item_->setEnabled(!waiting);
+            back_item_->setOpacity(waiting ? 120 : 255);
+        }
+
+        if (!waiting) {
+            room.CloseRoom();
+            unscheduleUpdate();
+        }
     }
 
 }  // namespace ccg

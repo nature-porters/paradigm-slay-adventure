@@ -1529,7 +1529,6 @@ namespace ccg
     {
         // 只有已经加入房间的客机才能接收战斗快照。
         if (is_host_ ||
-            !network_.connected() ||
             !FindPlayer(local_player_) ||
             room_.phase == RoomPhase::kClosed ||
             state.seq < last_seq_)
