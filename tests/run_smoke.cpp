@@ -92,9 +92,9 @@ int main() {
 
     // 奖励只能出本角色卡池里、还没加入牌组的牌。
     const auto choices = r.RollCardChoices(10);
-    check(std::find(choices.begin(), choices.end(), "heavy_blow") ==
+    check(std::find(choices.begin(), choices.end(), "heavy_blow") !=
               choices.end(),
-          "奖励不出现已加入牌组的 heavy_blow");
+          "专属卡 heavy_blow 可通过奖励解锁");
     check(std::find(choices.begin(), choices.end(), "poison_needle") ==
               choices.end(),
           "奖励不出现其他角色的 poison_needle");

@@ -18,6 +18,7 @@
 #include "cards/Card.h"
 #include "ui/CardView.h"
 #include "ui/CharacterView.h"
+#include "ui/CocosGUI.h"
 #include "battle/LocalBattleDriver.h"
 
 namespace ccg {
@@ -155,11 +156,6 @@ void BattleScene::BuildLayout() {
   hud_->setPosition(cocos2d::Vec2(40.0f, visible.height - 40.0f));
   addChild(hud_, 10);
 
-  combo_label_ = MakeLabel("本回合出牌 0", kSmallSize, kAccentColor);
-  combo_label_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-  combo_label_->setPosition(cocos2d::Vec2(80.0f, 70.0f));
-  addChild(combo_label_, 10);
-
   // 三个分层节点：玩家、敌人、手牌，刷新时只清自己那层。
   player_layer_ = cocos2d::Node::create();
   addChild(player_layer_, 2);
@@ -251,6 +247,22 @@ void BattleScene::BuildLayout() {
   hand_layer_->setPosition(
       cocos2d::Vec2(visible.width * 0.5f, 110.0f));
 
+  // 手牌堆/弃牌堆按钮（左侧，点击打开牌堆蒙版）。
+  draw_pile_label_ = MakeLabel("手牌堆 0", kSmallSize, kAccentColor);
+  auto* draw_pile_item = cocos2d::MenuItemLabel::create(
+      draw_pile_label_, [this](cocos2d::Ref*) { OnDrawPileClicked(); });
+  draw_pile_item->setPosition(cocos2d::Vec2(60.0f, 250.0f));
+
+  discard_pile_label_ = MakeLabel("弃牌堆 0", kSmallSize, kAccentColor);
+  auto* discard_pile_item = cocos2d::MenuItemLabel::create(
+      discard_pile_label_, [this](cocos2d::Ref*) { OnDiscardPileClicked(); });
+  discard_pile_item->setPosition(cocos2d::Vec2(60.0f, 200.0f));
+
+  auto* pile_menu = cocos2d::Menu::create(
+      draw_pile_item, discard_pile_item, nullptr);
+  pile_menu->setPosition(cocos2d::Vec2::ZERO);
+  addChild(pile_menu, 6);
+
   // 结束回合按钮（右下）：使用 images/battle/btn_end_turn.png 图片按钮。
   end_turn_item_ = cocos2d::MenuItemImage::create(
       "images/battle/btn_end_turn.png",
@@ -294,6 +306,21 @@ void BattleScene::Refresh() {
 
   RebuildEnemies(data);
   RebuildHand(data);
+
+  for (const auto& player : data.players) {
+    if (player.player_id != local_player_) {
+      continue;
+    }
+    if (draw_pile_label_ != nullptr) {
+      draw_pile_label_->setString(
+          "手牌堆 " + std::to_string(player.draw_count));
+    }
+    if (discard_pile_label_ != nullptr) {
+      discard_pile_label_->setString(
+          "弃牌堆 " + std::to_string(player.discard_count));
+    }
+    break;
+  }
 
   if (end_turn_item_ != nullptr) {
     end_turn_item_->setEnabled(driver_->CanAct());
@@ -583,20 +610,150 @@ void BattleScene::OnBack() {
   cocos2d::Director::getInstance()->popScene();
 }
 
+void BattleScene::OnDrawPileClicked() {
+  ShowPileOverlay(true);
+}
+
+void BattleScene::OnDiscardPileClicked() {
+  ShowPileOverlay(false);
+}
+
+void BattleScene::ClosePileOverlay() {
+  if (pile_overlay_ != nullptr) {
+    pile_overlay_->removeFromParent();
+    pile_overlay_ = nullptr;
+  }
+}
+
+void BattleScene::ShowPileOverlay(bool draw_pile) {
+  if (driver_ == nullptr) {
+    return;
+  }
+  ClosePileOverlay();
+
+  const GameState& state = driver_->state();
+  const PlayerSnapshot* local = nullptr;
+  for (const auto& player : state.players) {
+    if (player.player_id == local_player_) {
+      local = &player;
+      break;
+    }
+  }
+  if (local == nullptr) {
+    return;
+  }
+
+  const auto& cards = draw_pile ? local->draw_pile : local->discard_pile;
+  const cocos2d::Size visible =
+      cocos2d::Director::getInstance()->getVisibleSize();
+  const cocos2d::Vec2 origin =
+      cocos2d::Director::getInstance()->getVisibleOrigin();
+
+  // 深灰色半透明蒙版，下层战斗界面仍隐约可见。
+  auto* overlay = cocos2d::LayerColor::create(
+      cocos2d::Color4B(30, 30, 30, 200), visible.width, visible.height);
+  overlay->setPosition(origin);
+  addChild(overlay, 100);
+  pile_overlay_ = overlay;
+
+  auto* title = MakeLabel(
+      draw_pile ? "手牌堆" : "弃牌堆", 32, kAccentColor);
+  title->setPosition(cocos2d::Vec2(
+      origin.x + visible.width * 0.5f,
+      origin.y + visible.height - 50.0f));
+  overlay->addChild(title);
+
+  auto* close_label = MakeLabel("关闭", kBodySize, kTextColor);
+  auto* close_item = cocos2d::MenuItemLabel::create(
+      close_label, [this](cocos2d::Ref*) { ClosePileOverlay(); });
+  auto* close_menu = cocos2d::Menu::create(close_item, nullptr);
+  close_menu->setPosition(cocos2d::Vec2(
+      origin.x + visible.width - 80.0f,
+      origin.y + visible.height - 50.0f));
+  overlay->addChild(close_menu, 2);
+
+  // 卡牌列表：竖直滚动。
+  const float scroll_w = visible.width - 160.0f;
+  const float scroll_h = visible.height - 170.0f;
+  auto* scroll = cocos2d::ui::ScrollView::create();
+  scroll->setContentSize(cocos2d::Size(scroll_w, scroll_h));
+  scroll->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+  scroll->setPosition(cocos2d::Vec2(origin.x + 80.0f, origin.y + 60.0f));
+  scroll->setDirection(cocos2d::ui::ScrollView::Direction::VERTICAL);
+  scroll->setBounceEnabled(true);
+  scroll->setScrollBarEnabled(true);
+  scroll->setScrollBarAutoHideEnabled(true);
+  overlay->addChild(scroll, 1);
+
+  const float card_w = 150.0f;
+  const float card_h = 200.0f;
+  const float gap = 20.0f;
+  const float margin = 20.0f;
+  const int columns = 5;
+  const int count = static_cast<int>(cards.size());
+  const int rows = std::max(1, (count + columns - 1) / columns);
+  const float content_h =
+      margin * 2.0f + rows * card_h + (rows - 1) * gap;
+  const float inner_h = std::max(scroll_h, content_h);
+  scroll->setInnerContainerSize(cocos2d::Size(scroll_w, inner_h));
+
+  auto* inner = scroll->getInnerContainer();
+  if (count == 0) {
+    auto* empty = MakeLabel("牌堆为空", kBodySize, kTextColor);
+    empty->setPosition(cocos2d::Vec2(scroll_w * 0.5f, scroll_h * 0.5f));
+    inner->addChild(empty);
+  } else {
+    const float row_width = columns * card_w + (columns - 1) * gap;
+    const float start_x =
+        (scroll_w - row_width) * 0.5f + card_w * 0.5f;
+    const auto& card_defs = GameContext::Get().cards();
+
+    for (int i = 0; i < count; ++i) {
+      const int row = i / columns;
+      const int col = i % columns;
+      const float x = start_x + col * (card_w + gap);
+      const float y =
+          inner_h - margin - row * (card_h + gap) - card_h * 0.5f;
+
+      const CardDefId& def_id = cards[i].def_id;
+      const Card* def = card_defs.GetPrototype(def_id);
+      auto* card = cocos2d::Sprite::create("cards/art/" + def_id + ".png");
+      if (card != nullptr) {
+        const auto s = card->getContentSize();
+        if (s.width > 0.0f && s.height > 0.0f) {
+          card->setScale(card_w / s.width);
+        }
+        card->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(card);
+      } else {
+        auto* placeholder = cocos2d::LayerColor::create(
+            cocos2d::Color4B(60, 60, 60, 255), card_w, card_h);
+        placeholder->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(placeholder);
+        auto* name = MakeLabel(
+            def != nullptr ? def->name() : def_id, 14, kTextColor);
+        name->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(name);
+      }
+    }
+  }
+
+  // 蒙版拦截下层点击；子节点（滚动列表、关闭按钮）优先接收触摸。
+  auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+  swallow->setSwallowTouches(true);
+  swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+    return true;
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(swallow, overlay);
+}
+
 void BattleScene::OnEvent(const BattleEvent& event) {
   if (!event.text.empty()) {
     AppendLog(event.text);
   }
 
-  if (event.kind == EventKind::kRoundStarted) {
-    cards_played_this_turn_ = 0;
-    UpdateComboLabel();
-  }
-
   if (event.kind == EventKind::kCardPlayed &&
       event.source_player == local_player_) {
-    ++cards_played_this_turn_;
-    UpdateComboLabel();
     AudioManager::Get().PlayCard();
   }
 
@@ -730,13 +887,6 @@ void BattleScene::SpawnFloatingText(const std::string& text,
       cocos2d::Spawn::create(move, fade, nullptr),
       cocos2d::RemoveSelf::create(), nullptr));
   addChild(label, 30);
-}
-
-void BattleScene::UpdateComboLabel() {
-  if (combo_label_ != nullptr) {
-    combo_label_->setString("本回合出牌 " +
-                            std::to_string(cards_played_this_turn_));
-  }
 }
 
 void BattleScene::AppendLog(const std::string& text) {

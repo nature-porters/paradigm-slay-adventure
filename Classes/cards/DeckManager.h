@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/cards/DeckManager.h
 // 模块：cards（牌堆）
 // 所有者：B
@@ -68,6 +68,9 @@ class DeckManager {
   bool FindInHand(int instance_id, CardInstance* out) const;
 
   const std::vector<CardInstance>& hand() const { return hand_; }
+  // 抽牌堆/弃牌堆内容（只读），供战斗界面展示牌堆内容。
+  const std::vector<CardInstance>& draw_pile() const { return draw_; }
+  const std::vector<CardInstance>& discard_pile() const { return discard_; }
   int draw_count() const { return static_cast<int>(draw_.size()); }
   int discard_count() const { return static_cast<int>(discard_.size()); }
   int exhaust_count() const { return static_cast<int>(exhaust_.size()); }

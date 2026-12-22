@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/battle/GameState.h
 // 模块：battle（战斗状态快照）
 // 所有者：A
@@ -70,13 +70,16 @@ struct PlayerSnapshot {
   int energy = 0;
   int max_energy = 0;
 
-  std::vector<CardSnapshot> hand;  // 只有手牌内容，牌堆只给数量
+  std::vector<CardSnapshot> hand;  // 手牌内容
 
-  // 三个牌堆只传数量：客机不需要知道抽牌堆里具体是什么，
-  // 传具体内容既浪费带宽，也容易让客户端"偷看"。
+  // 牌堆数量，兼容旧界面和网络协议。
   int draw_count = 0;
   int discard_count = 0;
   int exhaust_count = 0;
+
+  // 抽牌堆/弃牌堆内容，用于点击“手牌堆/弃牌堆”按钮时展示卡牌素材。
+  std::vector<CardSnapshot> draw_pile;
+  std::vector<CardSnapshot> discard_pile;
 
   std::vector<RelicSnapshot> relics;
   std::vector<StatusSnapshot> statuses;
