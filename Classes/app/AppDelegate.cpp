@@ -433,7 +433,7 @@ bool AppDelegate::applicationDidFinishLaunching()
 
             // 1. 战斗期间持续处理网络消息
             scene->schedule(
-                [scene](float) {
+                [scene, result_elapsed = 0.0f](float dt) mutable {
                     auto& manager =
                         ccg::GameContext::Get().room();
 
@@ -444,6 +444,14 @@ bool AppDelegate::applicationDidFinishLaunching()
                     // 优先处理正常战斗结算
                     if (result != ccg::BattleResult::kNone)
                     {
+                        // Allow final combat animations to finish
+                        // while keeping network synchronization active.
+                        result_elapsed += dt;
+
+                        if (result_elapsed < 1.2f) {
+                            return;
+                        }
+
                         scene->unschedule("coop_network_tick");
 
                         // 玩家确认结算后关闭房间，再进结算场景。

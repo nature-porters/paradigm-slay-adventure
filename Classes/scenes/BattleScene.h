@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/scenes/BattleScene.h
 // 所有者：A
 //
@@ -28,12 +28,14 @@ namespace ccg {
 class BattleHud;
 class CharacterView;
 class Card;
+class CoopBattleView;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
  public:
   static BattleScene* Create(IBattleDriver* driver, int local_player);
 
   bool init() override;
+  void onExit() override;
   void update(float dt) override;
 
   // 从 driver_->state() 重新生成界面。
@@ -79,6 +81,9 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
 
   BattleHud* hud_ = nullptr;
   CharacterView* character_ = nullptr;
+
+  // D: Co-op battle presentation.
+  CoopBattleView* coop_view_ = nullptr;
   cocos2d::Node* player_layer_ = nullptr;
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;

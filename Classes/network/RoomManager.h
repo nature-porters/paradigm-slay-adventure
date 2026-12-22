@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 #include <memory>
+#include <functional>
+#include "battle/BattleLog.h"
 
 #include "battle/GameState.h"
 #include "battle/BattleManager.h"
@@ -162,6 +164,15 @@ namespace ccg
 
         bool CanStartGame() const;
 
+        // ---- 联机战斗事件回调 ----
+
+        using BattleEventHandler =
+            std::function<void(const BattleEvent&)>;
+
+        void SetBattleEventHandler(BattleEventHandler handler);
+
+        void ClearBattleEventHandler();
+
         // ---- IBattleDriver ----
 
         void SubmitPlayCard(
@@ -265,6 +276,12 @@ namespace ccg
 
         void BroadcastState();
 
+        // 广播房主产生的真实战斗事件。
+        void BroadcastBattleEvent(const BattleEvent& event);
+
+        // 将战斗事件交给本地战斗界面。
+        void DispatchBattleEvent(const BattleEvent& event);
+
         void BroadcastGameOver(
             BattleResult result
         );
@@ -308,6 +325,10 @@ namespace ccg
 
         int local_player_ = 0;
         uint32_t last_seq_ = 0;
+
+        // 战斗事件回调及独立的事件序号。
+        BattleEventHandler battle_event_handler_;
+        uint32_t last_event_seq_ = 0;
 
         std::string last_error_;
 

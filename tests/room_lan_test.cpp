@@ -1,4 +1,5 @@
-﻿
+﻿#include <vector>
+#include "network/BattleEventCodec.h"
 #include <chrono>
 #include <functional>
 #include <iostream>
@@ -108,6 +109,50 @@ bool SameBattleState(
 {
     return GameStateCodec::Encode(host.state()) ==
         GameStateCodec::Encode(client.state());
+}
+
+bool SameBattleEvents(
+    const std::vector<BattleEvent>& host_events,
+    const std::vector<BattleEvent>& client_events)
+{
+    if (host_events.size() != client_events.size())
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < host_events.size(); ++i)
+    {
+        if (BattleEventCodec::Encode(host_events[i]) !=
+            BattleEventCodec::Encode(client_events[i]))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool StrictlyIncreasingEvents(
+    const std::vector<BattleEvent>& events)
+{
+    if (events.empty())
+    {
+        return false;
+    }
+
+    uint32_t previous = 0;
+
+    for (const auto& event : events)
+    {
+        if (event.seq <= previous)
+        {
+            return false;
+        }
+
+        previous = event.seq;
+    }
+
+    return true;
 }
 
 bool TryPlayOneCard(RoomManager& manager)
@@ -556,6 +601,22 @@ int main()
         "Battle room phase synchronized"
     );
 
+    // Record authoritative battle events on both peers.
+    std::vector<BattleEvent> host_events;
+    std::vector<BattleEvent> client_events;
+
+    host.SetBattleEventHandler(
+        [&](const BattleEvent& event)
+        {
+            host_events.push_back(event);
+        });
+
+    client.SetBattleEventHandler(
+        [&](const BattleEvent& event)
+        {
+            client_events.push_back(event);
+        });
+
     // 13.7 房主出牌
     uint32_t before_host_play = host.state().seq;
 
@@ -573,6 +634,20 @@ int main()
         "Host card result synchronized"
     );
 
+    Check(
+        !host_events.empty(),
+        "Host generates battle events"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return !client_events.empty() &&
+                    SameBattleEvents(host_events, client_events);
+            }),
+        "Host card events synchronized"
+    );
+
     // 13.8 非当前玩家不能行动
     Check(
         host.CanAct() && !client.CanAct(),
@@ -581,12 +656,27 @@ int main()
 
     uint32_t before_invalid = host.state().seq;
 
+    const size_t host_events_before_invalid =
+        host_events.size();
+
+    const size_t client_events_before_invalid =
+        client_events.size();
+
     client.SubmitEndTurn();
 
     Check(
         client.LastError() == "当前不能结束回合" &&
         host.state().seq == before_invalid,
         "Client cannot end host turn"
+    );
+
+    host.Tick();
+    client.Tick();
+
+    Check(
+        host_events.size() == host_events_before_invalid &&
+        client_events.size() == client_events_before_invalid,
+        "Invalid turn action generates no battle events"
     );
 
     // 13.9 房主结束回合
@@ -605,6 +695,9 @@ int main()
     // 13.9.1 客机真实出牌
     uint32_t before_client_play = client.state().seq;
 
+    const size_t events_before_client_play =
+        host_events.size();
+
     Check(
         TryClientPlayOneCard(host, client),
         "Client plays a real card"
@@ -614,6 +707,20 @@ int main()
         host.state().seq > before_client_play &&
         SameBattleState(host, client),
         "Client card result synchronized"
+    );
+
+    Check(
+        host_events.size() > events_before_client_play,
+        "Client action generates authoritative events"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return SameBattleEvents(
+                    host_events, client_events);
+            }),
+        "Client card events synchronized"
     );
 
     // 13.10 客机结束回合
@@ -702,6 +809,56 @@ int main()
         "Final battle result synchronized"
     );
 
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return SameBattleEvents(
+                    host_events, client_events);
+            }),
+        "Complete battle event streams synchronized"
+    );
+
+    Check(
+        StrictlyIncreasingEvents(host_events),
+        "Host event sequences strictly increasing"
+    );
+
+    Check(
+        StrictlyIncreasingEvents(client_events),
+        "Client event sequences strictly increasing"
+    );
+
+    bool has_damage_event = false;
+    bool has_battle_end_event = false;
+
+    for (const auto& event : host_events)
+    {
+        if (event.kind == EventKind::kDamageDealt)
+        {
+            has_damage_event = true;
+        }
+
+        if (event.kind == EventKind::kBattleEnded)
+        {
+            has_battle_end_event = true;
+        }
+    }
+
+    Check(
+        has_damage_event,
+        "Battle stream contains damage events"
+    );
+
+    Check(
+        has_battle_end_event,
+        "Battle stream contains final battle event"
+    );
+
+    const size_t final_event_count = host_events.size();
+
+    std::cout << "Synchronized battle events: "
+        << final_event_count << '\n';
+
     // 13.14 战斗结束后双方均不能继续操作
     Check(
         !host.CanAct() && !client.CanAct(),
@@ -723,6 +880,16 @@ int main()
         SameBattleState(host, client),
         "Finished battle state remains unchanged"
     );
+
+    Check(
+        host_events.size() == final_event_count &&
+        client_events.size() == final_event_count,
+        "Finished battle generates no additional events"
+    );
+
+    // Release callbacks before leaving the battle.
+    host.ClearBattleEventHandler();
+    client.ClearBattleEventHandler();
 
     std::cout << "Battle result: "
         << static_cast<int>(host.state().result)

@@ -1,6 +1,8 @@
 ﻿
 #include "network/RoomManager.h"
 #include "network/GameStateCodec.h"
+#include "network/BattleEventCodec.h"
+#include <utility>
 #include "adventure/ContentDatabase.h"
 #include "adventure/RelicManager.h"
 #include "cards/Character.h"
@@ -210,6 +212,9 @@ namespace ccg
 
     void RoomManager::ResetRoom()
     {
+        ClearBattleEventHandler();
+        last_event_seq_ = 0;
+
         // 停止局域网发现并释放 UDP 资源。
         lan_discovery_.Stop();
 
@@ -1075,6 +1080,7 @@ namespace ccg
         // 5. 重置战斗状态
         state_ = GameState{};
         last_seq_ = 0;
+        last_event_seq_ = 0;
         last_error_.clear();
 
         // 6. 进入战斗阶段
@@ -1430,6 +1436,33 @@ namespace ccg
             case MessageType::kPong:
                 break;
 
+            case MessageType::kBattleEvent:
+            {
+                if (room_.phase != RoomPhase::kInBattle)
+                {
+                    break;
+                }
+
+                BattleEvent event;
+                std::string error;
+
+                if (!BattleEventCodec::Decode(
+                    msg.payload, &event, &error))
+                {
+                    last_error_ = error;
+                    break;
+                }
+
+                if (event.seq != msg.seq)
+                {
+                    last_error_ = "战斗事件序号不一致";
+                    break;
+                }
+
+                DispatchBattleEvent(event);
+                break;
+            }
+
             case MessageType::kGameState:
             {
                 GameState snapshot;
@@ -1745,12 +1778,64 @@ namespace ccg
 // IBattleObserver
 // ============================================================
 
+    void RoomManager::SetBattleEventHandler(
+        BattleEventHandler handler)
+    {
+        battle_event_handler_ = std::move(handler);
+    }
+
+    void RoomManager::ClearBattleEventHandler()
+    {
+        battle_event_handler_ = nullptr;
+    }
+
+    void RoomManager::DispatchBattleEvent(
+        const BattleEvent& event)
+    {
+        // 防止同一个事件被重复播放。
+        if (event.seq <= last_event_seq_)
+        {
+            return;
+        }
+
+        last_event_seq_ = event.seq;
+
+        if (battle_event_handler_)
+        {
+            battle_event_handler_(event);
+        }
+    }
+
+    void RoomManager::BroadcastBattleEvent(
+        const BattleEvent& event)
+    {
+        if (!is_host_ || !network_.connected())
+        {
+            return;
+        }
+
+        Message msg;
+        msg.type = MessageType::kBattleEvent;
+        msg.seq = event.seq;
+        msg.payload = BattleEventCodec::Encode(event);
+
+        network_.Send(msg);
+    }
+
     void RoomManager::OnEvent(
         const BattleEvent& event)
     {
-        // 当前联机版本通过完整战斗快照同步状态。
-        // 暂不单独发送动画事件。
-        (void)event;
+        if (!is_host_ ||
+            room_.phase != RoomPhase::kInBattle)
+        {
+            return;
+        }
+
+        // 向客机发送权威战斗事件。
+        BroadcastBattleEvent(event);
+
+        // 房主本地也接收相同的事件。
+        DispatchBattleEvent(event);
     }
 
     void RoomManager::OnStateChanged(

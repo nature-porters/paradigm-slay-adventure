@@ -39,6 +39,7 @@ enum class MessageType {
   kError,            // S->C 错误 {message}
   kPing,             // 双向心跳
   kPong,             // 双向心跳回应
+  kBattleEvent,      // S->C 权威战斗事件，用于动画和音效同步
 };
 
 // 大厅里显示的一名玩家。

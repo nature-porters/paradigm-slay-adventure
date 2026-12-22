@@ -230,6 +230,20 @@ set_target_properties(room_lan_test PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
+# Battle event serialization tests
+add_executable(battle_event_codec_test
+    tests/battle_event_codec_test.cpp
+)
+
+target_link_libraries(battle_event_codec_test
+    PRIVATE game_logic
+)
+
+add_test(
+    NAME battle_event_codec_test
+    COMMAND battle_event_codec_test
+)
+
 # -----------------------------------------------------------------------------
 # Cocos2d-x game application
 # -----------------------------------------------------------------------------
