@@ -63,8 +63,7 @@ namespace ccg {
         enum class ConnectionMode
         {
             kLan,
-            kDirect,
-            kRelay
+            kDirect
         };
 
         // 默认使用局域网自动发现

@@ -92,25 +92,6 @@ namespace ccg
             return lan_discovery_.LastError();
         }
 
-
-
-        // ---- 中继服务器房间接口 ----
-
-        bool CreateRelayRoom(
-            const std::string& server_ip,
-            uint16_t server_port,
-            const std::string& nickname,
-            std::string* error
-        );
-
-        bool JoinRelayRoom(
-            const std::string& server_ip,
-            uint16_t server_port,
-            const std::string& room_code,
-            const std::string& nickname,
-            std::string* error
-        );
-
         void CloseRoom();
         void Tick();
 
@@ -148,18 +129,6 @@ namespace ccg
         const std::string& LastError() const
         {
             return last_error_;
-        }
-
-        // 当前房间是否使用中继服务器。
-        bool IsRelayMode() const
-        {
-            return relay_mode_;
-        }
-
-        // 查询中继连接阶段，供大厅界面使用。
-        NetworkManager::RelayState GetRelayState() const
-        {
-            return network_.relay_state();
         }
 
         bool CanStartGame() const;
@@ -313,15 +282,6 @@ namespace ccg
 
         bool is_host_ = false;
         bool was_connected_ = false;
-
-        // ---- 中继房间状态 ----
-
-        bool relay_mode_ = false;
-
-        // 客机等待中继连接成功后发送加入请求。
-        bool relay_join_pending_ = false;
-
-        std::string relay_nickname_;
 
         int local_player_ = 0;
         uint32_t last_seq_ = 0;

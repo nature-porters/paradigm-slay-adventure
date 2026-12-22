@@ -21,8 +21,7 @@ namespace ccg {
         enum class ConnectionMode
         {
             kLan,
-            kDirect,
-            kRelay
+            kDirect
         };
 
         void OnJoin();
@@ -43,9 +42,6 @@ namespace ccg {
 
         void update(float dt) override;
 
-        // 房间号输入框
-        cocos2d::ui::EditBox* code_input_ = nullptr;
-
         // IP 直连输入框
         cocos2d::ui::EditBox* ip_input_ = nullptr;
         cocos2d::ui::EditBox* port_input_ = nullptr;
@@ -54,7 +50,6 @@ namespace ccg {
         cocos2d::ui::EditBox* nickname_input_ = nullptr;
 
         // 输入区域
-        cocos2d::Node* code_group_ = nullptr;
         cocos2d::Node* ip_group_ = nullptr;
         cocos2d::Node* port_group_ = nullptr;
 
