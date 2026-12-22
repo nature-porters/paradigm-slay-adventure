@@ -11,8 +11,6 @@ namespace ccg {
 
         static void SetVictory(bool victory);
         static void SetCharacter(const std::string& character);
-
-        // 设置是否为联机结算
         static void SetCoop(bool coop);
 
         bool init() override;
@@ -23,9 +21,17 @@ namespace ccg {
         static bool coop_;
 
         cocos2d::MenuItem* back_item_ = nullptr;
+        cocos2d::Label* sync_label_ = nullptr;
+        cocos2d::Label* back_label_ = nullptr;
+
+        float wait_elapsed_ = 0.0f;
+        bool waiting_finished_ = false;
+
+        static constexpr float kSyncTimeout = 10.0f;
 
         void OnBack();
         void update(float dt) override;
+        void FinishWaiting(bool timed_out);
     };
 
 } // namespace ccg
