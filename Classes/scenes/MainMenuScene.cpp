@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace ccg {
@@ -54,6 +55,15 @@ class VolumeSlider : public cocos2d::Node {
     return nullptr;
   }
 
+  // 设置页统一触摸监听会用这两个方法判断点中了哪条滑杆。
+  bool ContainsTouch(cocos2d::Touch* touch) const {
+    const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
+    return p.x >= -kWidth * 0.5f && p.x <= kWidth * 0.5f &&
+           p.y >= -20.0f && p.y <= 20.0f;
+  }
+
+  void SetFromTouch(cocos2d::Touch* touch) { UpdateFromTouch(touch); }
+
  private:
   static constexpr float kWidth = 320.0f;
 
@@ -86,19 +96,6 @@ class VolumeSlider : public cocos2d::Node {
     thumb_->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
     addChild(thumb_);
     SetValue(value);
-
-    auto* listener = cocos2d::EventListenerTouchOneByOne::create();
-    listener->setSwallowTouches(true);
-    listener->onTouchBegan = [this](cocos2d::Touch* touch,
-                                    cocos2d::Event*) {
-      UpdateFromTouch(touch);
-      return true;
-    };
-    listener->onTouchMoved = [this](cocos2d::Touch* touch,
-                                    cocos2d::Event*) {
-      UpdateFromTouch(touch);
-    };
-    _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, this);
     return true;
   }
 
@@ -306,16 +303,17 @@ class VolumeSlider : public cocos2d::Node {
             size.width * 0.5f + 220.0f, size.height * 0.64f));
         layer->addChild(musicPercent);
 
-        if (auto* musicSlider = VolumeSlider::Create(
-                AudioManager::Get().music_volume(),
-                [musicPercent](float value) {
-                    AudioManager::Get().SetMusicVolume(value);
-                    musicPercent->setString(
-                        std::to_string(static_cast<int>(value * 100.0f)) + "%");
-                })) {
+        VolumeSlider* musicSlider = VolumeSlider::Create(
+            AudioManager::Get().music_volume(),
+            [musicPercent](float value) {
+                AudioManager::Get().SetMusicVolume(value);
+                musicPercent->setString(
+                    std::to_string(static_cast<int>(value * 100.0f)) + "%");
+            });
+        if (musicSlider != nullptr) {
             musicSlider->setPosition(origin + cocos2d::Vec2(
                 size.width * 0.5f, size.height * 0.57f));
-            layer->addChild(musicSlider);
+            layer->addChild(musicSlider, 30);
         }
 
         auto* sfxTitle = cocos2d::Label::createWithSystemFont(
@@ -334,17 +332,57 @@ class VolumeSlider : public cocos2d::Node {
             size.width * 0.5f + 220.0f, size.height * 0.48f));
         layer->addChild(sfxPercent);
 
-        if (auto* sfxSlider = VolumeSlider::Create(
-                AudioManager::Get().sfx_volume(),
-                [sfxPercent](float value) {
-                    AudioManager::Get().SetSfxVolume(value);
-                    sfxPercent->setString(
-                        std::to_string(static_cast<int>(value * 100.0f)) + "%");
-                })) {
+        VolumeSlider* sfxSlider = VolumeSlider::Create(
+            AudioManager::Get().sfx_volume(),
+            [sfxPercent](float value) {
+                AudioManager::Get().SetSfxVolume(value);
+                sfxPercent->setString(
+                    std::to_string(static_cast<int>(value * 100.0f)) + "%");
+            });
+        if (sfxSlider != nullptr) {
             sfxSlider->setPosition(origin + cocos2d::Vec2(
                 size.width * 0.5f, size.height * 0.41f));
-            layer->addChild(sfxSlider);
+            layer->addChild(sfxSlider, 30);
         }
+
+        // 两条滑杆共用一个触摸监听：先判断落在哪条轨道，再更新哪条。
+        auto active_slider = std::make_shared<VolumeSlider*>(nullptr);
+        auto* slider_touch = cocos2d::EventListenerTouchOneByOne::create();
+        slider_touch->setSwallowTouches(true);
+        slider_touch->onTouchBegan =
+            [musicSlider, sfxSlider, active_slider](
+                cocos2d::Touch* touch, cocos2d::Event*) {
+                if (musicSlider != nullptr &&
+                    musicSlider->ContainsTouch(touch)) {
+                    *active_slider = musicSlider;
+                    musicSlider->SetFromTouch(touch);
+                    return true;
+                }
+                if (sfxSlider != nullptr && sfxSlider->ContainsTouch(touch)) {
+                    *active_slider = sfxSlider;
+                    sfxSlider->SetFromTouch(touch);
+                    return true;
+                }
+                return false;
+            };
+        slider_touch->onTouchMoved =
+            [active_slider](cocos2d::Touch* touch, cocos2d::Event*) {
+                if (*active_slider != nullptr) {
+                    (*active_slider)->SetFromTouch(touch);
+                }
+            };
+        slider_touch->onTouchEnded =
+            [active_slider](cocos2d::Touch*, cocos2d::Event*) {
+                *active_slider = nullptr;
+            };
+
+        // 透明全屏命中层：只处理两条滑杆，其他位置放行给菜单。
+        auto* slider_hit = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 0), size.width, size.height);
+        slider_hit->setPosition(origin);
+        layer->addChild(slider_hit, 25);
+        slider_hit->getEventDispatcher()->addEventListenerWithSceneGraphPriority(
+            slider_touch, slider_hit);
 
         auto* menu = cocos2d::Menu::create(
             statsItem, closeItem, nullptr
