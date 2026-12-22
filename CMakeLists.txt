@@ -193,6 +193,43 @@ set_target_properties(room_relay_test PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
+
+# D module: LAN discovery tests
+add_executable(lan_discovery_test
+    tests/lan_discovery_test.cpp
+)
+
+target_link_libraries(lan_discovery_test
+    PRIVATE game_logic
+)
+
+target_include_directories(lan_discovery_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party"
+)
+
+set_target_properties(lan_discovery_test PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
+# D module: LAN room integration tests
+add_executable(room_lan_test
+    tests/room_lan_test.cpp
+)
+
+target_link_libraries(room_lan_test PRIVATE
+    game_logic
+)
+
+target_include_directories(room_lan_test PRIVATE
+    Classes
+    third_party
+)
+
+set_target_properties(room_lan_test PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
 # -----------------------------------------------------------------------------
 # Cocos2d-x game application
 # -----------------------------------------------------------------------------

@@ -9,6 +9,7 @@
 #include "common/Interfaces.h"
 #include "network/Message.h"
 #include "network/NetworkManager.h"
+#include "network/LanDiscovery.h"
 
 namespace ccg
 {
@@ -49,6 +50,47 @@ namespace ccg
             const std::string& nickname,
             std::string* error
         );
+
+
+        // ---- 局域网自动发现接口 ----
+
+        bool CreateLanRoom(
+            const std::string& nickname,
+            std::string* error
+        );
+
+        bool StartLanSearch(
+            std::string* error = nullptr
+        );
+
+        void RefreshLanSearch();
+
+        void StopLanSearch();
+
+        std::vector<LanRoomInfo> GetLanRooms() const;
+
+        bool JoinLanRoom(
+            const LanRoomInfo& room,
+            const std::string& nickname,
+            std::string* error
+        );
+
+        bool IsLanHosting() const
+        {
+            return lan_discovery_.IsHosting();
+        }
+
+        bool IsLanSearching() const
+        {
+            return lan_discovery_.IsSearching();
+        }
+
+        std::string GetLanError() const
+        {
+            return lan_discovery_.LastError();
+        }
+
+
 
         // ---- 中继服务器房间接口 ----
 
@@ -245,6 +287,9 @@ namespace ccg
         // ---- 网络与房间数据 ----
 
         NetworkManager network_;
+
+        // 局域网房间发现与搜索。
+        LanDiscovery lan_discovery_;
 
         RoomInfo room_;
         GameState state_;

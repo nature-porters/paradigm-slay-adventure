@@ -193,6 +193,8 @@ namespace ccg
 
     RoomManager::~RoomManager()
     {
+        lan_discovery_.Stop();
+
         network_.SetDelegate(nullptr);
         network_.SetMessageHandler({});
         network_.Close();
@@ -208,6 +210,9 @@ namespace ccg
 
     void RoomManager::ResetRoom()
     {
+        // 停止局域网发现并释放 UDP 资源。
+        lan_discovery_.Stop();
+
         // 按照依赖顺序释放联机战斗资源
         battle_.reset();
         relics_.reset();
@@ -347,6 +352,125 @@ namespace ccg
 
         return true;
     }
+
+
+    // ============================================================
+    // 局域网自动发现
+    // ============================================================
+
+    bool RoomManager::CreateLanRoom(
+        const std::string& nickname,
+        std::string* error)
+    {
+        // 复用现有 TCP 房间创建逻辑。
+        if (!CreateRoom(nickname, error))
+        {
+            return false;
+        }
+
+        LanRoomInfo info;
+
+        info.room_code = room_.code;
+        info.host_name = nickname;
+        info.port = network_.local_port();
+        info.player_count = 1;
+        info.max_players = kMaxPlayers;
+
+        std::string discovery_error;
+
+        if (!lan_discovery_.StartHosting(
+            info, &discovery_error))
+        {
+            CloseRoom();
+
+            last_error_ =
+                "启动局域网房间失败: " + discovery_error;
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        last_error_.clear();
+
+        if (error)
+        {
+            error->clear();
+        }
+
+        return true;
+    }
+
+    bool RoomManager::StartLanSearch(
+        std::string* error)
+    {
+        // 搜索前必须退出当前房间。
+        if (room_.phase != RoomPhase::kClosed)
+        {
+            if (error)
+            {
+                *error = "请先退出当前房间";
+            }
+
+            return false;
+        }
+
+        return lan_discovery_.StartSearch(error);
+    }
+
+    void RoomManager::RefreshLanSearch()
+    {
+        lan_discovery_.Refresh();
+    }
+
+    void RoomManager::StopLanSearch()
+    {
+        if (lan_discovery_.IsSearching())
+        {
+            lan_discovery_.Stop();
+        }
+    }
+
+    std::vector<LanRoomInfo>
+        RoomManager::GetLanRooms() const
+    {
+        return lan_discovery_.GetRooms();
+    }
+
+    bool RoomManager::JoinLanRoom(
+        const LanRoomInfo& room,
+        const std::string& nickname,
+        std::string* error)
+    {
+        if (room.ip.empty() ||
+            room.port == 0 ||
+            room.player_count < 1 ||
+            room.max_players != kMaxPlayers ||
+            room.player_count >= room.max_players)
+        {
+            last_error_ = "该局域网房间不可加入";
+
+            if (error)
+            {
+                *error = last_error_;
+            }
+
+            return false;
+        }
+
+        // 保存目标信息，避免停止搜索后引用失效。
+        const std::string ip = room.ip;
+        const uint16_t port = room.port;
+
+        StopLanSearch();
+
+        // 自动使用发现的 IP 和 TCP 端口。
+        return JoinRoom(ip, port, nickname, error);
+    }
+
 
 
     // ============================================================
@@ -540,6 +664,16 @@ namespace ccg
             room_.phase != RoomPhase::kClosed)
         {
             OnError("网络连接已断开");
+        }
+
+        // TCP 连接建立后，停止对外发现。
+        // 满员、开始战斗或关闭房间时也停止监听。
+        if (lan_discovery_.IsHosting() &&
+            (connected ||
+                room_.phase != RoomPhase::kLobby ||
+                room_.players.size() >= kMaxPlayers))
+        {
+            lan_discovery_.Stop();
         }
 
         was_connected_ = connected;
@@ -931,6 +1065,9 @@ namespace ccg
             last_error_ = error;
             return;
         }
+
+        // 开始战斗后不再允许局域网发现。
+        lan_discovery_.Stop();
 
         // 4. 创建房主权威战斗管理器
         battle_ = std::make_unique<BattleManager>();
@@ -1486,6 +1623,9 @@ namespace ccg
         {
             return;
         }
+
+        // 房间断开连接，停止局域网发现。
+        lan_discovery_.Stop();
 
         // 取消尚未发送的加入请求。
         relay_join_pending_ = false;
