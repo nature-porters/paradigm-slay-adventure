@@ -144,13 +144,21 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
 
     auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 24);
     name->setTextColor(kNameColor);
-    name->setPosition(Vec2(0.0f, -52.0f));
+    name->setPosition(Vec2(0.0f, -48.0f));
     rnode->addChild(name);
+
+    // 遗物效果注释。
+    if (!relic->text.empty()) {
+      auto* desc = Label::createWithSystemFont(relic->text, kCjkFont, 18);
+      desc->setTextColor(Color4B(210, 215, 230, 255));
+      desc->setPosition(Vec2(0.0f, -80.0f));
+      rnode->addChild(desc);
+    }
 
     auto* price = Label::createWithSystemFont(
         std::to_string(relic->price) + " 金币", kCjkFont, 20);
     price->setTextColor(kGoldColor);
-    price->setPosition(Vec2(0.0f, -82.0f));
+    price->setPosition(Vec2(0.0f, -112.0f));
     rnode->addChild(price);
   }
 
