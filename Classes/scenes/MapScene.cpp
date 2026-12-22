@@ -5,12 +5,10 @@
 #include "ui/RelicView.h"
 
 #include <algorithm>
-#include <map>
 #include <string>
 
 #include "adventure/EventManager.h"   // EventOutcome
 #include "adventure/RelicManager.h"  // RelicDef（遗物名称/描述）
-#include "cards/Card.h"               // Card::name()，休息删牌时显示卡名
 
 namespace ccg {
 
@@ -170,6 +168,7 @@ namespace ccg {
             " / " + std::to_string(state.max_hp) +
             "\nEnergy: " + std::to_string(state.max_energy) +
             "\nFloor: " + std::to_string(state.floor) +
+            "\nGold: " + std::to_string(state.gold) +
             "\nCards: " + std::to_string(state.deck.size()) +
             "\nRelics: " + std::to_string(state.relics.size());
 
@@ -269,64 +268,21 @@ namespace ccg {
                     }
                 },
                 {
-                    "删牌",
+                    "进入商店",
                     [this]() {
-                        auto& ctx = GameContext::Get();
-                        if (ctx.run().run().deck.empty()) {
-                            // 牌组为空：保持休息选择弹层打开，玩家还能选回血。
-                            cocos2d::MessageBox(
-                                "牌组为空，无法删牌。",
-                                "休息"
-                            );
-                            return;
-                        }
-                        ShowRestCardPicker();
+                        OpenShop();
                     }
                 },
             }
         );
     }
 
-    void MapScene::ShowRestCardPicker()
+    void MapScene::OpenShop()
     {
-        auto& context = GameContext::Get();
-        const auto& deck = context.run().run().deck;
-
-        // 去重计数：同名卡合并显示 "名称 xN"。
-        std::map<CardDefId, int> counts;
-        for (const auto& id : deck) {
-            ++counts[id];
-        }
-
-        std::vector<std::pair<std::string, std::function<void()>>> choices;
-        choices.reserve(counts.size() + 1);
-
-        for (const auto& entry : counts) {
-            const CardDefId& id = entry.first;
-            const Card* def = context.cards().GetPrototype(id);
-            const std::string name = (def != nullptr) ? def->name() : id;
-            choices.push_back({
-                name + " x" + std::to_string(entry.second),
-                [this, id]() {
-                    auto& ctx = GameContext::Get();
-                    ctx.run().RestRemoveCard(id);
-                    ctx.SaveRun();
-                    CloseOverlay();
-                    RefreshMap();
-                    RefreshStatus();
-                }
-            });
-        }
-
-        choices.push_back({
-            "取消",
-            [this]() {
-                // 取消删牌：回到「回血/删牌」选择，而不是关闭弹层露出地图。
-                ShowRestChoice();
-            }
-        });
-
-        ShowChoiceOverlay("选择要删除的卡牌", choices);
+        // 保存进入休息节点的进度，再跳转商店场景。
+        auto& ctx = GameContext::Get();
+        ctx.SaveRun();
+        SceneManager::Get().GoTo(SceneId::kShop);
     }
 
     void MapScene::ResolveTreasureNode()

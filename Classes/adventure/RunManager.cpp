@@ -83,6 +83,7 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   run_.hp = def->max_hp;
   run_.max_hp = def->max_hp;
   run_.max_energy = def->max_energy;
+  run_.gold = kStartingGold;
   run_.deck = def->starting_deck;
   run_.relics = def->starting_relics;
   run_.map_id = kChapterId;
@@ -96,6 +97,9 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   rewards_.SetRelicPool(all_relics);
   // 非战斗节点（休息/宝箱/事件）也需要遗物池。
   events_.SetRelicPool(all_relics);
+  // 商店与奖励共用同一套卡池/遗物池。
+  shop_.SetCardPool(def->card_pool);
+  shop_.SetRelicPool(all_relics);
 
   return true;
 }
@@ -193,6 +197,18 @@ void RunManager::ApplyBattleResult(BattleResult result, int remaining_hp) {
   if (run_.hp > run_.max_hp) run_.hp = run_.max_hp;
 
   if (result == BattleResult::kVictory) {
+    // 战斗胜利掉落金币：普通 / 精英 / Boss 依次递增。
+    switch (current_node_type()) {
+      case NodeType::kElite:
+        run_.gold += kEliteGoldReward;
+        break;
+      case NodeType::kBoss:
+        run_.gold += kBossGoldReward;
+        break;
+      default:
+        run_.gold += kBattleGoldReward;
+        break;
+    }
     // 打赢 Boss 才算通关。
     if (current_node_type() == NodeType::kBoss) {
       run_.finished = true;
@@ -229,6 +245,18 @@ bool RunManager::RestRemoveCard(const CardDefId& card) {
   return rewards_.RemoveCard(&run_, card);
 }
 
+ShopStock RunManager::RollShopStock() {
+  return shop_.RollStock(run_);
+}
+
+bool RunManager::BuyShopCard(const CardDefId& card) {
+  return shop_.BuyCard(&run_, card);
+}
+
+bool RunManager::BuyShopRelic(const RelicDefId& relic) {
+  return shop_.BuyRelic(&run_, relic);
+}
+
 EventOutcome RunManager::ResolveRest(int choice) {
   return events_.ResolveRest(&run_, choice);
 }
@@ -248,6 +276,7 @@ bool RunManager::Save(const std::string& path) const {
   j["hp"] = run_.hp;
   j["max_hp"] = run_.max_hp;
   j["max_energy"] = run_.max_energy;
+  j["gold"] = run_.gold;
   j["deck"] = run_.deck;
   j["relics"] = run_.relics;
   j["map_id"] = run_.map_id;
@@ -280,6 +309,7 @@ bool RunManager::Load(const std::string& path) {
   run_.hp = j.value("hp", 1);
   run_.max_hp = j.value("max_hp", 1);
   run_.max_energy = j.value("max_energy", kBaseEnergy);
+  run_.gold = j.value("gold", kStartingGold);
   run_.deck = j.value("deck", std::vector<CardDefId>{});
   run_.relics = j.value("relics", std::vector<RelicDefId>{});
   run_.map_id = j.value("map_id", std::string{});
@@ -293,6 +323,20 @@ bool RunManager::Load(const std::string& path) {
   std::string content_err;
   if (!content_.Load(kEnemiesPath, kEncountersPath, &content_err)) {
     return false;
+  }
+
+  // 恢复奖励/事件/商店的候选池（与 StartNewRun 一致），否则“继续游戏”后
+  // 战后奖励、宝箱、商店都会抽不到东西。
+  const CharacterDef* def = characters_.Get(run_.character);
+  if (def != nullptr) {
+    rewards_.SetCardPool(def->card_pool);
+    shop_.SetCardPool(def->card_pool);
+  }
+  std::vector<RelicDefId> all_relics;
+  if (LoadRelicIds(kRelicsPath, &all_relics)) {
+    rewards_.SetRelicPool(all_relics);
+    events_.SetRelicPool(all_relics);
+    shop_.SetRelicPool(all_relics);
   }
 
   // 重新加载地图并恢复 visited 标记。

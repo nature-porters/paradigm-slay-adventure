@@ -14,6 +14,7 @@ namespace ccg {
         kMap,
         kBattle,
         kReward,
+        kShop,
         kResult,
         kLobby,
         kJoin,

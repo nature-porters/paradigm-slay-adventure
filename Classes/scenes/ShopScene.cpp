@@ -1,0 +1,117 @@
+// =============================================================================
+// 文件：Classes/scenes/ShopScene.cpp
+// 负责人：C
+//
+// 商店场景：从休息节点进入，随机刷新 3 张卡 + 1 件遗物，金币购买后回地图。
+// =============================================================================
+#include "scenes/ShopScene.h"
+
+#include <algorithm>
+#include <string>
+
+#include "adventure/RelicManager.h"  // RelicDef（遗物名称/描述）
+#include "app/GameContext.h"
+#include "scenes/SceneManager.h"
+#include "ui/ShopView.h"
+
+USING_NS_CC;
+
+namespace ccg {
+
+bool ShopScene::init() {
+  if (!Scene::init()) return false;
+
+  const Size size = Director::getInstance()->getVisibleSize();
+  const Vec2 origin = Director::getInstance()->getVisibleOrigin();
+  const float center_x = origin.x + size.width / 2.0f;
+
+  // 背景：深色底，标题「商店 SHOP」。素材后续可换。
+  auto* bg = LayerColor::create(Color4B(20, 28, 41, 255), size.width, size.height);
+  bg->setPosition(origin);
+  addChild(bg, -2);
+
+  auto* title = Label::createWithSystemFont("商店 SHOP", "Microsoft YaHei", 36);
+  title->setColor(Color3B(231, 213, 173));
+  title->setPosition(center_x, origin.y + size.height - 45.0f);
+  addChild(title, 1);
+
+  // 随机刷新商品（随机源 = seed + floor，同种子同节点一致）。
+  auto& run = GameContext::Get().run();
+  stock_ = run.RollShopStock();
+
+  view_ = ShopView::create();
+  view_->SetCardManager(&GameContext::Get().cards());
+  view_->setPosition(origin + Vec2(size.width / 2.0f, size.height / 2.0f));
+  view_->on_buy_card = [this](const CardDefId& card) { OnBuyCard(card); };
+  view_->on_buy_relic = [this]() { OnBuyRelic(); };
+  view_->on_leave = [this]() { OnLeave(); };
+  addChild(view_);
+
+  Refresh();
+  return true;
+}
+
+void ShopScene::OnBuyCard(const CardDefId& card) {
+  auto& ctx = GameContext::Get();
+  auto& run = ctx.run();
+
+  if (!run.BuyShopCard(card)) {
+    MessageBox("金币不足，无法购买。", "商店");
+    return;
+  }
+
+  // 已售出：从待售列表移除，刷新界面。
+  stock_.cards.erase(
+      std::remove(stock_.cards.begin(), stock_.cards.end(), card),
+      stock_.cards.end());
+  ctx.SaveRun();
+  Refresh();
+}
+
+void ShopScene::OnBuyRelic() {
+  auto& ctx = GameContext::Get();
+  auto& run = ctx.run();
+
+  if (stock_.relic.empty()) return;
+
+  const RelicDefId relic = stock_.relic;
+  if (!run.BuyShopRelic(relic)) {
+    MessageBox("金币不足，无法购买。", "商店");
+    return;
+  }
+
+  stock_.relic.clear();
+  ctx.SaveRun();
+  Refresh();
+}
+
+void ShopScene::OnLeave() {
+  GameContext::Get().SaveRun();
+  SceneManager::Get().GoTo(SceneId::kMap);
+}
+
+void ShopScene::Refresh() {
+  auto& ctx = GameContext::Get();
+  const int gold = ctx.run().run().gold;
+
+  std::vector<ShopCardEntry> cards;
+  cards.reserve(stock_.cards.size());
+  for (const auto& id : stock_.cards) {
+    cards.push_back({id, kShopCardPrice});
+  }
+
+  ShopRelicEntry relic;
+  const ShopRelicEntry* relic_ptr = nullptr;
+  if (!stock_.relic.empty()) {
+    const RelicDef* def = ctx.relics().Get(stock_.relic);
+    relic.id = stock_.relic;
+    relic.name = (def != nullptr) ? def->name : stock_.relic;
+    relic.text = (def != nullptr) ? def->text : "";
+    relic.price = kShopRelicPrice;
+    relic_ptr = &relic;
+  }
+
+  view_->Show(gold, cards, relic_ptr);
+}
+
+}  // namespace ccg

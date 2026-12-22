@@ -59,6 +59,16 @@ inline constexpr int kStartingHand = 5;    // 战斗开始的起手牌数
 inline constexpr int kBaseEnergy = 3;      // 默认每回合能量
 inline constexpr int kPoisonDecayPerTurn = 1;  // 中毒每回合结束衰减几层
 
+// 金币与商店。休息节点可进入商店，用金币购买卡牌/遗物。
+inline constexpr int kStartingGold = 100;     // 开局金币
+inline constexpr int kBattleGoldReward = 10;  // 普通战斗胜利掉落金币
+inline constexpr int kEliteGoldReward = 25;   // 精英战斗胜利掉落金币
+inline constexpr int kBossGoldReward = 50;    // Boss 战斗胜利掉落金币
+inline constexpr int kShopCardCount = 3;      // 商店每次刷新几张卡牌
+inline constexpr int kShopRelicCount = 1;     // 商店每次刷新几件遗物
+inline constexpr int kShopCardPrice = 30;     // 商店卡牌单价
+inline constexpr int kShopRelicPrice = 100;   // 商店遗物单价
+
 // -----------------------------------------------------------------------------
 // 三、战斗阶段
 //

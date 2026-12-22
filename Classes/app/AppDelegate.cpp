@@ -6,6 +6,7 @@
 #include "scenes/CharacterSelectScene.h"
 #include "scenes/MapScene.h"
 #include "scenes/RewardScene.h"
+#include "scenes/ShopScene.h"
 #include "scenes/ResultScene.h"
 #include "scenes/BattleScene.h"
 #include "scenes/LobbyScene.h"
@@ -297,6 +298,14 @@ bool AppDelegate::applicationDidFinishLaunching()
         ccg::SceneId::kReward,
         []() -> cocos2d::Scene* {
             return ccg::RewardScene::create();
+        }
+    );
+
+    // 注册商店场景（休息节点进入）
+    sceneManager.Register(
+        ccg::SceneId::kShop,
+        []() -> cocos2d::Scene* {
+            return ccg::ShopScene::create();
         }
     );
 

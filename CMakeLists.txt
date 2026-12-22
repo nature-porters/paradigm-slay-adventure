@@ -141,6 +141,7 @@ foreach(c_test
     map_smoke
     reward_smoke
     event_relic_smoke
+    shop_smoke
     content_smoke
     run_smoke
     network_battle_test

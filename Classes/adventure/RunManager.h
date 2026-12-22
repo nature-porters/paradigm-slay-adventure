@@ -22,6 +22,7 @@
 #include "adventure/EventManager.h"
 #include "adventure/MapManager.h"
 #include "adventure/RewardManager.h"
+#include "adventure/ShopManager.h"
 #include "battle/BattleManager.h"
 #include "common/Types.h"
 
@@ -36,6 +37,7 @@ struct RunState {
   int hp = 1;
   int max_hp = 1;
   int max_energy = kBaseEnergy;
+  int gold = 0;  // 金币：商店购买卡牌/遗物用
 
   std::vector<CardDefId> deck;     // 战后选牌会追加到这里
   std::vector<RelicDefId> relics;  // 已获得的遗物
@@ -94,6 +96,11 @@ class RunManager {
   void RestHeal(int amount);
   bool RestRemoveCard(const CardDefId& card);
 
+  // 商店（休息节点进入）：刷新商品 + 购买。随机源 = seed + floor。
+  ShopStock RollShopStock();
+  bool BuyShopCard(const CardDefId& card);
+  bool BuyShopRelic(const RelicDefId& relic);
+
   // 非战斗节点（委托给 EventManager）：休息 / 宝箱 / 文本事件。
   //   ResolveRest: choice 0=回血(30%最大生命)，1=选择删牌（返回后再调 RestRemoveCard）；
   //   ResolveTreasure: 随机获得一件未拥有的遗物；
@@ -117,6 +124,7 @@ class RunManager {
   MapManager map_;
   RewardManager rewards_;
   EventManager events_;
+  ShopManager shop_;
 
   // 内容注册表：enemies.json + encounters.json，MakeBattleConfig 用来拼敌人。
   ContentDatabase content_;

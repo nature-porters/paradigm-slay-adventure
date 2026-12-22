@@ -35,10 +35,10 @@ namespace ccg {
         void RefreshStatus();
 
         // ---- 非战斗节点 ----
-        // 休息：回血 / 删牌二选一
+        // 休息：回血 / 进入商店 二选一
         void ShowRestChoice();
-        // 删牌：列出牌组，点一张删掉
-        void ShowRestCardPicker();
+        // 进入商店：跳转到商店场景（商品随机刷新）
+        void OpenShop();
         // 宝箱：随机获得一件遗物
         void ResolveTreasureNode();
         // 文本事件：展示选项，点选后结算
