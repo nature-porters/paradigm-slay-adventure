@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/scenes/BattleScene.cpp
 // 所有者：A
 // =============================================================================
@@ -14,6 +14,7 @@
 #include "ui/BattleHud.h"
 
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "cards/Card.h"
 #include "ui/CardView.h"
 #include "ui/CharacterView.h"
@@ -45,6 +46,20 @@ cocos2d::Label* MakeLabel(const std::string& text, int size,
   return label;
 }
 
+// Cocos 3.17 没有 Shake action，用一组净位移为 0 的 MoveBy 模拟受击震动。
+void ShakeNode(cocos2d::Node* node, float strength) {
+  if (node == nullptr) {
+    return;
+  }
+  auto* shake = cocos2d::Sequence::create(
+      cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(strength, 0.0f)),
+      cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(-2.0f * strength, 0.0f)),
+      cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(2.0f * strength, 0.0f)),
+      cocos2d::MoveBy::create(0.04f, cocos2d::Vec2(-strength, 0.0f)),
+      nullptr);
+  node->runAction(shake);
+}
+
 // 敌人 def_id -> 立绘素材路径。素材文件名与敌人定义 id 不完全一致，这里显式映射；
 // 没有对应素材时返回的路径加载会失败，调用方退回色块占位。
 std::string EnemyPortraitPath(const std::string& def_id) {
@@ -74,6 +89,7 @@ bool BattleScene::init() {
     return false;
   }
   BuildLayout();
+  AudioManager::Get().PlayBattleMusic();
 
   // 战斗在场景创建之前就 Start 了，这里补挂观察者，才能收到事件和结束回调。
   if (auto* local = dynamic_cast<LocalBattleDriver*>(driver_)) {
@@ -138,6 +154,11 @@ void BattleScene::BuildLayout() {
   hud_ = BattleHud::Create();
   hud_->setPosition(cocos2d::Vec2(40.0f, visible.height - 40.0f));
   addChild(hud_, 10);
+
+  combo_label_ = MakeLabel("本回合出牌 0", kSmallSize, kAccentColor);
+  combo_label_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+  combo_label_->setPosition(cocos2d::Vec2(80.0f, 70.0f));
+  addChild(combo_label_, 10);
 
   // 三个分层节点：玩家、敌人、手牌，刷新时只清自己那层。
   player_layer_ = cocos2d::Node::create();
@@ -567,6 +588,63 @@ void BattleScene::OnEvent(const BattleEvent& event) {
     AppendLog(event.text);
   }
 
+  if (event.kind == EventKind::kRoundStarted) {
+    cards_played_this_turn_ = 0;
+    UpdateComboLabel();
+  }
+
+  if (event.kind == EventKind::kCardPlayed &&
+      event.source_player == local_player_) {
+    ++cards_played_this_turn_;
+    UpdateComboLabel();
+    AudioManager::Get().PlayCard();
+  }
+
+  if (event.kind == EventKind::kDamageDealt) {
+    if (event.blocked > 0) {
+      AudioManager::Get().PlayBlock();
+    }
+    if (event.hp_loss > 0) {
+      AudioManager::Get().PlayHit();
+    }
+
+    const cocos2d::Size visible =
+        cocos2d::Director::getInstance()->getVisibleSize();
+
+    if (event.target_enemy != kNoEnemy) {
+      cocos2d::Vec2 pos(visible.width * 0.78f,
+                        kPortraitBaseline + kPortraitHeight * 0.6f);
+      for (const auto& hit : enemy_hits_) {
+        if (hit.first == event.target_enemy && hit.second != nullptr) {
+          pos = hit.second->convertToWorldSpace(cocos2d::Vec2(
+              0.0f, hit.second->getContentSize().height * 0.6f));
+          break;
+        }
+      }
+      SpawnFloatingText("-" + std::to_string(event.hp_loss), pos,
+                        cocos2d::Color3B(255, 110, 110));
+      if (enemy_layer_ != nullptr) {
+        ShakeNode(enemy_layer_, 8.0f);
+      }
+    } else if (event.target_player == local_player_) {
+      cocos2d::Vec2 pos(visible.width * 0.24f,
+                        kPortraitBaseline + kPortraitHeight * 0.6f);
+      if (character_ != nullptr) {
+        pos = character_->convertToWorldSpace(cocos2d::Vec2(
+            0.0f, character_->getContentSize().height * 0.6f));
+      }
+      SpawnFloatingText("-" + std::to_string(event.hp_loss), pos,
+                        cocos2d::Color3B(255, 110, 110));
+      if (player_layer_ != nullptr) {
+        ShakeNode(player_layer_, 6.0f);
+      }
+    }
+  }
+
+  if (event.kind == EventKind::kBlockGained) {
+    AudioManager::Get().PlayBlock();
+  }
+
   // 敌人受击：记录被打前血量比例，RebuildEnemies 重建时据此播放掉血动画。
   // 注意：事件回调发生在 PublishState 之前，driver_->state() 此刻还是受击前的快照。
   if (event.kind == EventKind::kDamageDealt && event.target_enemy != kNoEnemy) {
@@ -613,6 +691,12 @@ void BattleScene::OnBattleEnd(BattleResult result) {
   }
   battle_end_handled_ = true;
 
+  if (result == BattleResult::kVictory) {
+    AudioManager::Get().PlayVictory();
+  } else if (result == BattleResult::kDefeat) {
+    AudioManager::Get().PlayDefeat();
+  }
+
   if (result == BattleResult::kDefeat && character_ != nullptr) {
     character_->PlayDeath();
   }
@@ -632,6 +716,27 @@ void BattleScene::SetOnBattleEnd(std::function<void(BattleResult)> callback) {
 
 void BattleScene::SetOnBack(std::function<void()> callback) {
   on_back_ = std::move(callback);
+}
+
+void BattleScene::SpawnFloatingText(const std::string& text,
+                                    const cocos2d::Vec2& position,
+                                    const cocos2d::Color3B& color) {
+  auto* label = MakeLabel(text, 28, color);
+  label->setPosition(position);
+  label->setScale(0.9f);
+  auto* move = cocos2d::MoveBy::create(0.65f, cocos2d::Vec2(0.0f, 64.0f));
+  auto* fade = cocos2d::FadeOut::create(0.65f);
+  label->runAction(cocos2d::Sequence::create(
+      cocos2d::Spawn::create(move, fade, nullptr),
+      cocos2d::RemoveSelf::create(), nullptr));
+  addChild(label, 30);
+}
+
+void BattleScene::UpdateComboLabel() {
+  if (combo_label_ != nullptr) {
+    combo_label_->setString("本回合出牌 " +
+                            std::to_string(cards_played_this_turn_));
+  }
 }
 
 void BattleScene::AppendLog(const std::string& text) {

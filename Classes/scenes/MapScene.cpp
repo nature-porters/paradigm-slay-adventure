@@ -1,6 +1,7 @@
-﻿#include "scenes/MapScene.h"
+#include "scenes/MapScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "ui/MapView.h"
 #include "ui/RelicView.h"
 
@@ -22,6 +23,7 @@ namespace ccg {
 
         const auto size = director->getVisibleSize();
         const auto origin = director->getVisibleOrigin();
+        AudioManager::Get().PlayMenuMusic();
 
         // 背景：bg_map.png 铺满并居中裁切；素材缺失时退回纯色底。
         auto* fallback = cocos2d::LayerColor::create(

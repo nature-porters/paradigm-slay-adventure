@@ -25,7 +25,7 @@ function Find-VcVars {
 }
 
 $sources = Get-ChildItem (Join-Path $root "Classes") -Recurse -Filter *.cpp |
-  Where-Object { $_.FullName -notmatch '\\Classes\\(app|scenes|ui)\\' }
+  Where-Object { $_.FullName -notmatch '\\Classes\\(app|scenes|ui|audio)\\' }
 if ($sources.Count -eq 0) {
   Write-Host "[! ] Classes 下还没有 .cpp（正常，第一天就是让你新建第一个）" -ForegroundColor Yellow
   exit 0

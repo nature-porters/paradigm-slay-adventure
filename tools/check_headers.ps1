@@ -25,7 +25,7 @@ function Find-VcVars {
 }
 
 $headers = Get-ChildItem (Join-Path $root "Classes") -Recurse -Filter *.h |
-  Where-Object { $_.FullName -notmatch '\\Classes\\(app|scenes|ui)\\' } |
+  Where-Object { $_.FullName -notmatch '\\Classes\\(app|scenes|ui|audio)\\' } |
   ForEach-Object { $_.FullName.Substring((Join-Path $root "Classes").Length + 1).Replace('\', '/') }
 
 if ($headers.Count -eq 0) {

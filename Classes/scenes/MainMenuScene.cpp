@@ -1,8 +1,11 @@
 #include "scenes/MainMenuScene.h"
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "scenes/SceneManager.h"
 
 #include <algorithm>
+#include <functional>
+#include <memory>
 #include <string>
 
 namespace ccg {
@@ -38,6 +41,91 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
   return item;
 }
 
+// 设置页用的横向音量滑杆：点击/拖动轨道即可调节 0..1。
+class VolumeSlider : public cocos2d::Node {
+ public:
+  static VolumeSlider* Create(
+      float value, const std::function<void(float)>& on_change) {
+    auto* node = new (std::nothrow) VolumeSlider();
+    if (node != nullptr && node->initWithValue(value, on_change)) {
+      node->autorelease();
+      return node;
+    }
+    CC_SAFE_DELETE(node);
+    return nullptr;
+  }
+
+  // 设置页统一触摸监听会用这两个方法判断点中了哪条滑杆。
+  bool ContainsTouch(cocos2d::Touch* touch) const {
+    const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
+    return p.x >= -kWidth * 0.5f && p.x <= kWidth * 0.5f &&
+           p.y >= -20.0f && p.y <= 20.0f;
+  }
+
+  void SetFromTouch(cocos2d::Touch* touch) { UpdateFromTouch(touch); }
+
+ private:
+  static constexpr float kWidth = 320.0f;
+
+  bool initWithValue(float value,
+                     const std::function<void(float)>& on_change) {
+    if (!cocos2d::Node::init()) {
+      return false;
+    }
+    on_change_ = on_change;
+    setContentSize(cocos2d::Size(kWidth, 40.0f));
+    setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+
+    track_ = cocos2d::LayerColor::create(
+        cocos2d::Color4B(80, 90, 105, 255), kWidth, 8.0f);
+    track_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    addChild(track_);
+
+    fill_ = cocos2d::LayerColor::create(
+        cocos2d::Color4B(230, 180, 80, 255), kWidth * value, 8.0f);
+    fill_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    addChild(fill_);
+
+    thumb_ = cocos2d::Sprite::create("images/battle/energy_orb.png");
+    if (thumb_ != nullptr) {
+      thumb_->setScale(0.35f);
+    } else {
+      thumb_ = cocos2d::LayerColor::create(
+          cocos2d::Color4B(255, 240, 200, 255), 20.0f, 20.0f);
+    }
+    thumb_->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+    addChild(thumb_);
+    SetValue(value);
+    return true;
+  }
+
+  void SetValue(float value) {
+    value_ = std::max(0.0f, std::min(1.0f, value));
+    if (fill_ != nullptr) {
+      fill_->setContentSize(cocos2d::Size(kWidth * value_, 8.0f));
+    }
+    if (thumb_ != nullptr) {
+      thumb_->setPosition(
+          cocos2d::Vec2(-kWidth * 0.5f + kWidth * value_, 0.0f));
+    }
+  }
+
+  void UpdateFromTouch(cocos2d::Touch* touch) {
+    const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
+    const float value = (p.x + kWidth * 0.5f) / kWidth;
+    SetValue(value);
+    if (on_change_) {
+      on_change_(value_);
+    }
+  }
+
+  cocos2d::LayerColor* track_ = nullptr;
+  cocos2d::LayerColor* fill_ = nullptr;
+  cocos2d::Node* thumb_ = nullptr;
+  std::function<void(float)> on_change_;
+  float value_ = 0.0f;
+};
+
 }  // namespace
 
     bool MainMenuScene::init()
@@ -59,6 +147,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
         fallback->setPosition(origin);
         addChild(fallback, -3);
         AddCoverBackground(this, "images/menu/bg_menu.png", size, origin);
+        AudioManager::Get().PlayMenuMusic();
 
         // 压一层暗色，保证按钮和文字在背景上清晰。
         auto* shade = cocos2d::LayerColor::create(
@@ -165,7 +254,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             "设置", "Microsoft YaHei", 32
         );
         title->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f)
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.74f)
         );
         layer->addChild(title);
 
@@ -198,6 +287,103 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
             }
         );
 
+        auto* musicTitle = cocos2d::Label::createWithSystemFont(
+            "音乐音量", "Microsoft YaHei", 26
+        );
+        musicTitle->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f - 220.0f, size.height * 0.64f));
+        layer->addChild(musicTitle);
+
+        auto* musicPercent = cocos2d::Label::createWithSystemFont(
+            std::to_string(static_cast<int>(
+                AudioManager::Get().music_volume() * 100.0f)) + "%",
+            "Microsoft YaHei", 26
+        );
+        musicPercent->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f + 220.0f, size.height * 0.64f));
+        layer->addChild(musicPercent);
+
+        VolumeSlider* musicSlider = VolumeSlider::Create(
+            AudioManager::Get().music_volume(),
+            [musicPercent](float value) {
+                AudioManager::Get().SetMusicVolume(value);
+                musicPercent->setString(
+                    std::to_string(static_cast<int>(value * 100.0f)) + "%");
+            });
+        if (musicSlider != nullptr) {
+            musicSlider->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * 0.57f));
+            layer->addChild(musicSlider, 30);
+        }
+
+        auto* sfxTitle = cocos2d::Label::createWithSystemFont(
+            "音效音量", "Microsoft YaHei", 26
+        );
+        sfxTitle->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f - 220.0f, size.height * 0.48f));
+        layer->addChild(sfxTitle);
+
+        auto* sfxPercent = cocos2d::Label::createWithSystemFont(
+            std::to_string(static_cast<int>(
+                AudioManager::Get().sfx_volume() * 100.0f)) + "%",
+            "Microsoft YaHei", 26
+        );
+        sfxPercent->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f + 220.0f, size.height * 0.48f));
+        layer->addChild(sfxPercent);
+
+        VolumeSlider* sfxSlider = VolumeSlider::Create(
+            AudioManager::Get().sfx_volume(),
+            [sfxPercent](float value) {
+                AudioManager::Get().SetSfxVolume(value);
+                sfxPercent->setString(
+                    std::to_string(static_cast<int>(value * 100.0f)) + "%");
+            });
+        if (sfxSlider != nullptr) {
+            sfxSlider->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * 0.41f));
+            layer->addChild(sfxSlider, 30);
+        }
+
+        // 两条滑杆共用一个触摸监听：先判断落在哪条轨道，再更新哪条。
+        auto active_slider = std::make_shared<VolumeSlider*>(nullptr);
+        auto* slider_touch = cocos2d::EventListenerTouchOneByOne::create();
+        slider_touch->setSwallowTouches(true);
+        slider_touch->onTouchBegan =
+            [musicSlider, sfxSlider, active_slider](
+                cocos2d::Touch* touch, cocos2d::Event*) {
+                if (musicSlider != nullptr &&
+                    musicSlider->ContainsTouch(touch)) {
+                    *active_slider = musicSlider;
+                    musicSlider->SetFromTouch(touch);
+                    return true;
+                }
+                if (sfxSlider != nullptr && sfxSlider->ContainsTouch(touch)) {
+                    *active_slider = sfxSlider;
+                    sfxSlider->SetFromTouch(touch);
+                    return true;
+                }
+                return false;
+            };
+        slider_touch->onTouchMoved =
+            [active_slider](cocos2d::Touch* touch, cocos2d::Event*) {
+                if (*active_slider != nullptr) {
+                    (*active_slider)->SetFromTouch(touch);
+                }
+            };
+        slider_touch->onTouchEnded =
+            [active_slider](cocos2d::Touch*, cocos2d::Event*) {
+                *active_slider = nullptr;
+            };
+
+        // 透明全屏命中层：只处理两条滑杆，其他位置放行给菜单。
+        auto* slider_hit = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 0), size.width, size.height);
+        slider_hit->setPosition(origin);
+        layer->addChild(slider_hit, 25);
+        slider_hit->getEventDispatcher()->addEventListenerWithSceneGraphPriority(
+            slider_touch, slider_hit);
+
         auto* menu = cocos2d::Menu::create(
             statsItem, closeItem, nullptr
         );
@@ -205,7 +391,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
         menu->alignItemsVerticallyWithPadding(28.0f);
 
         menu->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.42f)
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.26f)
         );
 
         layer->addChild(menu);

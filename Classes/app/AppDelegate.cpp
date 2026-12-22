@@ -1,5 +1,6 @@
 #include "AppDelegate.h"
 #include "scenes/SceneManager.h"
+#include "audio/AudioManager.h"
 #include "scenes/MainMenuScene.h"
 #include "scenes/ModeSelectScene.h"
 #include "app/GameContext.h"
@@ -20,6 +21,7 @@ AppDelegate::AppDelegate()
 
 AppDelegate::~AppDelegate()
 {
+    ccg::AudioManager::Get().StopMusic();
 }
 
 void AppDelegate::initGLContextAttrs()
@@ -326,9 +328,11 @@ bool AppDelegate::applicationDidFinishLaunching()
 void AppDelegate::applicationDidEnterBackground()
 {
     Director::getInstance()->stopAnimation();
+    ccg::AudioManager::Get().PauseMusic();
 }
 
 void AppDelegate::applicationWillEnterForeground()
 {
     Director::getInstance()->startAnimation();
+    ccg::AudioManager::Get().ResumeMusic();
 }

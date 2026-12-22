@@ -6,6 +6,7 @@
 #include <string>
 
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "cards/Character.h"
 #include "scenes/SceneManager.h"
 
@@ -30,6 +31,7 @@ bool CharacterSelectScene::init() {
     const auto size = director->getVisibleSize();
     const auto origin = director->getVisibleOrigin();
     const float centerX = origin.x + size.width / 2.0f;
+    AudioManager::Get().PlayMenuMusic();
 
     // 选择英雄整体背景。
     if (auto* background =

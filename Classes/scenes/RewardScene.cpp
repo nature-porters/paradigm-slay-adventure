@@ -10,6 +10,7 @@
 #include <string>
 
 #include "app/GameContext.h"
+#include "audio/AudioManager.h"
 #include "scenes/SceneManager.h"
 #include "ui/RewardView.h"
 
@@ -38,6 +39,7 @@ Sprite* CreateScaledSprite(const std::string& path, float width) {
 bool RewardScene::init() {
   if (!Scene::init()) return false;
 
+  AudioManager::Get().PlayMenuMusic();
   const Size size = Director::getInstance()->getVisibleSize();
   const Vec2 origin = Director::getInstance()->getVisibleOrigin();
   const float centerX = origin.x + size.width / 2.0f;
