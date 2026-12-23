@@ -1,7 +1,6 @@
 ﻿#include "scenes/LobbyScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
-#include "network/RelayConfig.h"
 #include "audio/AudioManager.h"
 
 #include <string>
@@ -528,8 +527,8 @@ void RefreshCharacterCardVisual(
 
         if (!manager.room().players.empty()) {
             MessageBox(
-                "You are already in a room.",
-                "Room"
+                "你已经在房间中。",
+                "房间提示"
             );
             return;
         }
@@ -537,25 +536,26 @@ void RefreshCharacterCardVisual(
         std::string error;
         bool success = false;
 
-        if (relay_mode_) {
-            success = manager.CreateRelayRoom(
-                relay_config::kServerIp,
-                relay_config::kServerPort,
+        switch (connection_mode_) {
+        case ConnectionMode::kLan:
+            success = manager.CreateLanRoom(
                 "Host",
                 &error
             );
-        }
-        else {
+            break;
+
+        case ConnectionMode::kDirect:
             success = manager.CreateRoom(
                 "Host",
                 &error
             );
+            break;
         }
 
         if (!success) {
             MessageBox(
                 error.c_str(),
-                "Create Room Failed"
+                "创建房间失败"
             );
             return;
         }
@@ -574,7 +574,10 @@ void RefreshCharacterCardVisual(
 
         manager.CloseRoom();
 
-        relay_mode_ = !relay_mode_;
+        connection_mode_ =
+            connection_mode_ == ConnectionMode::kLan
+            ? ConnectionMode::kDirect
+            : ConnectionMode::kLan;
 
         RefreshRoomInfo();
         RefreshButtons();
@@ -591,9 +594,9 @@ void RefreshCharacterCardVisual(
         mode_item_->setEnabled(!inRoom);
 
         mode_label_->setString(
-            relay_mode_
-            ? "切换至 IP 直连模式"
-            : "切换至房间号联机模式"
+            connection_mode_ == ConnectionMode::kLan
+            ? "高级选项：IP 直连"
+            : "返回局域网联机"
         );
     }
 
@@ -707,34 +710,18 @@ void RefreshCharacterCardVisual(
 
             room_label_->setString("尚未创建房间");
         }
-        else if (manager.IsRelayMode()) {
-
-            std::string text = "房间号：";
-
-            if (room.code.empty()) {
-                text += "------";
-            }
-            else {
-                text += room.code;
-            }
+        else {
+            std::string text = "房间号：" + room.code;
 
             text += manager.IsHost()
                 ? "    |    房主"
                 : "    |    队员";
 
-            room_label_->setString(text);
-        }
-        else {
+            if (manager.IsHost() &&
+                connection_mode_ == ConnectionMode::kDirect) {
 
-            std::string text = "IP 直连模式";
-
-            if (manager.IsHost()) {
-                text += "    端口：";
+                text += "    |    端口：";
                 text += std::to_string(manager.LocalPort());
-                text += "    |    房主";
-            }
-            else {
-                text += "    |    队员";
             }
 
             room_label_->setString(text);
@@ -828,6 +815,7 @@ void RefreshCharacterCardVisual(
         }
 
         // 更新状态提示
+        // 更新状态提示
         status_label_->setColor(
             Color3B(200, 190, 170)
         );
@@ -842,42 +830,20 @@ void RefreshCharacterCardVisual(
                 Color3B(240, 130, 130)
             );
         }
-        else if (manager.IsRelayMode() &&
-            manager.GetRelayState() ==
-            NetworkManager::RelayState::kConnecting) {
-
-            status_label_->setString(
-                "正在连接联机服务器……"
-            );
-        }
-        else if (manager.IsRelayMode() &&
-            manager.GetRelayState() ==
-            NetworkManager::RelayState::kWaitingForGuest) {
-
-            status_label_->setString(
-                "将房间号分享给好友，邀请好友加入"
-            );
-        }
-        else if (manager.IsRelayMode() &&
-            manager.GetRelayState() ==
-            NetworkManager::RelayState::kPairing) {
-
-            status_label_->setString(
-                "正在建立玩家连接……"
-            );
-        }
         else if (room.players.empty()) {
 
             status_label_->setString(
-                relay_mode_
-                ? "当前模式：房间号联机"
+                connection_mode_ == ConnectionMode::kLan
+                ? "局域网联机 · 自动发现附近房间"
                 : "当前模式：IP 直连"
             );
         }
         else if (room.players.size() < 2) {
 
             status_label_->setString(
-                "正在等待另一位玩家加入……"
+                manager.IsLanHosting()
+                ? "房间已开放，好友可通过局域网搜索加入"
+                : "正在等待另一位玩家加入……"
             );
         }
         else if (allReady) {
@@ -928,18 +894,10 @@ void RefreshCharacterCardVisual(
             }
         }
 
-        const bool relayReady =
-            !manager.IsRelayMode() ||
-            manager.GetRelayState() ==
-            NetworkManager::RelayState::kWaitingForGuest ||
-            manager.GetRelayState() ==
-            NetworkManager::RelayState::kConnected;
-
         const bool canOperate =
             inRoom &&
             room.phase == RoomPhase::kLobby &&
             localConnected &&
-            relayReady &&
             (manager.IsHost() || manager.IsConnected());
 
         // 未加入房间时显示创建和加入按钮

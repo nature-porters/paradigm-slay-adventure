@@ -159,38 +159,54 @@ foreach(c_test
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
 
-# -----------------------------------------------------------------------------
-# Relay integration test: requires a running Python relay server.
-# -----------------------------------------------------------------------------
-add_executable(network_relay_test
-  tests/network_relay_test.cpp)
-
-target_link_libraries(network_relay_test PRIVATE game_logic)
-
-target_include_directories(network_relay_test PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/Classes
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-
-set_target_properties(network_relay_test PROPERTIES
-  VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-
-  # Room manager relay integration test.
-# Requires a running Python relay server.
-add_executable(room_relay_test
-    tests/room_relay_test.cpp
+# D module: LAN discovery tests
+add_executable(lan_discovery_test
+    tests/lan_discovery_test.cpp
 )
 
-target_link_libraries(room_relay_test PRIVATE
+target_link_libraries(lan_discovery_test
+    PRIVATE game_logic
+)
+
+target_include_directories(lan_discovery_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party"
+)
+
+set_target_properties(lan_discovery_test PROPERTIES
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
+# D ion tests
+add_executable(room_lan_test
+    tests/room_lan_test.cpp
+)
+
+target_link_libraries(room_lan_test PRIVATE
     game_logic
 )
 
-target_include_directories(room_relay_test PRIVATE
+target_include_directories(room_lan_test PRIVATE
     Classes
     third_party
 )
 
-set_target_properties(room_relay_test PROPERTIES
+set_target_properties(room_lan_test PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
+# Battle event serialization tests
+add_executable(battle_event_codec_test
+    tests/battle_event_codec_test.cpp
+)
+
+target_link_libraries(battle_event_codec_test
+    PRIVATE game_logic
+)
+
+add_test(
+    NAME battle_event_codec_test
+    COMMAND battle_event_codec_test
 )
 
 # -----------------------------------------------------------------------------

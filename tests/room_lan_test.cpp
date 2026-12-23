@@ -1,4 +1,5 @@
-﻿
+﻿#include <vector>
+#include "network/BattleEventCodec.h"
 #include <chrono>
 #include <functional>
 #include <iostream>
@@ -12,9 +13,6 @@
 #include <filesystem>
 
 using namespace ccg;
-
-constexpr const char* kRelayIp = "127.0.0.1";
-constexpr uint16_t kRelayPort = 39090;
 
 int passed = 0;
 int failed = 0;
@@ -111,6 +109,50 @@ bool SameBattleState(
 {
     return GameStateCodec::Encode(host.state()) ==
         GameStateCodec::Encode(client.state());
+}
+
+bool SameBattleEvents(
+    const std::vector<BattleEvent>& host_events,
+    const std::vector<BattleEvent>& client_events)
+{
+    if (host_events.size() != client_events.size())
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < host_events.size(); ++i)
+    {
+        if (BattleEventCodec::Encode(host_events[i]) !=
+            BattleEventCodec::Encode(client_events[i]))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool StrictlyIncreasingEvents(
+    const std::vector<BattleEvent>& events)
+{
+    if (events.empty())
+    {
+        return false;
+    }
+
+    uint32_t previous = 0;
+
+    for (const auto& event : events)
+    {
+        if (event.seq <= previous)
+        {
+            return false;
+        }
+
+        previous = event.seq;
+    }
+
+    return true;
 }
 
 bool TryPlayOneCard(RoomManager& manager)
@@ -269,12 +311,7 @@ int main()
     RoomManager client;
 
     // 1. 创建房间
-    bool created = host.CreateRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        "Host",
-        &error
-    );
+    bool created = host.CreateLanRoom("Host", &error);
 
     Check(created, "Create room");
 
@@ -284,38 +321,13 @@ int main()
         return 1;
     }
 
-    Check(host.IsRelayMode(),
-        "Host uses relay mode");
+    Check(host.room().code.size() == 6 &&
+        host.room().code.find_first_not_of("0123456789") ==
+        std::string::npos,
+        "Six-digit room code");
 
-    bool room_created = WaitUntil(
-        host, client, [&]
-        {
-            return host.GetRelayState() ==
-                NetworkManager::RelayState::kWaitingForGuest &&
-                host.room().code.size() == 6 &&
-                host.room().code.find_first_not_of("0123456789") ==
-                std::string::npos;
-        },
-        12000
-    );
-
-    Check(room_created,
-        "Server assigns six-digit room code");
-
-    if (!room_created)
-    {
-        std::cout << host.LastError() << '\n';
-        return 1;
-    }
-
-    Check(!host.IsConnected(),
-        "Host waits for guest without false connection");
-
-    Check(host.LastError().empty(),
-        "Waiting for guest is not an error");
-
-    Check(host.LocalPort() == 0,
-        "Relay host requires no local listening port");
+    Check(host.LocalPort() != 0,
+        "Valid listening port");
 
     Check(host.IsHost() && host.LocalPlayer() == 0,
         "Host identity");
@@ -332,18 +344,60 @@ int main()
     std::cout << "Room code: "
         << host.room().code << '\n';
 
-    std::cout << "Relay server: "
-        << kRelayIp << ':'
-        << kRelayPort << '\n';
+    std::cout << "Listening port: "
+        << host.LocalPort() << '\n';
 
-    // 2. 客机加入
-    bool joined = client.JoinRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        host.room().code,
-        "Client",
-        &error
-    );
+    // 2. Discover the room and join using the advertised endpoint.
+    Check(host.IsLanHosting(), "Host advertises LAN room");
+    Check(!host.IsConnected(), "Host waits for client");
+    if (!client.StartLanSearch(&error))
+    {
+        std::cout << "[FAIL] " << error << '\n';
+        return 1;
+    }
+    Check(client.IsLanSearching(), "Client starts LAN search");
+
+    LanRoomInfo discovered;
+    const bool found = WaitUntil(host, client, [&] {
+        for (const auto& room : client.GetLanRooms())
+        {
+            if (room.room_code == host.room().code &&
+                room.port == host.LocalPort())
+            {
+                discovered = room;
+                return true;
+            }
+        }
+        return false;
+        }, 5000);
+    Check(found, "Discover LAN room automatically");
+    if (!found) return 1;
+    Check(discovered.host_name == "Host", "Discovered host name");
+    Check(!discovered.ip.empty(), "Discovered host IP");
+    Check(discovered.player_count == 1 && discovered.max_players == 2,
+        "Discovered room capacity");
+    std::cout << "Discovered endpoint: " << discovered.ip
+        << ':' << discovered.port << '\n';
+
+    // Independent observer verifies that occupied rooms expire.
+    LanDiscovery observer;
+    if (!observer.StartSearch(&error))
+    {
+        std::cout << "[FAIL] " << error << '\n';
+        return 1;
+    }
+    auto observer_sees_room = [&] {
+        for (const auto& room : observer.GetRooms())
+        {
+            if (room.room_code == discovered.room_code &&
+                room.port == discovered.port) return true;
+        }
+        return false;
+        };
+    Check(WaitUntil(host, client, observer_sees_room, 5000),
+        "Independent observer discovers room");
+
+    bool joined = client.JoinLanRoom(discovered, "Client", &error);
 
     Check(joined, "Client joins room");
 
@@ -353,44 +407,16 @@ int main()
         return 1;
     }
 
-    bool paired = WaitUntil(
-        host, client, [&]
-        {
-            return host.IsConnected() &&
-                client.IsConnected() &&
-                host.room().players.size() == 2 &&
-                client.room().players.size() == 2;
-        },
-        12000
-    );
+    Check(WaitUntil(host, client, [&]
+        { return host.room().players.size() == 2 &&
+        client.room().players.size() == 2; }),
+        "Both players appear in room");
 
-    Check(paired,
-        "Both players join through relay");
-
-    if (!paired)
-    {
-        std::cout << "Host error: "
-            << host.LastError() << '\n';
-
-        std::cout << "Client error: "
-            << client.LastError() << '\n';
-
-        return 1;
-    }
-
-    Check(client.IsRelayMode(),
-        "Client uses relay mode");
-
-    Check(
-        host.GetRelayState() ==
-        NetworkManager::RelayState::kConnected &&
-        client.GetRelayState() ==
-        NetworkManager::RelayState::kConnected,
-        "Both relay connections established"
-    );
-
-    Check(host.room().code == client.room().code,
-        "Server room code synchronized");
+    Check(!client.IsLanSearching(), "Joining stops client discovery");
+    Check(!host.IsLanHosting(), "Occupied room stops advertising");
+    Check(WaitUntil(host, client, [&] { return !observer_sees_room(); }, 7000),
+        "Occupied room expires from discovery list");
+    observer.Stop();
 
     Check(!client.IsHost() && client.LocalPlayer() == 1,
         "Client identity");
@@ -575,6 +601,22 @@ int main()
         "Battle room phase synchronized"
     );
 
+    // Record authoritative battle events on both peers.
+    std::vector<BattleEvent> host_events;
+    std::vector<BattleEvent> client_events;
+
+    host.SetBattleEventHandler(
+        [&](const BattleEvent& event)
+        {
+            host_events.push_back(event);
+        });
+
+    client.SetBattleEventHandler(
+        [&](const BattleEvent& event)
+        {
+            client_events.push_back(event);
+        });
+
     // 13.7 房主出牌
     uint32_t before_host_play = host.state().seq;
 
@@ -592,6 +634,20 @@ int main()
         "Host card result synchronized"
     );
 
+    Check(
+        !host_events.empty(),
+        "Host generates battle events"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return !client_events.empty() &&
+                    SameBattleEvents(host_events, client_events);
+            }),
+        "Host card events synchronized"
+    );
+
     // 13.8 非当前玩家不能行动
     Check(
         host.CanAct() && !client.CanAct(),
@@ -600,12 +656,27 @@ int main()
 
     uint32_t before_invalid = host.state().seq;
 
+    const size_t host_events_before_invalid =
+        host_events.size();
+
+    const size_t client_events_before_invalid =
+        client_events.size();
+
     client.SubmitEndTurn();
 
     Check(
         client.LastError() == "当前不能结束回合" &&
         host.state().seq == before_invalid,
         "Client cannot end host turn"
+    );
+
+    host.Tick();
+    client.Tick();
+
+    Check(
+        host_events.size() == host_events_before_invalid &&
+        client_events.size() == client_events_before_invalid,
+        "Invalid turn action generates no battle events"
     );
 
     // 13.9 房主结束回合
@@ -624,6 +695,9 @@ int main()
     // 13.9.1 客机真实出牌
     uint32_t before_client_play = client.state().seq;
 
+    const size_t events_before_client_play =
+        host_events.size();
+
     Check(
         TryClientPlayOneCard(host, client),
         "Client plays a real card"
@@ -633,6 +707,20 @@ int main()
         host.state().seq > before_client_play &&
         SameBattleState(host, client),
         "Client card result synchronized"
+    );
+
+    Check(
+        host_events.size() > events_before_client_play,
+        "Client action generates authoritative events"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return SameBattleEvents(
+                    host_events, client_events);
+            }),
+        "Client card events synchronized"
     );
 
     // 13.10 客机结束回合
@@ -721,6 +809,56 @@ int main()
         "Final battle result synchronized"
     );
 
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return SameBattleEvents(
+                    host_events, client_events);
+            }),
+        "Complete battle event streams synchronized"
+    );
+
+    Check(
+        StrictlyIncreasingEvents(host_events),
+        "Host event sequences strictly increasing"
+    );
+
+    Check(
+        StrictlyIncreasingEvents(client_events),
+        "Client event sequences strictly increasing"
+    );
+
+    bool has_damage_event = false;
+    bool has_battle_end_event = false;
+
+    for (const auto& event : host_events)
+    {
+        if (event.kind == EventKind::kDamageDealt)
+        {
+            has_damage_event = true;
+        }
+
+        if (event.kind == EventKind::kBattleEnded)
+        {
+            has_battle_end_event = true;
+        }
+    }
+
+    Check(
+        has_damage_event,
+        "Battle stream contains damage events"
+    );
+
+    Check(
+        has_battle_end_event,
+        "Battle stream contains final battle event"
+    );
+
+    const size_t final_event_count = host_events.size();
+
+    std::cout << "Synchronized battle events: "
+        << final_event_count << '\n';
+
     // 13.14 战斗结束后双方均不能继续操作
     Check(
         !host.CanAct() && !client.CanAct(),
@@ -742,6 +880,16 @@ int main()
         SameBattleState(host, client),
         "Finished battle state remains unchanged"
     );
+
+    Check(
+        host_events.size() == final_event_count &&
+        client_events.size() == final_event_count,
+        "Finished battle generates no additional events"
+    );
+
+    // Release callbacks before leaving the battle.
+    host.ClearBattleEventHandler();
+    client.ClearBattleEventHandler();
 
     std::cout << "Battle result: "
         << static_cast<int>(host.state().result)
@@ -769,237 +917,34 @@ int main()
         host.room().phase == RoomPhase::kClosed,
         "Host closes and clears room");
 
+    // 16. 单人房间更换角色
+    bool recreated = host.CreateLanRoom("Host", &error);
 
-    // 16. 重新创建中继房间
-    bool recreated = host.CreateRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        "Host",
-        &error
-    );
+    Check(recreated, "Create room again after closing");
+    Check(host.IsLanHosting(), "Recreated room advertises again");
+    if (!recreated) return 1;
 
-    Check(recreated,
-        "Create relay room again after closing");
-
-    bool recreated_ready = WaitUntil(
-        host, client, [&]
-        {
-            return host.GetRelayState() ==
-                NetworkManager::RelayState::kWaitingForGuest &&
-                host.room().code.size() == 6;
-        },
-        12000
-    );
-
-    Check(recreated_ready,
-        "New relay room receives server code");
-
-    if (!recreated_ready)
-    {
-        std::cout << host.LastError() << '\n';
-        return 1;
-    }
-
-    // 17. 等待客机时更换角色
     host.SetCharacter("ironwall");
     host.SetReady(true);
     host.SetCharacter("poisonblade");
 
-    Check(
-        GetPlayer(host, 0).character == "poisonblade" &&
+    Check(GetPlayer(host, 0).character == "poisonblade" &&
         !GetPlayer(host, 0).ready,
-        "Changing character cancels ready"
-    );
-
-    // 18. 主动取消等待
-    const std::string closed_code = host.room().code;
-
-    auto cancel_start = std::chrono::steady_clock::now();
+        "Changing character cancels ready");
 
     host.CloseRoom();
 
-    auto cancel_elapsed =
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - cancel_start
-        ).count();
-
-    Check(cancel_elapsed < 2000,
-        "Cancel relay waiting without blocking");
-
-    Check(
-        host.room().phase == RoomPhase::kClosed &&
-        host.room().players.empty() &&
-        host.room().code.empty() &&
-        !host.IsRelayMode() &&
-        host.GetRelayState() ==
-        NetworkManager::RelayState::kIdle,
-        "Cancel clears relay room state"
-    );
-
-    // 等待服务器完成已取消房间的清理。
-    std::this_thread::sleep_for(
-        std::chrono::milliseconds(500));
-
-    // 19. 尝试加入已经关闭的房间
-    bool stale_join = client.JoinRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        closed_code,
-        "Client",
-        &error
-    );
-
-    Check(stale_join,
-        "Start asynchronous join for closed room");
-
-    Check(
-        WaitUntil(host, client, [&]
-            {
-                return client.GetRelayState() ==
-                    NetworkManager::RelayState::kFailed &&
-                    client.room().phase == RoomPhase::kClosed;
-            },
-            12000
-        ),
-        "Closed room code rejected by server"
-    );
-
-    Check(
-        !client.IsConnected() &&
-        !client.LastError().empty(),
-        "Failed join reports an error"
-    );
-
+    Check(!host.IsLanHosting(), "Closing releases UDP hosting");
+    Check(client.StartLanSearch(&error), "Restart client search");
     client.CloseRoom();
+    Check(!client.IsLanSearching(), "Closing releases UDP search");
 
-    // 20. 非法房间号及昵称检查
-    Check(
-        !client.JoinRelayRoom(
-            kRelayIp, kRelayPort,
-            "abc123", "Client", &error),
-        "Invalid room code rejected"
-    );
+    // 17. 非法昵称检查
+    Check(!host.CreateLanRoom("", &error),
+        "Empty nickname rejected");
 
-    Check(
-        !client.JoinRelayRoom(
-            kRelayIp, kRelayPort,
-            "12345", "Client", &error),
-        "Short room code rejected"
-    );
-
-    Check(
-        !host.CreateRelayRoom(
-            kRelayIp, kRelayPort, "", &error),
-        "Empty nickname rejected"
-    );
-
-    Check(
-        !host.CreateRelayRoom(
-            kRelayIp, kRelayPort, "   ", &error),
-        "Blank nickname rejected"
-    );
-
-    // 21. 再次建立连接
-    bool second_created = host.CreateRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        "Host",
-        &error
-    );
-
-    Check(second_created,
-        "Host can create room after cancellation");
-
-    bool second_ready = WaitUntil(
-        host, client, [&]
-        {
-            return host.GetRelayState() ==
-                NetworkManager::RelayState::kWaitingForGuest &&
-                host.room().code.size() == 6;
-        },
-        12000
-    );
-
-    Check(second_ready,
-        "Second relay room is ready");
-
-    if (!second_ready)
-    {
-        std::cout << host.LastError() << '\n';
-        return 1;
-    }
-
-    bool second_joined = client.JoinRelayRoom(
-        kRelayIp,
-        kRelayPort,
-        host.room().code,
-        "Client",
-        &error
-    );
-
-    Check(second_joined,
-        "Client can join again after failed join");
-
-    bool second_paired = WaitUntil(
-        host, client, [&]
-        {
-            return host.IsConnected() &&
-                client.IsConnected() &&
-                host.room().players.size() == 2 &&
-                client.room().players.size() == 2 &&
-                SameRoom(host, client);
-        },
-        12000
-    );
-
-    Check(second_paired,
-        "Second relay room synchronized");
-
-    if (!second_paired)
-    {
-        std::cout << host.LastError() << '\n';
-        std::cout << client.LastError() << '\n';
-        return 1;
-    }
-
-    // 22. 房主在大厅中断开
-    host.CloseRoom();
-
-    Check(
-        WaitUntil(host, client, [&]
-            {
-                return client.room().phase ==
-                    RoomPhase::kClosed;
-            },
-            12000
-        ),
-        "Client detects host disconnection in lobby"
-    );
-
-    Check(
-        !client.IsConnected() &&
-        !client.LastError().empty(),
-        "Host disconnection reports an error"
-    );
-
-    Check(
-        !GetPlayer(client, 0).connected &&
-        !GetPlayer(client, 1).connected &&
-        !GetPlayer(client, 0).ready &&
-        !GetPlayer(client, 1).ready,
-        "Disconnected lobby players reset"
-    );
-
-    client.CloseRoom();
-
-    Check(
-        client.room().players.empty() &&
-        client.room().code.empty() &&
-        !client.IsRelayMode() &&
-        client.GetRelayState() ==
-        NetworkManager::RelayState::kIdle,
-        "Client clears relay state after closing"
-    );
+    Check(!host.CreateLanRoom("   ", &error),
+        "Blank nickname rejected");
 
     std::cout << "\n========================\n";
     std::cout << "Passed: " << passed << '\n';

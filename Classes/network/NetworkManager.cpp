@@ -9,7 +9,6 @@
 #include <thread>
 #include <utility>
 #include <string>
-#include "nlohmann_json/json.hpp"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -24,7 +23,6 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/select.h>
 #include <unistd.h>
 #endif
 
@@ -108,141 +106,6 @@ namespace ccg
             return SetNonBlocking(s);
         }
 
-        // Validate a six-digit relay room code.
-        bool ValidRelayCode(const std::string& code)
-        {
-            return code.size() == 6 &&
-                code.find_first_not_of("0123456789") ==
-                std::string::npos;
-        }
-
-        // Build a relay control message.
-        std::string MakeRelayHandshake(
-            bool host,
-            const std::string& code)
-        {
-            nlohmann::json request;
-
-            request["version"] = 1;
-            request["action"] = host ? "create" : "join";
-
-            if (!host)
-            {
-                request["code"] = code;
-            }
-
-            return request.dump() + "\n";
-        }
-
-        // Check whether a non-blocking connection is pending.
-        bool ConnectPending()
-        {
-#ifdef _WIN32
-            const int error = WSAGetLastError();
-
-            return error == WSAEWOULDBLOCK ||
-                error == WSAEINPROGRESS ||
-                error == WSAEALREADY;
-#else
-            return errno == EINPROGRESS ||
-                errno == EALREADY ||
-                errno == EWOULDBLOCK;
-#endif
-        }
-
-        // Connect to the relay server with timeout and cancellation.
-        bool ConnectRelaySocket(
-            Socket s,
-            const std::string& ip,
-            uint16_t port,
-            const std::atomic<bool>& running)
-        {
-            sockaddr_in addr{};
-            addr.sin_family = AF_INET;
-            addr.sin_port = htons(port);
-
-            if (inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1)
-            {
-                return false;
-            }
-
-            if (!ConfigureSocket(s))
-            {
-                return false;
-            }
-
-            if (connect(s, reinterpret_cast<sockaddr*>(&addr),
-                sizeof(addr)) == 0)
-            {
-                return true;
-            }
-
-            if (!ConnectPending())
-            {
-                return false;
-            }
-
-            const auto deadline =
-                std::chrono::steady_clock::now() +
-                std::chrono::seconds(5);
-
-            while (running &&
-                std::chrono::steady_clock::now() < deadline)
-            {
-                fd_set writable;
-                fd_set failed;
-
-                FD_ZERO(&writable);
-                FD_ZERO(&failed);
-
-                FD_SET(s, &writable);
-                FD_SET(s, &failed);
-
-                timeval timeout{};
-                timeout.tv_sec = 0;
-                timeout.tv_usec = 50000;
-
-#ifdef _WIN32
-                int result = select(
-                    0, nullptr, &writable, &failed, &timeout);
-#else
-                int result = select(
-                    s + 1, nullptr, &writable, &failed, &timeout);
-#endif
-
-                if (result < 0)
-                {
-                    return false;
-                }
-
-                if (result == 0)
-                {
-                    continue;
-                }
-
-                int socket_error = 0;
-
-#ifdef _WIN32
-                int length = sizeof(socket_error);
-#else
-                socklen_t length = sizeof(socket_error);
-#endif
-
-                if (getsockopt(
-                    s, SOL_SOCKET, SO_ERROR,
-                    reinterpret_cast<char*>(&socket_error),
-                    &length) != 0)
-                {
-                    return false;
-                }
-
-                return socket_error == 0 &&
-                    FD_ISSET(s, &writable);
-            }
-
-            return false;
-        }
-
     } // namespace
 
     // 隐藏具体的 Socket、线程及消息队列。
@@ -254,15 +117,6 @@ namespace ccg
 
         std::atomic<bool> running{false};
         std::atomic<bool> connected{false};
-        // Relay connection state and configuration.
-        std::atomic<NetworkManager::RelayState> relay_state{
-            NetworkManager::RelayState::kIdle
-        };
-
-        std::string relay_code;
-        std::string relay_server_ip;
-        uint16_t relay_server_port = 0;
-        bool relay_host = false;
 
         uint16_t port = 0;
 
@@ -308,12 +162,6 @@ namespace ccg
         {
             connected = false;
 
-            if (relay_server_port != 0)
-            {
-                relay_state =
-                    NetworkManager::RelayState::kFailed;
-            }
-
             if (running.exchange(false))
             {
                 ReportError(message);
@@ -346,14 +194,6 @@ namespace ccg
             recv_buffer.clear();
             pending_send.clear();
 
-            // Reset relay connection state.
-            relay_code.clear();
-            relay_server_ip.clear();
-            relay_server_port = 0;
-            relay_host = false;
-
-            relay_state =
-                NetworkManager::RelayState::kIdle;
         }
 
         void StartWorker()
@@ -366,29 +206,11 @@ namespace ccg
                     {
                         try
                         {
-                            // Relay mode: complete the handshake first.
-                            if (relay_server_port != 0)
-                            {
-                                if (!RunRelayHandshake())
-                                {
-                                    CloseSocket(peer);
-                                    peer = kInvalidSocket;
-                                    return;
-                                }
-                            }
-
-                            // Direct TCP and relay share the same loop.
                             Run();
                         }
                         catch (...)
                         {
                             Disconnect("Network worker failed");
-                        }
-
-                        if (relay_server_port != 0)
-                        {
-                            CloseSocket(peer);
-                            peer = kInvalidSocket;
                         }
                     });
             }
@@ -398,242 +220,6 @@ namespace ccg
                 connected = false;
                 throw;
             }
-        }
-
-        bool SendRelayHandshake(const std::string& data)
-        {
-            size_t offset = 0;
-
-            const auto deadline =
-                std::chrono::steady_clock::now() +
-                std::chrono::seconds(10);
-
-            int flags = 0;
-
-#if !defined(_WIN32) && defined(MSG_NOSIGNAL)
-            flags = MSG_NOSIGNAL;
-#endif
-
-            while (running &&
-                std::chrono::steady_clock::now() < deadline)
-            {
-                if (offset == data.size())
-                {
-                    return true;
-                }
-
-                auto n = send(
-                    peer,
-                    data.data() + offset,
-                    static_cast<int>(data.size() - offset),
-                    flags
-                );
-
-                if (n > 0)
-                {
-                    offset += static_cast<size_t>(n);
-
-                    if (offset == data.size())
-                    {
-                        return true;
-                    }
-                }
-                else if (n == 0 || !WouldBlock())
-                {
-                    return false;
-                }
-
-                std::this_thread::sleep_for(
-                    std::chrono::milliseconds(2)
-                );
-            }
-
-            return false;
-        }
-
-        bool ReadRelayReply(
-            nlohmann::json& reply,
-            int timeout_seconds)
-        {
-            const auto deadline =
-                std::chrono::steady_clock::now() +
-                std::chrono::seconds(timeout_seconds);
-
-            char buffer[4096];
-
-            while (running &&
-                std::chrono::steady_clock::now() < deadline)
-            {
-                const auto pos = recv_buffer.find('\n');
-
-                if (pos != std::string::npos)
-                {
-                    if (pos >= 4096)
-                    {
-                        return false;
-                    }
-
-                    std::string line =
-                        recv_buffer.substr(0, pos);
-
-                    recv_buffer.erase(0, pos + 1);
-
-                    try
-                    {
-                        reply = nlohmann::json::parse(line);
-                        return reply.is_object();
-                    }
-                    catch (const nlohmann::json::exception&)
-                    {
-                        return false;
-                    }
-                }
-
-                if (recv_buffer.size() >= 4096)
-                {
-                    return false;
-                }
-
-                auto n = recv(
-                    peer,
-                    buffer,
-                    sizeof(buffer),
-                    0
-                );
-
-                if (n > 0)
-                {
-                    recv_buffer.append(
-                        buffer,
-                        static_cast<size_t>(n)
-                    );
-                }
-                else if (n == 0 || !WouldBlock())
-                {
-                    return false;
-                }
-
-                std::this_thread::sleep_for(
-                    std::chrono::milliseconds(2)
-                );
-            }
-
-            return false;
-        }
-
-        bool RunRelayHandshake()
-        {
-            using State = NetworkManager::RelayState;
-
-            peer = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-
-            if (peer == kInvalidSocket)
-            {
-                Disconnect("Failed to create relay socket");
-                return false;
-            }
-
-            if (!ConnectRelaySocket(
-                peer,
-                relay_server_ip,
-                relay_server_port,
-                running))
-            {
-                Disconnect("Failed to connect to relay server");
-                return false;
-            }
-
-            if (!SendRelayHandshake(
-                MakeRelayHandshake(relay_host, relay_code)))
-            {
-                Disconnect("Failed to send relay handshake");
-                return false;
-            }
-
-            nlohmann::json reply;
-
-            if (!ReadRelayReply(reply, 10))
-            {
-                Disconnect("Relay handshake timed out");
-                return false;
-            }
-
-            try
-            {
-                const std::string status =
-                    reply.value("status", std::string{});
-
-                if (status == "error")
-                {
-                    Disconnect(
-                        reply.value("reason",
-                            std::string("Relay rejected request")));
-                    return false;
-                }
-
-                const std::string code =
-                    reply.value("code", std::string{});
-
-                if (!ValidRelayCode(code))
-                {
-                    Disconnect("Invalid relay room code");
-                    return false;
-                }
-
-                if (relay_host)
-                {
-                    if (status != "created")
-                    {
-                        Disconnect("Unexpected create response");
-                        return false;
-                    }
-
-                    {
-                        std::lock_guard<std::mutex> lock(mutex);
-                        relay_code = code;
-                    }
-
-                    relay_state = State::kWaitingForGuest;
-
-                    if (!ReadRelayReply(reply, 305))
-                    {
-                        Disconnect("Waiting for guest timed out");
-                        return false;
-                    }
-
-                    if (reply.value("status", std::string{}) != "paired" ||
-                        reply.value("code", std::string{}) != code)
-                    {
-                        Disconnect(
-                            reply.value("reason",
-                                std::string("Relay pairing failed")));
-                        return false;
-                    }
-                }
-                else
-                {
-                    if (status != "joined" || code != relay_code)
-                    {
-                        Disconnect("Unexpected join response");
-                        return false;
-                    }
-                }
-            }
-            catch (const nlohmann::json::exception&)
-            {
-                Disconnect("Invalid relay response");
-                return false;
-            }
-
-            if (!running)
-            {
-                return false;
-            }
-
-            connected = true;
-            relay_state = State::kConnected;
-
-            return true;
         }
 
         void Run()
@@ -711,15 +297,6 @@ namespace ccg
 
         void Receive()
         {
-            // The relay handshake may leave game frames
-            // in the receive buffer.
-            DecodeBufferedMessages();
-
-            if (!running)
-            {
-                return;
-            }
-
             char buffer[8192];
 
             auto n = recv(peer, buffer, sizeof(buffer), 0);
@@ -940,132 +517,6 @@ namespace ccg
         }
 
         return true;
-    }
-
-    bool NetworkManager::HostRelay(
-        const std::string& server_ip,
-        uint16_t server_port,
-        std::string* error)
-    {
-        Close();
-
-        if (error != nullptr)
-        {
-            error->clear();
-        }
-
-        if (!impl_->initialized)
-        {
-            return Fail(error, "网络初始化失败");
-        }
-
-        if (server_port == 0)
-        {
-            return Fail(error, "中继服务器端口无效");
-        }
-
-        sockaddr_in addr{};
-
-        if (inet_pton(AF_INET, server_ip.c_str(),
-            &addr.sin_addr) != 1)
-        {
-            return Fail(error, "中继服务器 IP 地址无效");
-        }
-
-        impl_->relay_server_ip = server_ip;
-        impl_->relay_server_port = server_port;
-        impl_->relay_host = true;
-
-        local_player_ = 0;
-
-        impl_->relay_state = RelayState::kConnecting;
-
-        try
-        {
-            impl_->StartWorker();
-        }
-        catch (...)
-        {
-            Close();
-            return Fail(error, "创建中继网络线程失败");
-        }
-
-        return true;
-    }
-
-    bool NetworkManager::JoinRelay(
-        const std::string& server_ip,
-        uint16_t server_port,
-        const std::string& room_code,
-        std::string* error)
-    {
-        Close();
-
-        if (error != nullptr)
-        {
-            error->clear();
-        }
-
-        if (!impl_->initialized)
-        {
-            return Fail(error, "网络初始化失败");
-        }
-
-        if (!ValidRelayCode(room_code))
-        {
-            return Fail(error, "请输入六位数字房间号");
-        }
-
-        if (server_port == 0)
-        {
-            return Fail(error, "中继服务器端口无效");
-        }
-
-        sockaddr_in addr{};
-
-        if (inet_pton(AF_INET, server_ip.c_str(),
-            &addr.sin_addr) != 1)
-        {
-            return Fail(error, "中继服务器 IP 地址无效");
-        }
-
-        impl_->relay_server_ip = server_ip;
-        impl_->relay_server_port = server_port;
-        impl_->relay_host = false;
-
-        {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            impl_->relay_code = room_code;
-        }
-
-        local_player_ = 1;
-
-        impl_->relay_state = RelayState::kConnecting;
-
-        try
-        {
-            impl_->StartWorker();
-        }
-        catch (...)
-        {
-            Close();
-            return Fail(error, "创建中继网络线程失败");
-        }
-
-        return true;
-    }
-
-    NetworkManager::RelayState
-        NetworkManager::relay_state() const
-    {
-        return impl_->relay_state.load();
-    }
-
-    std::string NetworkManager::relay_room_code() const
-    {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-
-        return impl_->relay_code;
     }
 
     void NetworkManager::Close()

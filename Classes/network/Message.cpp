@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/network/Message.cpp
 // 负责人：D
 //
@@ -48,6 +48,8 @@ namespace ccg
       return "PING";
     case MessageType::kPong:
       return "PONG";
+    case MessageType::kBattleEvent:
+        return "BATTLE_EVENT";
     }
     return "UNKNOWN";
   }
@@ -78,6 +80,7 @@ namespace ccg
         {"ERROR", MessageType::kError},
         {"PING", MessageType::kPing},
         {"PONG", MessageType::kPong},
+        {"BATTLE_EVENT", MessageType::kBattleEvent},
     };
     for (const auto &item : kTable)
     {
