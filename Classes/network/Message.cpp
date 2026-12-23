@@ -50,6 +50,8 @@ namespace ccg
       return "PONG";
     case MessageType::kBattleEvent:
         return "BATTLE_EVENT";
+    case MessageType::kCoopRunState:
+        return "COOP_RUN_STATE";
     }
     return "UNKNOWN";
   }
@@ -81,6 +83,7 @@ namespace ccg
         {"PING", MessageType::kPing},
         {"PONG", MessageType::kPong},
         {"BATTLE_EVENT", MessageType::kBattleEvent},
+        {"COOP_RUN_STATE", MessageType::kCoopRunState},
     };
     for (const auto &item : kTable)
     {

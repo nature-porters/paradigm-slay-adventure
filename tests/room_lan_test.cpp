@@ -1,4 +1,5 @@
-﻿#include <vector>
+﻿#include "network/CoopRunStateCodec.h"
+#include <vector>
 #include "network/BattleEventCodec.h"
 #include <chrono>
 #include <functional>
@@ -566,6 +567,123 @@ int main()
                     GameStateCodec::Encode(client.state());
             }),
         "Initial battle state synchronized"
+    );
+
+    // 13.3.1 检查双人冒险状态同步
+
+    Check(
+        host.HasCoopRun(),
+        "Host has cooperative adventure"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return client.HasCoopRun();
+            }),
+        "Client receives cooperative adventure"
+    );
+
+    Check(
+        host.coop_state().phase ==
+        CoopRunPhase::kBattle &&
+        client.coop_state().phase ==
+        CoopRunPhase::kBattle,
+        "Cooperative adventure starts in battle phase"
+    );
+
+    Check(
+        host.coop_state().battle_epoch == 1 &&
+        client.coop_state().battle_epoch == 1,
+        "Initial battle epoch synchronized"
+    );
+
+    Check(
+        host.coop_state().revision > 0 &&
+        host.coop_state().revision ==
+        client.coop_state().revision,
+        "Adventure revision synchronized"
+    );
+
+    Check(
+        host.coop_state().seed ==
+        client.coop_state().seed,
+        "Adventure seed synchronized"
+    );
+
+    Check(
+        !host.coop_state().map.nodes.empty() &&
+        host.coop_state().map.nodes.size() ==
+        client.coop_state().map.nodes.size(),
+        "Complete adventure map synchronized"
+    );
+
+    Check(
+        host.coop_state().map.current_node == 0 &&
+        client.coop_state().map.current_node == 0,
+        "Opening map node synchronized"
+    );
+
+    Check(
+        host.coop_state().map.floor == 0 &&
+        client.coop_state().map.floor == 0,
+        "Initial adventure floor synchronized"
+    );
+
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto& a = host.coop_state().players[i];
+        const auto& b = client.coop_state().players[i];
+
+        Check(
+            a.player_id == i &&
+            b.player_id == i,
+            "Adventure player ID synchronized"
+        );
+
+        Check(
+            !a.character.empty() &&
+            a.character == b.character,
+            "Adventure character synchronized"
+        );
+
+        Check(
+            a.hp > 0 &&
+            a.hp == b.hp &&
+            a.max_hp == b.max_hp,
+            "Adventure HP synchronized"
+        );
+
+        Check(
+            a.max_energy == b.max_energy,
+            "Adventure energy synchronized"
+        );
+
+        Check(
+            a.gold == b.gold,
+            "Adventure gold synchronized"
+        );
+
+        Check(
+            !a.deck.empty() &&
+            a.deck == b.deck,
+            "Adventure deck synchronized"
+        );
+
+        Check(
+            a.relics == b.relics,
+            "Adventure relics synchronized"
+        );
+    }
+
+    Check(
+        CoopRunStateCodec::Encode(
+            host.coop_state()
+        ) ==
+        CoopRunStateCodec::Encode(
+            client.coop_state()
+        ),
+        "Complete cooperative snapshot synchronized"
     );
 
     // 13.4 检查真实战斗配置

@@ -2,6 +2,7 @@
 #include "network/RoomManager.h"
 #include "network/GameStateCodec.h"
 #include "network/BattleEventCodec.h"
+#include "network/CoopRunStateCodec.h"
 #include <utility>
 #include "adventure/ContentDatabase.h"
 #include "adventure/RelicManager.h"
@@ -237,9 +238,14 @@ namespace ccg
         // 释放整局双人冒险数据。
         coop_run_.reset();
 
+        // 清除冒险快照，避免旧房间的数据残留。
+        coop_state_ = CoopRunState{};
+
         // 重置房间信息
         room_ = RoomInfo{};
         room_.phase = RoomPhase::kClosed;
+
+        coop_state_ = CoopRunState{};
 
         // 重置战斗快照
         state_ = GameState{};
@@ -955,6 +961,23 @@ namespace ccg
             return;
         }
 
+        // 构建开局冒险快照，第一场战斗编号为 1。
+        CoopRunState initial_snapshot;
+
+        if (!BuildCoopRunState(
+            1,
+            &initial_snapshot,
+            &error
+        ))
+        {
+            coop_run_->Reset();
+
+            last_error_ =
+                "生成双人冒险快照失败: " + error;
+
+            return;
+        }
+
         // 7. 加载联机遗物数据库
         auto relics = std::make_unique<RelicManager>();
 
@@ -1009,8 +1032,12 @@ namespace ccg
             ? RoomPhase::kResult
             : RoomPhase::kInBattle;
 
-        // 13. 同步房间及战斗状态
+        // 13. 保存开局冒险快照
+        coop_state_ = std::move(initial_snapshot);
+
+        // 14. 依次同步房间、冒险和战斗状态
         BroadcastRoomInfo();
+        BroadcastCoopRunState();
         BroadcastState();
     }
 
@@ -1049,6 +1076,225 @@ namespace ccg
             EncodeRoomInfo(room_)));
     }
 
+
+    // ============================================================
+// 双人冒险状态同步
+// ============================================================
+
+    bool RoomManager::BuildCoopRunState(
+        uint32_t battle_epoch,
+        CoopRunState* out,
+        std::string* error
+    ) const
+    {
+        if (error != nullptr)
+        {
+            error->clear();
+        }
+
+        auto fail = [&](const std::string& message)
+            {
+                if (error != nullptr)
+                {
+                    *error = message;
+                }
+                return false;
+            };
+
+        if (out == nullptr)
+        {
+            return fail("冒险快照输出参数为空");
+        }
+
+        if (!is_host_)
+        {
+            return fail("只有房主可以生成冒险快照");
+        }
+
+        if (!coop_run_ || !coop_run_->active())
+        {
+            return fail("双人冒险尚未初始化");
+        }
+
+        const auto& run = *coop_run_;
+
+        const auto* map = run.map();
+        const auto* host = run.PlayerRun(0);
+        const auto* guest = run.PlayerRun(1);
+
+        if (!map || !host || !guest)
+        {
+            return fail("双人冒险数据不完整");
+        }
+
+        // 两名玩家必须处于同一条冒险路线。
+        if (host->map_id != guest->map_id ||
+            host->current_node != guest->current_node ||
+            host->floor != guest->floor ||
+            host->visited != guest->visited)
+        {
+            return fail("双人冒险路线不一致");
+        }
+
+        CoopRunState snapshot;
+
+        // 1. 整局冒险信息
+        snapshot.active = true;
+        snapshot.phase = run.phase();
+        snapshot.seed = run.seed();
+        snapshot.revision = run.revision();
+        snapshot.battle_epoch = battle_epoch;
+        snapshot.finished = run.finished();
+        snapshot.victory = run.victory();
+
+        // 2. 双方共享的地图信息
+        snapshot.map.map_id = host->map_id;
+        snapshot.map.start_node = map->start_node();
+        snapshot.map.current_node = run.current_node();
+        snapshot.map.rows = map->rows();
+        snapshot.map.floor = run.floor();
+        snapshot.map.nodes = map->nodes();
+        snapshot.map.visited = host->visited;
+        snapshot.map.reachable = run.ReachableNodes();
+
+        // 3. 两名玩家各自的冒险数据
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto* source = run.PlayerRun(i);
+            auto& target = snapshot.players[i];
+
+            target.player_id = i;
+            target.character = source->character;
+
+            target.hp = source->hp;
+            target.max_hp = source->max_hp;
+            target.max_energy = source->max_energy;
+            target.gold = source->gold;
+
+            target.deck = source->deck;
+            target.relics = source->relics;
+
+            target.reward_choices =
+                run.RewardChoices(i);
+
+            target.reward_completed =
+                run.RewardCompleted(i);
+        }
+
+        // 4. 使用已有的快照校验器检查数据
+        if (!CoopRunStateCodec::Validate(
+            snapshot,
+            error
+        ))
+        {
+            return false;
+        }
+
+        // 校验全部通过后再替换输出。
+        *out = std::move(snapshot);
+
+        return true;
+    }
+
+
+    void RoomManager::BroadcastCoopRunState()
+    {
+        if (!is_host_ || !coop_state_.active)
+        {
+            return;
+        }
+
+        Message msg;
+
+        msg.type = MessageType::kCoopRunState;
+        msg.seq = coop_state_.revision;
+
+        msg.payload =
+            CoopRunStateCodec::Encode(coop_state_);
+
+        network_.Send(msg);
+    }
+
+
+    void RoomManager::ReceiveCoopRunState(
+        const Message& msg
+    )
+    {
+        // 房主只使用自己生成的冒险数据。
+        if (is_host_)
+        {
+            return;
+        }
+
+        CoopRunState incoming;
+        std::string error;
+
+        if (!CoopRunStateCodec::Decode(
+            msg.payload,
+            &incoming,
+            &error
+        ))
+        {
+            last_error_ =
+                "解析双人冒险状态失败: " + error;
+            return;
+        }
+
+        if (!incoming.active)
+        {
+            last_error_ = "收到无效的双人冒险状态";
+            return;
+        }
+
+        // 消息版本必须和快照内部版本一致。
+        if (msg.seq != incoming.revision)
+        {
+            last_error_ = "双人冒险状态版本不一致";
+            return;
+        }
+
+        if (coop_state_.active)
+        {
+            // 同一局冒险的随机种子不能改变。
+            if (incoming.seed != coop_state_.seed)
+            {
+                last_error_ = "双人冒险随机种子不一致";
+                return;
+            }
+
+            // 忽略重复或过期的快照。
+            if (incoming.revision <=
+                coop_state_.revision)
+            {
+                return;
+            }
+
+            if (incoming.battle_epoch <
+                coop_state_.battle_epoch)
+            {
+                last_error_ = "双人冒险战斗编号异常";
+                return;
+            }
+        }
+
+        // 必须与当前房间的玩家身份一致。
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto* player = FindPlayer(i);
+
+            if (!player ||
+                incoming.players[i].player_id != i ||
+                incoming.players[i].character !=
+                player->character)
+            {
+                last_error_ = "双人冒险玩家身份不一致";
+                return;
+            }
+        }
+
+        // 只有完整校验通过后才更新本地缓存。
+        coop_state_ = std::move(incoming);
+    }
 
     void RoomManager::BroadcastState()
     {
@@ -1323,6 +1569,12 @@ namespace ccg
 
             case MessageType::kPong:
                 break;
+
+            case MessageType::kCoopRunState:
+            {
+                ReceiveCoopRunState(msg);
+                return;
+            }
 
             case MessageType::kBattleEvent:
             {

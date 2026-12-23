@@ -40,6 +40,7 @@ enum class MessageType {
   kPing,             // 双向心跳
   kPong,             // 双向心跳回应
   kBattleEvent,      // S->C 权威战斗事件，用于动画和音效同步
+  kCoopRunState,     // S->C 双人冒险完整状态快照
 };
 
 // 大厅里显示的一名玩家。

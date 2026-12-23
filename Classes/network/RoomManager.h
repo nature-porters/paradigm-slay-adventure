@@ -12,6 +12,7 @@
 #include "network/Message.h"
 #include "network/NetworkManager.h"
 #include "network/LanDiscovery.h"
+#include "network/CoopRunState.h"
 
 namespace ccg
 {
@@ -134,6 +135,20 @@ namespace ccg
 
         bool CanStartGame() const;
 
+        // ---- 双人冒险状态查询 ----
+
+// 房主与客机均通过此接口读取冒险快照。
+        const CoopRunState& coop_state() const
+        {
+            return coop_state_;
+        }
+
+        // 当前是否存在双人冒险。
+        bool HasCoopRun() const
+        {
+            return coop_state_.active;
+        }
+
         // ---- 联机战斗事件回调 ----
 
         using BattleEventHandler =
@@ -246,6 +261,23 @@ namespace ccg
 
         void BroadcastState();
 
+        // ---- 双人冒险状态同步 ----
+
+// 从房主的冒险管理器构建完整快照。
+        bool BuildCoopRunState(
+            uint32_t battle_epoch,
+            CoopRunState* out,
+            std::string* error
+        ) const;
+
+        // 广播当前冒险快照。
+        void BroadcastCoopRunState();
+
+        // 客机接收并校验冒险快照。
+        void ReceiveCoopRunState(
+            const Message& msg
+        );
+
         // 广播房主产生的真实战斗事件。
         void BroadcastBattleEvent(const BattleEvent& event);
 
@@ -280,6 +312,10 @@ namespace ccg
 
         RoomInfo room_;
         GameState state_;
+
+        // 双人冒险状态缓存。
+// 房主负责生成，客机通过网络接收。
+        CoopRunState coop_state_;
 
         bool is_host_ = false;
         bool was_connected_ = false;
