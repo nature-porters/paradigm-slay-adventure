@@ -209,6 +209,24 @@ add_test(
     COMMAND battle_event_codec_test
 )
 
+# Cooperative adventure progression tests (D)
+add_executable(coop_run_test
+    tests/coop_run_test.cpp
+)
+
+target_link_libraries(coop_run_test
+    PRIVATE game_logic
+)
+
+add_test(
+    NAME coop_run_test
+    COMMAND coop_run_test
+)
+
+set_tests_properties(coop_run_test PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
 # -----------------------------------------------------------------------------
 # Cocos2d-x game application
 # -----------------------------------------------------------------------------
