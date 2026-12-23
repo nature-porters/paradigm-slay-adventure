@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：tests/battle_flow_test.cpp
 // 用途：A 的端到端测试 —— 用测试替身（tests/stubs_cards.cpp）跑完整一局。
 //
@@ -333,6 +333,41 @@ int main() {
       }
     }
     Check(same, "同种子手牌顺序一致");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. 抽牌堆空时，弃牌堆洗回抽牌堆
+  // ---------------------------------------------------------------------------
+  {
+    EnemyDef slime = MakeSlime(1000);
+    RecordingObserver observer;
+    BattleManager battle;
+    std::vector<CardDefId> deck(10, "strike");
+    battle.StartBattle(MakeConfig(80, 1000, deck, &slime, 77),
+                       &cards, nullptr, &observer);
+
+    Check(battle.state().players[0].draw_count == 5 &&
+              battle.state().players[0].discard_count == 0,
+          "开局：抽牌堆 5、弃牌堆 0");
+
+    battle.EndTurn(0);
+    Check(battle.state().players[0].draw_count == 0 &&
+              battle.state().players[0].discard_count == 5,
+          "第一回合结束：抽牌堆 0、弃牌堆 5");
+
+    battle.EndTurn(0);
+    Check(battle.state().players[0].draw_count == 5 &&
+              battle.state().players[0].discard_count == 0,
+          "第二回合结束：弃牌堆洗回，抽牌堆 5、弃牌堆 0");
+
+    bool shuffled = false;
+    for (const auto& event : observer.events) {
+      if (event.kind == EventKind::kShuffle) {
+        shuffled = true;
+        break;
+      }
+    }
+    Check(shuffled, "洗牌事件 kShuffle 已触发");
   }
 
   std::printf("\n");
