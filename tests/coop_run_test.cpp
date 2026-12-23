@@ -512,10 +512,95 @@ int main()
     // 8. Treasure node
     // -------------------------------------------------------------------------
 
+    // Verify the elite node on the updated map.
     Check(
         run.EnterNode(8, &error),
+        "Enter elite node eight"
+    );
+
+    Check(
+        run.phase() == CoopRunPhase::kBattle,
+        "Elite battle phase"
+    );
+
+    CheckRoute(run);
+
+    Check(
+        run.MakeBattleConfig(&config, &error),
+        "Build elite battle config"
+    );
+
+    WinBattle(run);
+    SkipBoth(run);
+
+    Check(
+        run.EnterNode(9, &error),
+        "Enter rest after elite battle"
+    );
+
+    Check(
+        run.ResolveRest(&error),
+        "Resolve rest after elite battle"
+    );
+
+    Check(
+        run.EnterNode(11, &error),
+        "Reach boss through elite route"
+    );
+
+    WinBattle(run);
+
+    Check(
+        run.finished() && run.victory(),
+        "Complete elite route"
+    );
+
+    // Start another adventure to verify the treasure route.
+    Check(
+        run.StartNewRun(
+            "ironwall", "poisonblade", 12345, &error
+        ),
+        "Start treasure route"
+    );
+
+    WinBattle(run);
+    SkipBoth(run);
+
+    Check(
+        run.EnterNode(2, &error),
+        "Enter treasure route node two"
+    );
+
+    WinBattle(run);
+    SkipBoth(run);
+
+    Check(
+        run.EnterNode(4, &error),
+        "Enter treasure route node four"
+    );
+
+    WinBattle(run);
+    SkipBoth(run);
+
+    Check(
+        run.EnterNode(5, &error),
+        "Enter elite node five"
+    );
+
+    Check(
+        run.phase() == CoopRunPhase::kBattle,
+        "Treasure route elite battle phase"
+    );
+
+    WinBattle(run);
+    SkipBoth(run);
+
+    Check(
+        run.EnterNode(7, &error),
         "Enter treasure node"
     );
+
+    CheckRoute(run);
 
     Check(
         run.phase() == CoopRunPhase::kTreasure,
