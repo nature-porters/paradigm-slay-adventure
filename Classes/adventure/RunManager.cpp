@@ -27,6 +27,12 @@ constexpr const char* kEncountersPath = "Resources/data/encounters.json";
 constexpr const char* kRelicsPath = "Resources/data/relics.json";
 constexpr const char* kChapterId = "chapter1";
 
+// 每关战斗牌堆的余量规则：
+//   - 总伤害至少为敌人总血量的 150%，避免刚好打完、手牌先耗尽；
+//   - 战斗牌堆至少 15 张，保证有多轮抽牌空间。
+constexpr int kBattleDeckMinSize = 15;
+constexpr int kBattleDamageMarginPercent = 150;
+
 // 从 relics.json 读全部遗物 id（战后遗物奖励池）。
 bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
   std::ifstream in(path);
@@ -225,7 +231,9 @@ BattleConfig RunManager::MakeBattleConfig() const {
     }
   }
 
-  // 每关初始手牌堆的总伤害必须足够打败本轮敌人：
+  // 每关初始手牌堆要留出余量：
+  //   - 总伤害至少是敌人总血量的 150%；
+  //   - 战斗牌堆至少 15 张，避免敌人没死手牌先抽完。
   // 不够时只在本场战斗的牌堆里补若干张“打击”，不写回整局牌组。
   if (!config.players.empty()) {
     int total_enemy_hp = 0;
@@ -237,16 +245,23 @@ BattleConfig RunManager::MakeBattleConfig() const {
     }
 
     if (total_enemy_hp > 0) {
+      const int required_damage =
+          (total_enemy_hp * kBattleDamageMarginPercent + 99) / 100;
       int total_damage = 0;
       for (const auto& card : config.players[0].deck) {
         total_damage += CardDamagePotential(card);
       }
 
       const int strike_damage = CardDamagePotential("strike");
-      while (strike_damage > 0 && total_damage < total_enemy_hp) {
+      while (strike_damage > 0 &&
+             (total_damage < required_damage ||
+              static_cast<int>(config.players[0].deck.size()) <
+                  kBattleDeckMinSize)) {
         config.players[0].deck.push_back("strike");
         total_damage += strike_damage;
       }
+
+
     }
   }
 
