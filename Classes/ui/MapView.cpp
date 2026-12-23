@@ -13,6 +13,14 @@ USING_NS_CC;
 
 namespace ccg {
 
+namespace {
+// 连线：深色、加粗（drawSegment 的 radius 是半宽，约 6px），比原来的 1px 灰线清晰。
+constexpr float kEdgeThickness = 3.0f;
+// 悬停放大倍数与动画 tag。
+constexpr float kHoverScale = 1.2f;
+constexpr int kHoverActionTag = 0x7A0D;
+}  // namespace
+
 MapView* MapView::create() {
   MapView* view = new (std::nothrow) MapView();
   if (view && view->init()) {
@@ -35,6 +43,14 @@ bool MapView::init() {
   listener->onTouchBegan = CC_CALLBACK_2(MapView::onTouchBegan, this);
   _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, this);
 
+  // 鼠标移动：悬停的可达节点放大，移开后恢复。
+  auto* mouseListener = EventListenerMouse::create();
+  mouseListener->onMouseMove = [this](Event* event) {
+    auto* mouse = static_cast<EventMouse*>(event);
+    OnMouseMove(convertToNodeSpace(mouse->getLocationInView()));
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
+
   return true;
 }
 
@@ -56,6 +72,7 @@ void MapView::Rebuild() {
   for (auto& kv : node_views_) kv.second->removeFromParent();
   node_views_.clear();
   positions_.clear();
+  hover_nodes_.clear();
   edges_node_->clear();
 
   if (graph_.nodes.empty()) return;
@@ -81,13 +98,13 @@ void MapView::Rebuild() {
     positions_[n.id] = Vec2(x, y);
   }
 
-  // 3. 画连线。
+  // 3. 画连线：深色 + 加粗，比原来的 1px 灰线更清晰。
   for (const auto& e : graph_.edges) {
     auto a = positions_.find(e.first);
     auto b = positions_.find(e.second);
     if (a != positions_.end() && b != positions_.end()) {
-      edges_node_->drawLine(a->second, b->second,
-                            Color4F(0.55f, 0.55f, 0.55f, 1.0f));
+      edges_node_->drawSegment(a->second, b->second, kEdgeThickness,
+                               Color4F(0.08f, 0.10f, 0.14f, 1.0f));
     }
   }
 
@@ -100,15 +117,13 @@ void MapView::Rebuild() {
     auto container = Node::create();
     container->setPosition(p);
 
-    // 高亮圈：当前=金、可达=白，画在图标下面一层。
+    // 发光光圈：当前=金、可达=白，带呼吸动画，画在图标下面一层。
     if (is_current || is_reachable) {
-      auto ring = DrawNode::create();
-      const float r = node_radius_ + (is_current ? 7.0f : 5.0f);
-      ring->drawCircle(
-          Vec2::ZERO, r, 0.0f, 32, false,
-          is_current ? Color4F(1.0f, 0.85f, 0.0f, 1.0f)
-                     : Color4F(1.0f, 1.0f, 1.0f, 1.0f));
-      container->addChild(ring, 0);
+      const Color4F halo_color = is_current
+          ? Color4F(1.0f, 0.82f, 0.15f, 1.0f)
+          : Color4F(1.0f, 1.0f, 1.0f, 1.0f);
+      const float ring_radius = node_radius_ + (is_current ? 7.0f : 5.0f);
+      container->addChild(BuildHalo(halo_color, ring_radius), 0);
     }
 
     auto* icon = Sprite::create(IconFor(n.type));
@@ -135,6 +150,15 @@ void MapView::Rebuild() {
       auto label = Label::createWithSystemFont(LabelFor(n.type), "Arial", 18);
       label->setTextColor(Color4B::WHITE);
       container->addChild(label, 2);
+    }
+
+    // 仅可达节点参与悬停放大（它们才是可被"选择"的节点）。
+    if (is_reachable) {
+      HoverNode hover;
+      hover.node = container;
+      hover.center = p;
+      hover.reachable = true;
+      hover_nodes_.push_back(hover);
     }
 
     addChild(container, 1);
@@ -190,6 +214,55 @@ bool MapView::onTouchBegan(cocos2d::Touch* touch, cocos2d::Event* event) {
     }
   }
   return false;
+}
+
+void MapView::OnMouseMove(const cocos2d::Vec2& position) {
+  for (auto& h : hover_nodes_) {
+    if (h.node == nullptr) continue;
+    const bool inside = position.getDistance(h.center) <= node_radius_ + 6.0f;
+    if (inside == h.hovered) continue;
+    h.hovered = inside;
+
+    // 悬停时放大，移开后恢复原大小。
+    const float target = inside ? kHoverScale : 1.0f;
+    h.node->stopActionByTag(kHoverActionTag);
+    auto* scale = ScaleTo::create(0.12f, target);
+    scale->setTag(kHoverActionTag);
+    h.node->runAction(scale);
+  }
+}
+
+cocos2d::Node* MapView::BuildHalo(const cocos2d::Color4F& color,
+                                  float ring_radius) {
+  auto* halo = Node::create();
+
+  // 软光晕：由内向外渐淡的同心圆，加色混合让边缘发亮。
+  auto* glow = DrawNode::create();
+  glow->setBlendFunc(BlendFunc::ADDITIVE);
+  const float glow_base = ring_radius - 2.0f;
+  const int kGlowSteps = 5;
+  for (int i = 0; i < kGlowSteps; ++i) {
+    const float fade = 1.0f - static_cast<float>(i) / kGlowSteps;
+    glow->drawSolidCircle(Vec2::ZERO, glow_base + i * 5.0f, 0.0f, 32,
+                          Color4F(color.r, color.g, color.b, 0.07f * fade));
+  }
+  halo->addChild(glow, 0);
+
+  // 清晰圆环。
+  auto* ring = DrawNode::create();
+  ring->drawCircle(Vec2::ZERO, ring_radius, 0.0f, 40, false, color);
+  halo->addChild(ring, 1);
+
+  // 呼吸式发光：缩放与透明度同步往返，无限循环。
+  auto* pulse = Sequence::create(
+      Spawn::create(ScaleTo::create(0.7f, 1.15f),
+                    FadeTo::create(0.7f, 240), nullptr),
+      Spawn::create(ScaleTo::create(0.7f, 0.95f),
+                    FadeTo::create(0.7f, 150), nullptr),
+      nullptr);
+  halo->runAction(RepeatForever::create(pulse));
+
+  return halo;
 }
 
 }  // namespace ccg

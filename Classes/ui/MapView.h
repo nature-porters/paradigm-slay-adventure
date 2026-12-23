@@ -39,6 +39,14 @@ class MapView : public cocos2d::Node {
   std::function<void(int)> on_node_selected;
 
  private:
+  // 悬停可放大的节点（仅可达节点会放大）。
+  struct HoverNode {
+    cocos2d::Node* node = nullptr;
+    cocos2d::Vec2 center;
+    bool reachable = false;
+    bool hovered = false;
+  };
+
   void Rebuild();
   cocos2d::Vec2 PositionFor(int row, int index, int count) const;
   cocos2d::Color4F ColorFor(NodeType type) const;
@@ -46,6 +54,9 @@ class MapView : public cocos2d::Node {
   // 节点类型 -> 图标素材路径；没有对应素材（如事件）返回 nullptr，走色块兜底。
   const char* IconFor(NodeType type) const;
   bool onTouchBegan(cocos2d::Touch* touch, cocos2d::Event* event);
+  void OnMouseMove(const cocos2d::Vec2& position);
+  // 构造发光光圈（软光晕 + 清晰圆环 + 呼吸动画）。
+  cocos2d::Node* BuildHalo(const cocos2d::Color4F& color, float ring_radius);
 
   MapGraphView graph_;
   int current_ = -1;
@@ -60,6 +71,7 @@ class MapView : public cocos2d::Node {
   cocos2d::DrawNode* edges_node_ = nullptr;      // 连线层
   std::map<int, cocos2d::Vec2> positions_;       // id -> 屏幕坐标（点击命中用）
   std::map<int, cocos2d::Node*> node_views_;     // id -> 节点容器（清理用）
+  std::vector<HoverNode> hover_nodes_;           // 悬停放大的节点
 };
 
 }  // namespace ccg
