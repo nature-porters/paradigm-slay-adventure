@@ -62,8 +62,8 @@ int main() {
     BattleConfig cfg = rm.MakeBattleConfig();
     check(cfg.players.size() == 1, "单机 1 名玩家");
     check(cfg.players[0].character == "ironwall", "玩家是 ironwall");
-    check(cfg.players[0].deck.size() >= 25,
-          "战斗配置带至少 25 张牌（含起手和牌堆余量）");
+    check(cfg.players[0].deck.size() >= 30,
+          "战斗配置带至少 30 张牌（起手 5 + 手牌堆 25）");
     check(cfg.players[0].retain_block, "铁壁 retain_block=true");
     check(cfg.enemies.size() == 1 && cfg.enemies[0].def_id == "cultist",
           "encounter_cultist -> 1 个 cultist");
@@ -121,6 +121,42 @@ int main() {
     check(r2.run().current_node == cur && r2.run().floor == fl,
           "读档进度一致");
     check(r2.run().deck.size() == deck, "读档牌组一致");
+  }
+
+  // 6. 按敌人类型的初始手牌堆数量
+  {
+    RunManager r(db);
+    r.StartNewRun("ironwall", 11, &err);
+    r.EnterNode(1, &err);
+    r.EnterNode(3, &err);
+    r.EnterNode(5, &err);
+    const BattleConfig elite = r.MakeBattleConfig();
+    check(elite.players[0].deck.size() == 40,
+          "大头地精战斗：起手 5 + 手牌堆 35");
+  }
+  {
+    RunManager r(db);
+    r.StartNewRun("ironwall", 11, &err);
+    r.EnterNode(2, &err);
+    r.EnterNode(4, &err);
+    r.EnterNode(6, &err);
+    r.EnterNode(8, &err);
+    const BattleConfig elite = r.MakeBattleConfig();
+    check(elite.players[0].deck.size() == 40,
+          "颚虫战斗：起手 5 + 手牌堆 35");
+  }
+  {
+    RunManager r(db);
+    r.StartNewRun("ironwall", 11, &err);
+    r.EnterNode(1, &err);
+    r.EnterNode(3, &err);
+    r.EnterNode(5, &err);
+    r.EnterNode(7, &err);
+    r.EnterNode(9, &err);
+    r.EnterNode(11, &err);
+    const BattleConfig boss = r.MakeBattleConfig();
+    check(boss.players[0].deck.size() == 55,
+          "首领战斗：起手 5 + 手牌堆 50");
   }
 
   std::printf("\n结果: %d 项失败\n", failed);

@@ -29,10 +29,14 @@ constexpr const char* kRelicsPath = "Resources/data/relics.json";
 constexpr const char* kChapterId = "chapter1";
 
 // 每关战斗牌堆的余量规则：
-//   - 起手抽完后，手牌堆至少保留 20 张；
-//   - 敌人总血量每超过 30 点 10 点，额外增加 2 张；
-//   - 补牌时按 2 张“打击” + 1 张“防御”的比例补充。
-constexpr int kBattleBaseDrawPileSize = 20;
+//   - 史莱姆/邪教徒：起手抽完后手牌堆 25 张；
+//   - 大头地精/颚虫：手牌堆 35 张；
+//   - 首领：手牌堆 50 张；
+//   - 其他敌人按基础 25 张，每超过 30 点血量 10 点加 2 张；
+//   - 补牌按 2 张“打击” + 1 张“防御”的比例补充。
+constexpr int kBattleBaseDrawPileSize = 25;
+constexpr int kBattleEliteDrawPileSize = 35;
+constexpr int kBattleBossDrawPileSize = 50;
 constexpr int kBattleDeckHpThreshold = 30;
 constexpr int kBattleDeckExtraPerTenHp = 2;
 
@@ -249,14 +253,38 @@ BattleConfig RunManager::MakeBattleConfig() const {
     }
 
     if (total_enemy_hp > 0) {
-      int extra_cards = 0;
-      if (total_enemy_hp > kBattleDeckHpThreshold) {
-        extra_cards =
+      // 按敌人类型决定初始手牌堆数量。
+      int target_draw_pile = kBattleBaseDrawPileSize;
+      bool has_boss = false;
+      bool has_elite = false;
+      bool has_basic = false;
+      for (const auto& enemy : config.enemies) {
+        if (enemy.def == nullptr) {
+          continue;
+        }
+        const std::string& id = enemy.def->id;
+        if (id == "slime_boss") {
+          has_boss = true;
+        } else if (id == "gremlin_nob" || id == "jaw_worm") {
+          has_elite = true;
+        } else if (id == "slime" || id == "cultist") {
+          has_basic = true;
+        }
+      }
+
+      if (has_boss) {
+        target_draw_pile = kBattleBossDrawPileSize;
+      } else if (has_elite) {
+        target_draw_pile = kBattleEliteDrawPileSize;
+      } else if (has_basic) {
+        target_draw_pile = kBattleBaseDrawPileSize;
+      } else if (total_enemy_hp > kBattleDeckHpThreshold) {
+        target_draw_pile +=
             ((total_enemy_hp - kBattleDeckHpThreshold) / 10) *
             kBattleDeckExtraPerTenHp;
       }
-      const int target_deck_size =
-          kStartingHand + kBattleBaseDrawPileSize + extra_cards;
+
+      const int target_deck_size = kStartingHand + target_draw_pile;
 
       int filler_index = 0;
       while (static_cast<int>(config.players[0].deck.size()) <
@@ -433,28 +461,17 @@ bool RunManager::Load(const std::string& path) {
     return false;
   }
 
-  // 恢复奖励池：读档后继续打怪/休息/宝箱时，奖励三选一和遗物池不能是空的。
+  // 恢复奖励/事件/商店的候选池（与 StartNewRun 一致），否则“继续游戏”后
+  // 战后奖励、宝箱、商店都会抽不到东西。
+  rewards_.SetCardPool(def->card_pool);
+  shop_.SetCardPool(def->card_pool);
   std::vector<RelicDefId> all_relics;
   if (!LoadRelicIds(kRelicsPath, &all_relics)) {
     return false;
   }
-  rewards_.SetCardPool(def->card_pool);
   rewards_.SetRelicPool(all_relics);
   events_.SetRelicPool(all_relics);
-
-  // 恢复奖励/事件/商店的候选池（与 StartNewRun 一致），否则“继续游戏”后
-  // 战后奖励、宝箱、商店都会抽不到东西。
-  const CharacterDef* def = characters_.Get(run_.character);
-  if (def != nullptr) {
-    rewards_.SetCardPool(def->card_pool);
-    shop_.SetCardPool(def->card_pool);
-  }
-  std::vector<RelicDefId> all_relics;
-  if (LoadRelicIds(kRelicsPath, &all_relics)) {
-    rewards_.SetRelicPool(all_relics);
-    events_.SetRelicPool(all_relics);
-    shop_.SetRelicPool(all_relics);
-  }
+  shop_.SetRelicPool(all_relics);
 
   // 重新加载地图并恢复 visited 标记。
   std::string map_err;
