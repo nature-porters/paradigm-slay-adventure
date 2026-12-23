@@ -41,6 +41,8 @@ enum class MessageType {
   kPong,             // 双向心跳回应
   kBattleEvent,      // S->C 权威战斗事件，用于动画和音效同步
   kCoopRunState,     // S->C 双人冒险完整状态快照
+  kChooseReward,     // C->S 选择战后奖励卡牌
+  kSkipReward,       // C->S 跳过战后奖励
 };
 
 // 大厅里显示的一名玩家。

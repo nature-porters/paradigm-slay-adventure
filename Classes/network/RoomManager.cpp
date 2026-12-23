@@ -240,12 +240,14 @@ namespace ccg
 
         // 清除冒险快照，避免旧房间的数据残留。
         coop_state_ = CoopRunState{};
+        reward_request_pending_ = false;
 
         // 重置房间信息
         room_ = RoomInfo{};
         room_.phase = RoomPhase::kClosed;
 
         coop_state_ = CoopRunState{};
+        reward_request_pending_ = false;
 
         // 重置战斗快照
         state_ = GameState{};
@@ -1034,6 +1036,7 @@ namespace ccg
 
         // 13. 保存开局冒险快照
         coop_state_ = std::move(initial_snapshot);
+        reward_request_pending_ = false;
 
         // 14. 依次同步房间、冒险和战斗状态
         BroadcastRoomInfo();
@@ -1292,6 +1295,19 @@ namespace ccg
             }
         }
 
+        // 收到自己的奖励确认后解除等待。
+// 对方先完成奖励时保留自己的请求等待状态。
+        if (incoming.phase != CoopRunPhase::kReward ||
+            incoming.battle_epoch !=
+            coop_state_.battle_epoch ||
+            (local_player_ >= 0 &&
+                local_player_ < 2 &&
+                incoming.players[local_player_]
+                .reward_completed))
+        {
+            reward_request_pending_ = false;
+        }
+
         // 只有完整校验通过后才更新本地缓存。
         coop_state_ = std::move(incoming);
     }
@@ -1348,6 +1364,51 @@ namespace ccg
 
             switch (msg.type)
             {
+
+            case MessageType::kChooseReward:
+            case MessageType::kSkipReward:
+            {
+                const bool skip =
+                    msg.type == MessageType::kSkipReward;
+
+                CardDefId card;
+
+                if (!skip)
+                {
+                    if (!data.contains("card") ||
+                        !data.at("card").is_string())
+                    {
+                        SendError("奖励卡牌参数错误");
+                        return;
+                    }
+
+                    card = data.at("card")
+                        .get<std::string>();
+
+                    if (card.empty())
+                    {
+                        SendError("奖励卡牌不能为空");
+                        return;
+                    }
+                }
+
+                std::string error;
+
+                // 当前双人房间中，远端客机固定为玩家 1。
+                // 不允许客机指定其他玩家身份。
+                if (!ApplyCoopReward(
+                    1,
+                    skip,
+                    card,
+                    msg.seq,
+                    &error
+                ))
+                {
+                    SendError(error);
+                }
+
+                return;
+            }
 
             case MessageType::kJoinRoom:
             {
@@ -1557,8 +1618,16 @@ namespace ccg
             }
 
             case MessageType::kError:
-                OnError(data.at("message").get<std::string>());
+            {
+                // 允许奖励请求失败后重新选择。
+                reward_request_pending_ = false;
+
+                OnError(
+                    data.at("message").get<std::string>()
+                );
+
                 break;
+            }
 
             case MessageType::kPing:
                 network_.Send(MakeMessage(
@@ -1969,6 +2038,289 @@ namespace ccg
     // ============================================================
 // 双人冒险战后结算
 // ============================================================
+
+    // ============================================================
+// 双人联机奖励选择
+// ============================================================
+
+    bool RoomManager::CanChooseReward() const
+    {
+        if (!IsConnected() ||
+            room_.phase != RoomPhase::kResult ||
+            !coop_state_.active ||
+            coop_state_.finished ||
+            coop_state_.phase != CoopRunPhase::kReward)
+        {
+            return false;
+        }
+
+        if (local_player_ < 0 ||
+            local_player_ >= 2)
+        {
+            return false;
+        }
+
+        if (reward_request_pending_)
+        {
+            return false;
+        }
+
+        const auto& player =
+            coop_state_.players[local_player_];
+
+        return !player.reward_completed;
+    }
+
+
+    bool RoomManager::LocalRewardCompleted() const
+    {
+        if (!coop_state_.active ||
+            local_player_ < 0 ||
+            local_player_ >= 2)
+        {
+            return false;
+        }
+
+        return coop_state_
+            .players[local_player_]
+            .reward_completed;
+    }
+
+
+    bool RoomManager::WaitingForRewardPartner() const
+    {
+        if (!IsConnected() ||
+            !coop_state_.active ||
+            coop_state_.phase != CoopRunPhase::kReward ||
+            local_player_ < 0 ||
+            local_player_ >= 2)
+        {
+            return false;
+        }
+
+        const int partner = 1 - local_player_;
+
+        return LocalRewardCompleted() &&
+            !coop_state_.players[partner]
+            .reward_completed;
+    }
+
+
+    bool RoomManager::ApplyCoopReward(
+        int player_id,
+        bool skip,
+        const CardDefId& card,
+        uint32_t battle_epoch,
+        std::string* error
+    )
+    {
+        if (error != nullptr)
+        {
+            error->clear();
+        }
+
+        auto fail = [&](const std::string& message)
+            {
+                if (error != nullptr)
+                {
+                    *error = message;
+                }
+
+                return false;
+            };
+
+        // 只有房主可以修改真实冒险数据。
+        if (!is_host_ || !IsConnected())
+        {
+            return fail("当前无法处理奖励请求");
+        }
+
+        if (!coop_run_ ||
+            !coop_run_->active() ||
+            !coop_state_.active)
+        {
+            return fail("双人冒险尚未初始化");
+        }
+
+        if (player_id < 0 || player_id >= 2 ||
+            !FindPlayer(player_id))
+        {
+            return fail("奖励玩家不存在");
+        }
+
+        if (room_.phase != RoomPhase::kResult ||
+            coop_run_->phase() != CoopRunPhase::kReward ||
+            coop_state_.phase != CoopRunPhase::kReward)
+        {
+            return fail("当前不处于奖励阶段");
+        }
+
+        // 使用战斗编号区分不同场次的奖励。
+        // 允许双方在同一场战斗后同时提交奖励。
+        if (battle_epoch == 0 ||
+            battle_epoch != coop_state_.battle_epoch)
+        {
+            return fail("奖励请求已经过期");
+        }
+
+        if (coop_run_->RewardCompleted(player_id))
+        {
+            return fail("该玩家已经完成奖励选择");
+        }
+
+        if (!skip)
+        {
+            const auto& choices =
+                coop_run_->RewardChoices(player_id);
+
+            if (card.empty() ||
+                std::find(
+                    choices.begin(),
+                    choices.end(),
+                    card
+                ) == choices.end())
+            {
+                return fail("所选卡牌不属于当前候选奖励");
+            }
+        }
+
+        std::string detail;
+
+        bool ok = false;
+
+        if (skip)
+        {
+            ok = coop_run_->SkipReward(
+                player_id,
+                &detail
+            );
+        }
+        else
+        {
+            ok = coop_run_->ChooseReward(
+                player_id,
+                card,
+                &detail
+            );
+        }
+
+        if (!ok)
+        {
+            return fail(
+                "奖励处理失败: " + detail
+            );
+        }
+
+        // 重新生成完整冒险快照。
+        CoopRunState snapshot;
+
+        if (!BuildCoopRunState(
+            battle_epoch,
+            &snapshot,
+            &detail
+        ))
+        {
+            return fail(
+                "生成奖励快照失败: " + detail
+            );
+        }
+
+        coop_state_ = std::move(snapshot);
+
+        // 同步双方牌组和奖励完成状态。
+        BroadcastCoopRunState();
+
+        return true;
+    }
+
+
+    bool RoomManager::SubmitChooseReward(
+        const CardDefId& card
+    )
+    {
+        if (!CanChooseReward())
+        {
+            last_error_ = "当前不能选择奖励";
+            return false;
+        }
+
+        const auto& choices =
+            coop_state_.players[local_player_]
+            .reward_choices;
+
+        if (card.empty() ||
+            std::find(
+                choices.begin(),
+                choices.end(),
+                card
+            ) == choices.end())
+        {
+            last_error_ = "请选择有效的奖励卡牌";
+            return false;
+        }
+
+        last_error_.clear();
+
+        // 房主直接执行。
+        if (is_host_)
+        {
+            return ApplyCoopReward(
+                local_player_,
+                false,
+                card,
+                coop_state_.battle_epoch,
+                &last_error_
+            );
+        }
+
+        // 客机发送请求，等待房主确认。
+        reward_request_pending_ = true;
+
+        network_.Send(MakeMessage(
+            MessageType::kChooseReward,
+            {
+                {"card", card}
+            },
+            coop_state_.battle_epoch
+        ));
+
+        return true;
+    }
+
+
+    bool RoomManager::SubmitSkipReward()
+    {
+        if (!CanChooseReward())
+        {
+            last_error_ = "当前不能跳过奖励";
+            return false;
+        }
+
+        last_error_.clear();
+
+        // 房主直接执行。
+        if (is_host_)
+        {
+            return ApplyCoopReward(
+                local_player_,
+                true,
+                CardDefId{},
+                coop_state_.battle_epoch,
+                &last_error_
+            );
+        }
+
+        // 客机发送跳过请求。
+        reward_request_pending_ = true;
+
+        network_.Send(MakeMessage(
+            MessageType::kSkipReward,
+            Json::object(),
+            coop_state_.battle_epoch
+        ));
+
+        return true;
+    }
 
     bool RoomManager::SettleCoopBattle(
         const GameState& state,

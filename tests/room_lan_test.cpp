@@ -1053,6 +1053,223 @@ int main()
                 "Remaining HP or revival applied"
             );
         }
+
+        // ============================================================
+// Cooperative reward submission tests
+// ============================================================
+
+        Check(
+            host.CanChooseReward(),
+            "Host can choose reward"
+        );
+
+        Check(
+            client.CanChooseReward(),
+            "Client can choose reward"
+        );
+
+        const auto host_deck_before =
+            host.coop_state().players[0].deck;
+
+        const auto guest_deck_before =
+            host.coop_state().players[1].deck;
+
+        const auto revision_before_reward =
+            host.coop_state().revision;
+
+        Check(
+            !host.SubmitChooseReward(
+                "invalid_coop_reward_card"
+            ),
+            "Reject invalid host reward"
+        );
+
+        Check(
+            !client.SubmitChooseReward(
+                "invalid_coop_reward_card"
+            ),
+            "Reject invalid client reward"
+        );
+
+        Check(
+            host.coop_state().revision ==
+            revision_before_reward,
+            "Invalid reward preserves revision"
+        );
+
+        const auto host_choices =
+            host.coop_state().players[0].reward_choices;
+
+        if (host_choices.empty())
+        {
+            Check(false, "Host reward choices available");
+            return 1;
+        }
+
+        const auto selected_card =
+            host_choices.front();
+
+        // 房主选择一张卡牌。
+        Check(
+            host.SubmitChooseReward(selected_card),
+            "Host submits reward card"
+        );
+
+        Check(
+            host.LocalRewardCompleted(),
+            "Host reward completed locally"
+        );
+
+        Check(
+            host.WaitingForRewardPartner(),
+            "Host waits for client reward"
+        );
+
+        Check(
+            !host.CanChooseReward(),
+            "Host cannot choose twice"
+        );
+
+        Check(
+            !host.SubmitSkipReward(),
+            "Reject duplicate host reward"
+        );
+
+        Check(
+            host.coop_state().phase ==
+            CoopRunPhase::kReward,
+            "Remain in reward phase after host choice"
+        );
+
+        Check(
+            host.coop_state().players[0].deck.size() ==
+            host_deck_before.size() + 1,
+            "Host deck gains one card"
+        );
+
+        Check(
+            !host.coop_state().players[0].deck.empty() &&
+            host.coop_state().players[0].deck.back() ==
+            selected_card,
+            "Selected reward added to host deck"
+        );
+
+        Check(
+            host.coop_state().players[1].deck ==
+            guest_deck_before,
+            "Host choice preserves client deck"
+        );
+
+        // 等待客机收到房主的奖励结果。
+        Check(
+            WaitUntil(host, client, [&]
+                {
+                    return client.coop_state()
+                        .players[0].reward_completed;
+                }),
+            "Host reward synchronized to client"
+        );
+
+        Check(
+            client.CanChooseReward(),
+            "Client can still choose reward"
+        );
+
+        Check(
+            !client.LocalRewardCompleted(),
+            "Client reward remains pending"
+        );
+
+        Check(
+            client.coop_state().players[0].deck ==
+            host.coop_state().players[0].deck,
+            "Host updated deck synchronized"
+        );
+
+        // 客机跳过奖励。
+        Check(
+            client.SubmitSkipReward(),
+            "Client submits skip reward"
+        );
+
+        Check(
+            !client.CanChooseReward(),
+            "Client waits for host confirmation"
+        );
+
+        Check(
+            !client.SubmitSkipReward(),
+            "Reject duplicate client submission"
+        );
+
+        // 双方奖励完成后进入地图阶段。
+        Check(
+            WaitUntil(host, client, [&]
+                {
+                    return host.coop_state().phase ==
+                        CoopRunPhase::kMap &&
+                        client.coop_state().phase ==
+                        CoopRunPhase::kMap;
+                }),
+            "Both players enter cooperative map phase"
+        );
+
+        Check(
+            !host.CanChooseReward() &&
+            !client.CanChooseReward(),
+            "Reward selection disabled on map"
+        );
+
+        Check(
+            !host.WaitingForRewardPartner() &&
+            !client.WaitingForRewardPartner(),
+            "Reward waiting cleared"
+        );
+
+        Check(
+            host.coop_state().players[1].deck ==
+            guest_deck_before,
+            "Skipped reward preserves client deck"
+        );
+
+        Check(
+            host.coop_state().revision ==
+            revision_before_reward + 2,
+            "Two reward actions advance revision twice"
+        );
+
+        Check(
+            host.coop_state().battle_epoch == 1 &&
+            client.coop_state().battle_epoch == 1,
+            "Reward selection preserves battle epoch"
+        );
+
+        Check(
+            !host.coop_state().map.reachable.empty(),
+            "Map contains reachable next nodes"
+        );
+
+        Check(
+            host.coop_state().map.reachable ==
+            client.coop_state().map.reachable,
+            "Reachable map nodes synchronized"
+        );
+
+        Check(
+            CoopRunStateCodec::Encode(
+                host.coop_state()
+            ) ==
+            CoopRunStateCodec::Encode(
+                client.coop_state()
+            ),
+            "Complete map snapshot synchronized"
+        );
+
+        Check(
+            host.IsConnected() &&
+            client.IsConnected(),
+            "Connection preserved after rewards"
+        );
     }
     else if (host.state().result ==
         BattleResult::kDefeat)

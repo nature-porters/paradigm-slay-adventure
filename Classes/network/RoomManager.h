@@ -149,6 +149,26 @@ namespace ccg
             return coop_state_.active;
         }
 
+        // ---- 联机战后奖励 ----
+
+// 本地玩家当前是否可以选择奖励。
+        bool CanChooseReward() const;
+
+        // 提交一张奖励卡牌。
+        // 房主直接处理，客机发送请求。
+        bool SubmitChooseReward(
+            const CardDefId& card
+        );
+
+        // 提交跳过奖励请求。
+        bool SubmitSkipReward();
+
+        // 本地玩家是否已经完成奖励。
+        bool LocalRewardCompleted() const;
+
+        // 是否正在等待对方完成奖励。
+        bool WaitingForRewardPartner() const;
+
         // ---- 联机战斗事件回调 ----
 
         using BattleEventHandler =
@@ -280,6 +300,15 @@ namespace ccg
             std::string* error
         );
 
+        // 房主统一处理双方奖励操作。
+        bool ApplyCoopReward(
+            int player_id,
+            bool skip,
+            const CardDefId& card,
+            uint32_t battle_epoch,
+            std::string* error
+        );
+
         // 客机接收并校验冒险快照。
         void ReceiveCoopRunState(
             const Message& msg
@@ -323,6 +352,9 @@ namespace ccg
         // 双人冒险状态缓存。
 // 房主负责生成，客机通过网络接收。
         CoopRunState coop_state_;
+
+        // 客机已经提交奖励请求，等待房主确认。
+        bool reward_request_pending_ = false;
 
         bool is_host_ = false;
         bool was_connected_ = false;

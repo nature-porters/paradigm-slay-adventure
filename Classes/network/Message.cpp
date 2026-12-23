@@ -52,6 +52,11 @@ namespace ccg
         return "BATTLE_EVENT";
     case MessageType::kCoopRunState:
         return "COOP_RUN_STATE";
+    case MessageType::kChooseReward:
+        return "CHOOSE_REWARD";
+
+    case MessageType::kSkipReward:
+        return "SKIP_REWARD";
     }
     return "UNKNOWN";
   }
@@ -84,6 +89,8 @@ namespace ccg
         {"PONG", MessageType::kPong},
         {"BATTLE_EVENT", MessageType::kBattleEvent},
         {"COOP_RUN_STATE", MessageType::kCoopRunState},
+        {"CHOOSE_REWARD", MessageType::kChooseReward},
+        {"SKIP_REWARD", MessageType::kSkipReward},
     };
     for (const auto &item : kTable)
     {
