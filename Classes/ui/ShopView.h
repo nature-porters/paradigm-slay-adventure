@@ -57,10 +57,22 @@ class ShopView : public cocos2d::Node {
   std::function<void()> on_leave;
 
  private:
+  // 可悬停放大的商品（卡牌或遗物）。悬停时轻微放大，移开后恢复。
+  struct HoverItem {
+    cocos2d::Node* node = nullptr;  // 实际被缩放的节点
+    cocos2d::Vec2 center;           // 命中中心（ShopView 局部坐标）
+    float base_scale = 1.0f;        // 未悬停时的缩放
+    float half_w = 0.0f;            // 命中区半宽（已乘缩放）
+    float half_h = 0.0f;            // 命中区半高（已乘缩放）
+    bool hovered = false;
+  };
+
   void Clear();
+  void OnMouseMove(const cocos2d::Vec2& position);
 
   cocos2d::Node* root_ = nullptr;
   const CardManager* cards_ = nullptr;
+  std::vector<HoverItem> hover_items_;
 };
 
 }  // namespace ccg

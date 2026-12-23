@@ -7,6 +7,7 @@
 // =============================================================================
 #include "ui/ShopView.h"
 
+#include <cmath>
 #include <string>
 
 #include "battle/GameState.h"  // CardSnapshot
@@ -45,7 +46,17 @@ ShopView* ShopView::create() {
 }
 
 bool ShopView::init() {
-  return Node::init();
+  if (!Node::init()) return false;
+
+  // 鼠标移动：悬停的商品（卡牌/遗物）轻微放大，移开后恢复。
+  auto* mouseListener = EventListenerMouse::create();
+  mouseListener->onMouseMove = [this](Event* event) {
+    auto* mouse = static_cast<EventMouse*>(event);
+    OnMouseMove(convertToNodeSpace(mouse->getLocationInView()));
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(mouseListener, this);
+
+  return true;
 }
 
 void ShopView::SetCardManager(const CardManager* cards) {
@@ -99,6 +110,15 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
           if (on_buy_card) on_buy_card(def_id);
         };
         node->addChild(view);
+
+        // 悬停放大的命中区：只缩放卡面，不带动下方的价格文字。
+        HoverItem hover;
+        hover.node = view;
+        hover.center = node->getPosition();
+        hover.base_scale = kCardScale;
+        hover.half_w = CardView::kWidth * kCardScale * 0.5f;
+        hover.half_h = CardView::kHeight * kCardScale * 0.5f;
+        hover_items_.push_back(hover);
       }
     }
 
@@ -142,15 +162,34 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     menu->addChild(item);
     rnode->addChild(menu);
 
+    // 遗物图标悬停放大：命中区按缩放后的实际尺寸算。
+    const Size item_size = item->getContentSize();
+    const float item_scale = item->getScale();
+    HoverItem hover;
+    hover.node = item;
+    hover.center = Vec2(relic_x, kRowY + 40.0f);
+    hover.base_scale = item_scale;
+    hover.half_w = item_size.width * item_scale * 0.5f;
+    hover.half_h = item_size.height * item_scale * 0.5f;
+    hover_items_.push_back(hover);
+
     auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 24);
     name->setTextColor(kNameColor);
-    name->setPosition(Vec2(0.0f, -52.0f));
+    name->setPosition(Vec2(0.0f, -48.0f));
     rnode->addChild(name);
+
+    // 遗物效果注释。
+    if (!relic->text.empty()) {
+      auto* desc = Label::createWithSystemFont(relic->text, kCjkFont, 18);
+      desc->setTextColor(Color4B(210, 215, 230, 255));
+      desc->setPosition(Vec2(0.0f, -80.0f));
+      rnode->addChild(desc);
+    }
 
     auto* price = Label::createWithSystemFont(
         std::to_string(relic->price) + " 金币", kCjkFont, 20);
     price->setTextColor(kGoldColor);
-    price->setPosition(Vec2(0.0f, -82.0f));
+    price->setPosition(Vec2(0.0f, -112.0f));
     rnode->addChild(price);
   }
 
@@ -166,9 +205,33 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
 }
 
 void ShopView::Clear() {
+  hover_items_.clear();
   if (root_ != nullptr) {
     root_->removeFromParent();
     root_ = nullptr;
+  }
+}
+
+void ShopView::OnMouseMove(const cocos2d::Vec2& position) {
+  for (auto& item : hover_items_) {
+    if (item.node == nullptr) {
+      continue;
+    }
+    const bool inside =
+        std::fabs(position.x - item.center.x) <= item.half_w &&
+        std::fabs(position.y - item.center.y) <= item.half_h;
+    if (inside == item.hovered) {
+      continue;
+    }
+    item.hovered = inside;
+
+    // 悬停时轻微放大，移开后恢复原大小。
+    const float target = item.base_scale * (inside ? 1.06f : 1.0f);
+
+    item.node->stopActionByTag(1);
+    auto* scale = ScaleTo::create(0.08f, target);
+    scale->setTag(1);
+    item.node->runAction(scale);
   }
 }
 

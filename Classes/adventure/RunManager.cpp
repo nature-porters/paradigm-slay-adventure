@@ -7,6 +7,7 @@
 // =============================================================================
 #include "adventure/RunManager.h"
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <string>
@@ -367,6 +368,7 @@ std::string RunManager::ResolveEvent(int event_id, int choice) {
 
 bool RunManager::Save(const std::string& path) const {
   nlohmann::json j;
+  j["version"] = 2;
   j["seed"] = run_.seed;
   j["character"] = run_.character;
   j["hp"] = run_.hp;
@@ -415,11 +417,30 @@ bool RunManager::Load(const std::string& path) {
   run_.finished = j.value("finished", false);
   run_.victory = j.value("victory", false);
 
+  // 校验角色仍然存在；旧档/手改档不能把坏角色带进游戏。
+  const CharacterDef* def = characters_.Get(run_.character);
+  if (def == nullptr) {
+    return false;
+  }
+  if (run_.max_hp <= 0) {
+    run_.max_hp = def->max_hp;
+  }
+  run_.hp = std::max(0, std::min(run_.hp, run_.max_hp));
+
   // 读档时也要加载敌人/遭遇表，否则“继续游戏”后进战斗会找不到敌人定义。
   std::string content_err;
   if (!content_.Load(kEnemiesPath, kEncountersPath, &content_err)) {
     return false;
   }
+
+  // 恢复奖励池：读档后继续打怪/休息/宝箱时，奖励三选一和遗物池不能是空的。
+  std::vector<RelicDefId> all_relics;
+  if (!LoadRelicIds(kRelicsPath, &all_relics)) {
+    return false;
+  }
+  rewards_.SetCardPool(def->card_pool);
+  rewards_.SetRelicPool(all_relics);
+  events_.SetRelicPool(all_relics);
 
   // 恢复奖励/事件/商店的候选池（与 StartNewRun 一致），否则“继续游戏”后
   // 战后奖励、宝箱、商店都会抽不到东西。
