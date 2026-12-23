@@ -1,4 +1,4 @@
-﻿
+﻿#include "adventure/CoopRunManager.h"
 #include "network/RoomManager.h"
 #include "network/GameStateCodec.h"
 #include "network/BattleEventCodec.h"
@@ -208,6 +208,15 @@ namespace ccg
     {
         characters_ = characters;
         cards_ = cards;
+
+        // 初始化双人冒险管理器。
+        if (characters_) {
+            coop_run_ =
+                std::make_unique<CoopRunManager>(*characters_);
+        }
+        else {
+            coop_run_.reset();
+        }
     }
 
     void RoomManager::ResetRoom()
@@ -218,10 +227,15 @@ namespace ccg
         // 停止局域网发现并释放 UDP 资源。
         lan_discovery_.Stop();
 
-        // 按照依赖顺序释放联机战斗资源
+        // 按照依赖顺序释放联机战斗资源。
+// BattleManager 可能持有敌人定义及遗物服务的引用，
+// 必须先于这些资源销毁。
         battle_.reset();
         relics_.reset();
         content_.reset();
+
+        // 释放整局双人冒险数据。
+        coop_run_.reset();
 
         // 重置房间信息
         room_ = RoomInfo{};
@@ -871,50 +885,112 @@ namespace ccg
         return true;
     }
     
+
     void RoomManager::StartGame()
     {
         // 1. 只有房主可以开始游戏
-        if (!is_host_)
-        {
+        if (!is_host_) {
             last_error_ = "只有房主可以开始游戏";
             return;
         }
 
-        // 2. 检查双方是否满足开战条件
-        if (!CanStartGame())
-        {
+        // 2. 检查开战条件
+        if (!CanStartGame()) {
             last_error_ = "双方尚未满足开战条件";
             return;
         }
 
-        // 3. 构建真实的双人战斗配置
-        BattleConfig config;
-        std::string error;
-
-        if (!BuildBattleConfig(&config, &error))
-        {
-            last_error_ = error;
+        // 3. 检查冒险管理器
+        if (!characters_ || !cards_) {
+            last_error_ = "联机战斗数据库尚未初始化";
             return;
         }
 
-        // 开始战斗后不再允许局域网发现。
+        // Ensure the cooperative run manager exists.
+        if (!coop_run_) {
+            coop_run_ =
+                std::make_unique<CoopRunManager>(*characters_);
+        }
+
+        const RoomPlayer* host = FindPlayer(0);
+        const RoomPlayer* guest = FindPlayer(1);
+
+        if (!host || !guest) {
+            last_error_ = "房间玩家不存在";
+            return;
+        }
+
+        // 4. 生成本局统一随机种子
+        const uint64_t seed = static_cast<uint64_t>(
+            std::chrono::steady_clock::now()
+            .time_since_epoch().count()
+            );
+
+        // 5. 初始化真正的双人冒险
+        std::string error;
+
+        if (!coop_run_->StartNewRun(
+            host->character,
+            guest->character,
+            seed,
+            &error
+        )) {
+            last_error_ = "初始化双人冒险失败: " + error;
+            return;
+        }
+
+        // 6. 从冒险状态生成第一场战斗配置
+        BattleConfig config;
+
+        if (!coop_run_->MakeBattleConfig(&config, &error)) {
+            coop_run_->Reset();
+            last_error_ = "生成双人战斗配置失败: " + error;
+            return;
+        }
+
+        if (config.players.size() != kMaxPlayers ||
+            config.enemies.empty()) {
+            coop_run_->Reset();
+            last_error_ = "双人战斗配置不完整";
+            return;
+        }
+
+        // 7. 加载联机遗物数据库
+        auto relics = std::make_unique<RelicManager>();
+
+        if (!relics->LoadFromJson(
+            "Resources/data/relics.json",
+            &error
+        )) {
+            coop_run_->Reset();
+            last_error_ = "加载遗物数据库失败: " + error;
+            return;
+        }
+
+        // 8. 根据两名玩家当前拥有的遗物分别装备
+        for (const auto& player : config.players) {
+            relics->Attach(
+                player.player_id,
+                player.relics
+            );
+        }
+
+        relics_ = std::move(relics);
+
+        // 9. 停止局域网发现
         lan_discovery_.Stop();
 
-        // 4. 创建房主权威战斗管理器
+        // 10. 创建房主权威战斗管理器
         battle_ = std::make_unique<BattleManager>();
 
-        // 5. 重置战斗状态
         state_ = GameState{};
         last_seq_ = 0;
         last_event_seq_ = 0;
         last_error_.clear();
 
-        // 6. 进入战斗阶段
-        // StartBattle 期间可能同步触发观察者回调，
-        // 因此需要提前设置房间阶段。
         room_.phase = RoomPhase::kInBattle;
 
-        // 7. 调用 A 模块的真实战斗初始化接口
+        // 11. 启动双人冒险的第一场战斗
         battle_->StartBattle(
             config,
             cards_,
@@ -922,22 +998,22 @@ namespace ccg
             nullptr
         );
 
-        // 战斗初始化完成后，再挂载网络观察者。
+        // 战斗初始化完成后挂载观察者
         battle_->SetObserver(this);
 
-        // 8. 保存房主的最新战斗快照
+        // 12. 保存最新战斗状态
         state_ = battle_->state();
         last_seq_ = state_.seq;
 
-        // 9. 根据实际战斗状态确定房间阶段
         room_.phase = battle_->IsOver()
             ? RoomPhase::kResult
             : RoomPhase::kInBattle;
 
-        // 10. 同步房间信息及战斗快照
+        // 13. 同步房间及战斗状态
         BroadcastRoomInfo();
         BroadcastState();
     }
+
 
     // ============================================================
     // 网络消息分发

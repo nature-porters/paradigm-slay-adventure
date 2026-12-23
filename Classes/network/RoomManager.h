@@ -20,6 +20,7 @@ namespace ccg
     class CardManager;
     class RelicManager;
     class ContentDatabase;
+    class CoopRunManager;
 
     class RoomManager : public INetworkDelegate,
         public IBattleDriver,
@@ -297,9 +298,12 @@ namespace ccg
         const CharacterDatabase* characters_ = nullptr;
         CardManager* cards_ = nullptr;
 
-        // ---- 联机战斗资源（由房主拥有） ----
+        // ---- 联机冒险与战斗资源（由房主拥有） ----
 
-// 敌人与遭遇数据库
+// 双人冒险管理器
+        std::unique_ptr<CoopRunManager> coop_run_;
+
+        // 敌人与遭遇数据库
         std::unique_ptr<ContentDatabase> content_;
 
         // 联机遗物管理器
