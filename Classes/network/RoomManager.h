@@ -3,12 +3,15 @@
 #include <cstdint>
 #include <string>
 #include <memory>
+#include <functional>
+#include "battle/BattleLog.h"
 
 #include "battle/GameState.h"
 #include "battle/BattleManager.h"
 #include "common/Interfaces.h"
 #include "network/Message.h"
 #include "network/NetworkManager.h"
+#include "network/LanDiscovery.h"
 
 namespace ccg
 {
@@ -50,22 +53,44 @@ namespace ccg
             std::string* error
         );
 
-        // ---- 中继服务器房间接口 ----
 
-        bool CreateRelayRoom(
-            const std::string& server_ip,
-            uint16_t server_port,
+        // ---- 局域网自动发现接口 ----
+
+        bool CreateLanRoom(
             const std::string& nickname,
             std::string* error
         );
 
-        bool JoinRelayRoom(
-            const std::string& server_ip,
-            uint16_t server_port,
-            const std::string& room_code,
+        bool StartLanSearch(
+            std::string* error = nullptr
+        );
+
+        void RefreshLanSearch();
+
+        void StopLanSearch();
+
+        std::vector<LanRoomInfo> GetLanRooms() const;
+
+        bool JoinLanRoom(
+            const LanRoomInfo& room,
             const std::string& nickname,
             std::string* error
         );
+
+        bool IsLanHosting() const
+        {
+            return lan_discovery_.IsHosting();
+        }
+
+        bool IsLanSearching() const
+        {
+            return lan_discovery_.IsSearching();
+        }
+
+        std::string GetLanError() const
+        {
+            return lan_discovery_.LastError();
+        }
 
         void CloseRoom();
         void Tick();
@@ -106,19 +131,16 @@ namespace ccg
             return last_error_;
         }
 
-        // 当前房间是否使用中继服务器。
-        bool IsRelayMode() const
-        {
-            return relay_mode_;
-        }
-
-        // 查询中继连接阶段，供大厅界面使用。
-        NetworkManager::RelayState GetRelayState() const
-        {
-            return network_.relay_state();
-        }
-
         bool CanStartGame() const;
+
+        // ---- 联机战斗事件回调 ----
+
+        using BattleEventHandler =
+            std::function<void(const BattleEvent&)>;
+
+        void SetBattleEventHandler(BattleEventHandler handler);
+
+        void ClearBattleEventHandler();
 
         // ---- IBattleDriver ----
 
@@ -223,6 +245,12 @@ namespace ccg
 
         void BroadcastState();
 
+        // 广播房主产生的真实战斗事件。
+        void BroadcastBattleEvent(const BattleEvent& event);
+
+        // 将战斗事件交给本地战斗界面。
+        void DispatchBattleEvent(const BattleEvent& event);
+
         void BroadcastGameOver(
             BattleResult result
         );
@@ -246,23 +274,21 @@ namespace ccg
 
         NetworkManager network_;
 
+        // 局域网房间发现与搜索。
+        LanDiscovery lan_discovery_;
+
         RoomInfo room_;
         GameState state_;
 
         bool is_host_ = false;
         bool was_connected_ = false;
 
-        // ---- 中继房间状态 ----
-
-        bool relay_mode_ = false;
-
-        // 客机等待中继连接成功后发送加入请求。
-        bool relay_join_pending_ = false;
-
-        std::string relay_nickname_;
-
         int local_player_ = 0;
         uint32_t last_seq_ = 0;
+
+        // 战斗事件回调及独立的事件序号。
+        BattleEventHandler battle_event_handler_;
+        uint32_t last_event_seq_ = 0;
 
         std::string last_error_;
 

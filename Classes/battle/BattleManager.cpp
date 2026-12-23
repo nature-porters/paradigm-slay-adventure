@@ -938,7 +938,8 @@ GameState BattleManager::BuildSnapshot() const {
       info.draw_count = deck->draw_count();
       info.discard_count = deck->discard_count();
       info.exhaust_count = deck->exhaust_count();
-      for (const CardInstance& instance : deck->hand()) {
+
+      const auto make_card = [this](const CardInstance& instance) {
         CardSnapshot card;
         card.instance_id = instance.instance_id;
         card.def_id = instance.def_id;
@@ -947,7 +948,17 @@ GameState BattleManager::BuildSnapshot() const {
         card.cost = prototype == nullptr
                         ? 0
                         : ActualCost(*prototype, instance);
-        info.hand.push_back(card);
+        return card;
+      };
+
+      for (const CardInstance& instance : deck->hand()) {
+        info.hand.push_back(make_card(instance));
+      }
+      for (const CardInstance& instance : deck->draw_pile()) {
+        info.draw_pile.push_back(make_card(instance));
+      }
+      for (const CardInstance& instance : deck->discard_pile()) {
+        info.discard_pile.push_back(make_card(instance));
       }
     }
 

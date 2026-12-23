@@ -202,6 +202,8 @@ namespace ccg
             {"draw_count", value.draw_count},
             {"discard_count", value.discard_count},
             {"exhaust_count", value.exhaust_count},
+            {"draw_pile", value.draw_pile},
+            {"discard_pile", value.discard_pile},
             {"relics", value.relics},
             {"statuses", value.statuses},
             {"alive", value.alive},
@@ -227,6 +229,16 @@ namespace ccg
         value.draw_count = ReadInt(j.at("draw_count"));
         value.discard_count = ReadInt(j.at("discard_count"));
         value.exhaust_count = ReadInt(j.at("exhaust_count"));
+
+        // 新字段：旧协议消息里没有时按空牌堆处理，保持兼容。
+        if (j.contains("draw_pile")) {
+            value.draw_pile =
+                j.at("draw_pile").get<std::vector<CardSnapshot>>();
+        }
+        if (j.contains("discard_pile")) {
+            value.discard_pile =
+                j.at("discard_pile").get<std::vector<CardSnapshot>>();
+        }
 
         value.relics =
             j.at("relics").get<std::vector<RelicSnapshot>>();

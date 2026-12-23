@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,12 @@ constexpr const char* kEncountersPath = "Resources/data/encounters.json";
 constexpr const char* kRelicsPath = "Resources/data/relics.json";
 constexpr const char* kChapterId = "chapter1";
 
+// 每关战斗牌堆的余量规则：
+//   - 总伤害至少为敌人总血量的 150%，避免刚好打完、手牌先耗尽；
+//   - 战斗牌堆至少 15 张，保证有多轮抽牌空间。
+constexpr int kBattleDeckMinSize = 15;
+constexpr int kBattleDamageMarginPercent = 150;
+
 // 从 relics.json 读全部遗物 id（战后遗物奖励池）。
 bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
   std::ifstream in(path);
@@ -42,6 +49,41 @@ bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
     out->push_back(item.value("id", ""));
   }
   return true;
+}
+
+// 卡牌的直接伤害合计（amount × times），用于保证每关初始手牌堆
+// 的总伤害足够打败本轮敌人。
+int CardDamagePotential(const CardDefId& id) {
+  static const std::map<CardDefId, int> damage_table = [] {
+    std::map<CardDefId, int> table;
+    std::ifstream in("Resources/data/cards.json");
+    if (!in.is_open()) {
+      return table;
+    }
+    nlohmann::json j;
+    try {
+      in >> j;
+    } catch (const std::exception&) {
+      return table;
+    }
+    if (!j.is_array()) {
+      return table;
+    }
+    for (const auto& item : j) {
+      int total = 0;
+      if (item.contains("effects") && item["effects"].is_array()) {
+        for (const auto& effect : item["effects"]) {
+          if (effect.value("kind", "") == "damage") {
+            total += effect.value("amount", 0) * effect.value("times", 1);
+          }
+        }
+      }
+      table[item.value("id", "")] = total;
+    }
+    return table;
+  }();
+  const auto it = damage_table.find(id);
+  return it == damage_table.end() ? 0 : it->second;
 }
 
 }  // namespace
@@ -189,6 +231,41 @@ BattleConfig RunManager::MakeBattleConfig() const {
       }
     }
   }
+
+  // 每关初始手牌堆要留出余量：
+  //   - 总伤害至少是敌人总血量的 150%；
+  //   - 战斗牌堆至少 15 张，避免敌人没死手牌先抽完。
+  // 不够时只在本场战斗的牌堆里补若干张“打击”，不写回整局牌组。
+  if (!config.players.empty()) {
+    int total_enemy_hp = 0;
+    for (const auto& enemy : config.enemies) {
+      if (enemy.def == nullptr) {
+        continue;
+      }
+      total_enemy_hp += enemy.max_hp > 0 ? enemy.max_hp : enemy.def->max_hp;
+    }
+
+    if (total_enemy_hp > 0) {
+      const int required_damage =
+          (total_enemy_hp * kBattleDamageMarginPercent + 99) / 100;
+      int total_damage = 0;
+      for (const auto& card : config.players[0].deck) {
+        total_damage += CardDamagePotential(card);
+      }
+
+      const int strike_damage = CardDamagePotential("strike");
+      while (strike_damage > 0 &&
+             (total_damage < required_damage ||
+              static_cast<int>(config.players[0].deck.size()) <
+                  kBattleDeckMinSize)) {
+        config.players[0].deck.push_back("strike");
+        total_damage += strike_damage;
+      }
+
+
+    }
+  }
+
   return config;
 }
 

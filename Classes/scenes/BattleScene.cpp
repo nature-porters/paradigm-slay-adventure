@@ -1,7 +1,8 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/scenes/BattleScene.cpp
 // 所有者：A
 // =============================================================================
+#include "network/RoomManager.h"
 #include "scenes/BattleScene.h"
 
 #include <algorithm>
@@ -13,11 +14,14 @@
 
 #include "ui/BattleHud.h"
 
+#include "ui/CoopBattleView.h"
+
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
 #include "cards/Card.h"
 #include "ui/CardView.h"
 #include "ui/CharacterView.h"
+#include "ui/CocosGUI.h"
 #include "battle/LocalBattleDriver.h"
 
 namespace ccg {
@@ -93,13 +97,30 @@ bool BattleScene::init() {
 
   // 战斗在场景创建之前就 Start 了，这里补挂观察者，才能收到事件和结束回调。
   if (auto* local = dynamic_cast<LocalBattleDriver*>(driver_)) {
-    local->SetObserver(this);
+      local->SetObserver(this);
+  }
+  else if (auto* room = dynamic_cast<RoomManager*>(driver_)) {
+      room->SetBattleEventHandler(
+          [this](const BattleEvent& event)
+          {
+              OnEvent(event);
+          });
   }
 
   scheduleUpdate();  // 不调用这句，update() 永远不会执行
   Refresh();
   last_seq_ = (driver_ != nullptr) ? driver_->state().seq : 0;
   return true;
+}
+
+void BattleScene::onExit()
+{
+    if (auto* room = dynamic_cast<RoomManager*>(driver_))
+    {
+        room->ClearBattleEventHandler();
+    }
+
+    cocos2d::Layer::onExit();
 }
 
 void BattleScene::update(float dt) {
@@ -121,6 +142,11 @@ void BattleScene::update(float dt) {
 
 void BattleScene::BuildLayout() {
   const cocos2d::Size visible = cocos2d::Director::getInstance()->getVisibleSize();
+
+  // D: Enable the cooperative layout only for two-player battles.
+  const bool is_coop =
+      driver_ != nullptr &&
+      driver_->state().players.size() > 1;
 
   // 临时调试：打印各分辨率，用于定位命中坐标左偏。
   {
@@ -155,10 +181,10 @@ void BattleScene::BuildLayout() {
   hud_->setPosition(cocos2d::Vec2(40.0f, visible.height - 40.0f));
   addChild(hud_, 10);
 
-  combo_label_ = MakeLabel("本回合出牌 0", kSmallSize, kAccentColor);
-  combo_label_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-  combo_label_->setPosition(cocos2d::Vec2(80.0f, 70.0f));
-  addChild(combo_label_, 10);
+  // D: Use the dedicated dual-player HUD in co-op.
+  if (is_coop) {
+      hud_->setVisible(false);
+  }
 
   // 三个分层节点：玩家、敌人、手牌，刷新时只清自己那层。
   player_layer_ = cocos2d::Node::create();
@@ -215,12 +241,31 @@ void BattleScene::BuildLayout() {
   // 玩家角色立绘/动画。点自己的立绘可以打出对自己生效的牌。
   character_ = CharacterView::Create(LocalCharacterId());
   if (character_ != nullptr) {
-    character_->setPosition(
-        cocos2d::Vec2(visible.width * 0.24f, kPortraitBaseline));
-    const cocos2d::Size char_size = character_->getContentSize();
-    character_->setScale(char_size.height > 0.0f
-                             ? kPortraitHeight / char_size.height
-                             : 0.8f);
+      // D: Reserve space for the teammate in cooperative battles.
+      character_->setPosition(
+          cocos2d::Vec2(
+              visible.width * (is_coop ? 0.19f : 0.24f),
+              is_coop ? 215.0f : kPortraitBaseline));
+
+      const cocos2d::Size char_size =
+          character_->getContentSize();
+
+      if (is_coop &&
+          char_size.width > 0.0f &&
+          char_size.height > 0.0f) {
+
+          const float scale = std::min(
+              320.0f / char_size.width,
+              400.0f / char_size.height);
+
+          character_->setScale(scale);
+      }
+      else {
+          character_->setScale(
+              char_size.height > 0.0f
+              ? kPortraitHeight / char_size.height
+              : 0.8f);
+      }
     player_layer_->addChild(character_);
 
     auto listener = cocos2d::EventListenerTouchOneByOne::create();
@@ -244,12 +289,54 @@ void BattleScene::BuildLayout() {
     _eventDispatcher->addEventListenerWithSceneGraphPriority(listener, character_);
   }
 
+  // D: Create the cooperative presentation component.
+  if (is_coop) {
+      coop_view_ = CoopBattleView::Create(local_player_);
+
+      if (coop_view_ != nullptr) {
+          coop_view_->SetCharacterLayout(
+              cocos2d::Vec2(
+                  visible.width * 0.42f,
+                  215.0f),
+              320.0f,
+              400.0f);
+
+          coop_view_->SetStatusPosition(
+              cocos2d::Vec2(
+                  visible.width * 0.42f,
+                  visible.height - 70.0f));
+
+          coop_view_->SetTurnPosition(
+              cocos2d::Vec2(
+                  visible.width * 0.66f,
+                  visible.height - 35.0f));
+
+          addChild(coop_view_, 2);
+      }
+  }
+
   // 敌人区：在 RebuildEnemies 里按存活敌人数动态排布成右侧站立立绘。
 
   // 手牌区（底部）。CardView 继承 Node，不是 MenuItem，
   // 必须放在普通 Node 容器中，不能 addChild 到 cocos2d::Menu。
   hand_layer_->setPosition(
       cocos2d::Vec2(visible.width * 0.5f, 110.0f));
+
+  // 手牌堆/弃牌堆按钮（左侧，点击打开牌堆蒙版）。
+  draw_pile_label_ = MakeLabel("手牌堆 0", kSmallSize, kAccentColor);
+  auto* draw_pile_item = cocos2d::MenuItemLabel::create(
+      draw_pile_label_, [this](cocos2d::Ref*) { OnDrawPileClicked(); });
+  draw_pile_item->setPosition(cocos2d::Vec2(60.0f, 250.0f));
+
+  discard_pile_label_ = MakeLabel("弃牌堆 0", kSmallSize, kAccentColor);
+  auto* discard_pile_item = cocos2d::MenuItemLabel::create(
+      discard_pile_label_, [this](cocos2d::Ref*) { OnDiscardPileClicked(); });
+  discard_pile_item->setPosition(cocos2d::Vec2(60.0f, 200.0f));
+
+  auto* pile_menu = cocos2d::Menu::create(
+      draw_pile_item, discard_pile_item, nullptr);
+  pile_menu->setPosition(cocos2d::Vec2::ZERO);
+  addChild(pile_menu, 6);
 
   // 结束回合按钮（右下）：使用 images/battle/btn_end_turn.png 图片按钮。
   end_turn_item_ = cocos2d::MenuItemImage::create(
@@ -285,6 +372,11 @@ void BattleScene::Refresh() {
     hud_->Update(data, local_player_);
   }
 
+  // D: Refresh the teammate using the synchronized battle snapshot.
+  if (coop_view_ != nullptr) {
+      coop_view_->Update(data);
+  }
+
   if (character_ != nullptr) {
     const std::string character_id = LocalCharacterId();
     if (character_->character_id() != character_id) {
@@ -294,6 +386,21 @@ void BattleScene::Refresh() {
 
   RebuildEnemies(data);
   RebuildHand(data);
+
+  for (const auto& player : data.players) {
+    if (player.player_id != local_player_) {
+      continue;
+    }
+    if (draw_pile_label_ != nullptr) {
+      draw_pile_label_->setString(
+          "手牌堆 " + std::to_string(player.draw_count));
+    }
+    if (discard_pile_label_ != nullptr) {
+      discard_pile_label_->setString(
+          "弃牌堆 " + std::to_string(player.discard_count));
+    }
+    break;
+  }
 
   if (end_turn_item_ != nullptr) {
     end_turn_item_->setEnabled(driver_->CanAct());
@@ -354,6 +461,80 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     enemy_hit_prev_ratio_.clear();
     return;
   }
+  // D: Preserve defeated enemy portraits for death animations.
+  if (coop_view_ != nullptr) {
+      for (const auto& hit : enemy_hits_) {
+          auto* portrait = hit.second;
+
+          if (portrait == nullptr) {
+              continue;
+          }
+
+          bool defeated = false;
+
+          for (const auto& enemy : data.enemies) {
+              if (enemy.enemy_id == hit.first &&
+                  enemy.hp <= 0) {
+                  defeated = true;
+                  break;
+              }
+          }
+
+          if (!defeated) {
+              continue;
+          }
+
+          auto* unit = portrait->getParent();
+
+          if (unit == nullptr) {
+              continue;
+          }
+
+          const auto position = convertToNodeSpace(
+              unit->convertToWorldSpace(
+                  portrait->getPosition()));
+
+          const float scale =
+              portrait->getScale() * unit->getScale();
+
+          // Move the portrait outside the rebuilt enemy layer.
+          portrait->retain();
+          portrait->removeFromParent();
+          addChild(portrait, 2);
+          portrait->release();
+
+          portrait->stopAllActions();
+          portrait->setPosition(position);
+          portrait->setScale(scale);
+          portrait->setCascadeOpacityEnabled(true);
+
+          // Hit flash, followed by falling and fading out.
+          portrait->runAction(
+              cocos2d::Sequence::create(
+                  cocos2d::TintTo::create(
+                      0.08f, 255, 80, 80),
+
+                  cocos2d::TintTo::create(
+                      0.10f, 255, 255, 255),
+
+                  cocos2d::Spawn::create(
+                      cocos2d::RotateBy::create(
+                          0.65f, 75.0f),
+
+                      cocos2d::FadeOut::create(
+                          0.65f),
+
+                      cocos2d::MoveBy::create(
+                          0.65f,
+                          cocos2d::Vec2(25.0f, -30.0f)),
+
+                      nullptr),
+
+                  cocos2d::RemoveSelf::create(),
+                  nullptr));
+      }
+  }
+
   enemy_layer_->removeAllChildren();
   enemy_hits_.clear();
 
@@ -388,7 +569,16 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
                         : visible.width * (0.56f + 0.28f * i / (count - 1));
 
     auto* unit = cocos2d::Node::create();
-    unit->setPosition(cocos2d::Vec2(x, kPortraitBaseline));
+    const bool is_coop = data.players.size() > 1;
+
+    unit->setPosition(
+        cocos2d::Vec2(
+            x,
+            is_coop ? 215.0f : kPortraitBaseline));
+
+    if (is_coop) {
+        unit->setScale(0.85f);
+    }
     enemy_layer_->addChild(unit);
 
     // 立绘：与玩家统一高度，锚点底部中心。
@@ -583,20 +773,155 @@ void BattleScene::OnBack() {
   cocos2d::Director::getInstance()->popScene();
 }
 
+void BattleScene::OnDrawPileClicked() {
+  ShowPileOverlay(true);
+}
+
+void BattleScene::OnDiscardPileClicked() {
+  ShowPileOverlay(false);
+}
+
+void BattleScene::ClosePileOverlay() {
+  if (pile_overlay_ != nullptr) {
+    pile_overlay_->removeFromParent();
+    pile_overlay_ = nullptr;
+  }
+}
+
+void BattleScene::ShowPileOverlay(bool draw_pile) {
+  if (driver_ == nullptr) {
+    return;
+  }
+  ClosePileOverlay();
+
+  const GameState& state = driver_->state();
+  const PlayerSnapshot* local = nullptr;
+  for (const auto& player : state.players) {
+    if (player.player_id == local_player_) {
+      local = &player;
+      break;
+    }
+  }
+  if (local == nullptr) {
+    return;
+  }
+
+  const auto& cards = draw_pile ? local->draw_pile : local->discard_pile;
+  const cocos2d::Size visible =
+      cocos2d::Director::getInstance()->getVisibleSize();
+  const cocos2d::Vec2 origin =
+      cocos2d::Director::getInstance()->getVisibleOrigin();
+
+  // 深灰色半透明蒙版，下层战斗界面仍隐约可见。
+  auto* overlay = cocos2d::LayerColor::create(
+      cocos2d::Color4B(30, 30, 30, 200), visible.width, visible.height);
+  overlay->setPosition(origin);
+  addChild(overlay, 100);
+  pile_overlay_ = overlay;
+
+  auto* title = MakeLabel(
+      draw_pile ? "手牌堆" : "弃牌堆", 32, kAccentColor);
+  title->setPosition(cocos2d::Vec2(
+      origin.x + visible.width * 0.5f,
+      origin.y + visible.height - 50.0f));
+  overlay->addChild(title);
+
+  auto* close_label = MakeLabel("关闭", kBodySize, kTextColor);
+  auto* close_item = cocos2d::MenuItemLabel::create(
+      close_label, [this](cocos2d::Ref*) { ClosePileOverlay(); });
+  auto* close_menu = cocos2d::Menu::create(close_item, nullptr);
+  close_menu->setPosition(cocos2d::Vec2(
+      origin.x + visible.width - 80.0f,
+      origin.y + visible.height - 50.0f));
+  overlay->addChild(close_menu, 2);
+
+  // 卡牌列表：竖直滚动。
+  const float scroll_w = visible.width - 160.0f;
+  const float scroll_h = visible.height - 170.0f;
+  auto* scroll = cocos2d::ui::ScrollView::create();
+  scroll->setContentSize(cocos2d::Size(scroll_w, scroll_h));
+  scroll->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+  scroll->setPosition(cocos2d::Vec2(origin.x + 80.0f, origin.y + 60.0f));
+  scroll->setDirection(cocos2d::ui::ScrollView::Direction::VERTICAL);
+  scroll->setBounceEnabled(true);
+  scroll->setScrollBarEnabled(true);
+  scroll->setScrollBarAutoHideEnabled(true);
+  overlay->addChild(scroll, 1);
+
+  const float card_w = 150.0f;
+  const float card_h = 200.0f;
+  const float gap = 20.0f;
+  const float margin = 20.0f;
+  const int columns = 5;
+  const int count = static_cast<int>(cards.size());
+  const int rows = std::max(1, (count + columns - 1) / columns);
+  const float content_h =
+      margin * 2.0f + rows * card_h + (rows - 1) * gap;
+  const float inner_h = std::max(scroll_h, content_h);
+  scroll->setInnerContainerSize(cocos2d::Size(scroll_w, inner_h));
+
+  auto* inner = scroll->getInnerContainer();
+  if (count == 0) {
+    auto* empty = MakeLabel("牌堆为空", kBodySize, kTextColor);
+    empty->setPosition(cocos2d::Vec2(scroll_w * 0.5f, scroll_h * 0.5f));
+    inner->addChild(empty);
+  } else {
+    const float row_width = columns * card_w + (columns - 1) * gap;
+    const float start_x =
+        (scroll_w - row_width) * 0.5f + card_w * 0.5f;
+    const auto& card_defs = GameContext::Get().cards();
+
+    for (int i = 0; i < count; ++i) {
+      const int row = i / columns;
+      const int col = i % columns;
+      const float x = start_x + col * (card_w + gap);
+      const float y =
+          inner_h - margin - row * (card_h + gap) - card_h * 0.5f;
+
+      const CardDefId& def_id = cards[i].def_id;
+      const Card* def = card_defs.GetPrototype(def_id);
+      auto* card = cocos2d::Sprite::create("cards/art/" + def_id + ".png");
+      if (card != nullptr) {
+        const auto s = card->getContentSize();
+        if (s.width > 0.0f && s.height > 0.0f) {
+          card->setScale(card_w / s.width);
+        }
+        card->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(card);
+      } else {
+        auto* placeholder = cocos2d::LayerColor::create(
+            cocos2d::Color4B(60, 60, 60, 255), card_w, card_h);
+        placeholder->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(placeholder);
+        auto* name = MakeLabel(
+            def != nullptr ? def->name() : def_id, 14, kTextColor);
+        name->setPosition(cocos2d::Vec2(x, y));
+        inner->addChild(name);
+      }
+    }
+  }
+
+  // 蒙版拦截下层点击；子节点（滚动列表、关闭按钮）优先接收触摸。
+  auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+  swallow->setSwallowTouches(true);
+  swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+    return true;
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(swallow, overlay);
+}
+
 void BattleScene::OnEvent(const BattleEvent& event) {
+    if (coop_view_ != nullptr)
+    {
+        coop_view_->OnBattleEvent(event);
+    }
+
   if (!event.text.empty()) {
     AppendLog(event.text);
   }
 
-  if (event.kind == EventKind::kRoundStarted) {
-    cards_played_this_turn_ = 0;
-    UpdateComboLabel();
-  }
-
   if (event.kind == EventKind::kCardPlayed &&
       event.source_player == local_player_) {
-    ++cards_played_this_turn_;
-    UpdateComboLabel();
     AudioManager::Get().PlayCard();
   }
 
@@ -730,13 +1055,6 @@ void BattleScene::SpawnFloatingText(const std::string& text,
       cocos2d::Spawn::create(move, fade, nullptr),
       cocos2d::RemoveSelf::create(), nullptr));
   addChild(label, 30);
-}
-
-void BattleScene::UpdateComboLabel() {
-  if (combo_label_ != nullptr) {
-    combo_label_->setString("本回合出牌 " +
-                            std::to_string(cards_played_this_turn_));
-  }
 }
 
 void BattleScene::AppendLog(const std::string& text) {

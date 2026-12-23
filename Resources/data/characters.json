@@ -8,14 +8,12 @@
     "max_energy": 3,
     "retain_block": true,
     "starting_deck": [
-      "strike", "strike", "strike", "strike", "strike",
-      "defend", "defend", "defend", "defend",
-      "heavy_blow"
+      "strike", "strike", "strike", "strike", "strike", "strike",
+      "defend", "quick_draw", "bandage", "adrenaline"
     ],
     "starting_relics": ["iron_heart"],
     "card_pool": [
-      "heavy_blow", "iron_wall", "brace", "iron_slam", "twin_strike",
-      "bandage"
+      "heavy_blow", "iron_wall", "brace", "iron_slam", "twin_strike"
     ]
   },
   {
@@ -27,14 +25,12 @@
     "max_energy": 3,
     "retain_block": false,
     "starting_deck": [
-      "strike", "strike", "strike", "strike", "strike",
-      "defend", "defend", "defend",
-      "poison_needle", "detonate"
+      "strike", "strike", "strike", "strike", "strike", "strike",
+      "defend", "quick_draw", "bandage", "adrenaline"
     ],
     "starting_relics": ["ember"],
     "card_pool": [
-      "poison_needle", "detonate", "venom_strike", "quick_draw",
-      "adrenaline", "guard_stance"
+      "poison_needle", "detonate", "venom_strike", "guard_stance"
     ]
   }
 ]

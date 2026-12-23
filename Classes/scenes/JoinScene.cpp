@@ -1,7 +1,6 @@
 ﻿#include "scenes/JoinScene.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
-#include "network/RelayConfig.h"
 #include "audio/AudioManager.h"
 
 #include <string>
@@ -23,11 +22,17 @@ namespace ccg {
             return item;
         }
 
-        std::string LocalizeError(const std::string& error) {
-            if (error == "room_not_found") return "房间不存在或已关闭。";
-            if (error == "room_full") return "房间已满。";
-            if (error == "room_timeout") return "房间等待超时。";
-            if (error == "Failed to connect to relay server") return "无法连接中继服务器。";
+        std::string LocalizeError(const std::string& error)
+        {
+            if (error == "room_not_found")
+                return "房间不存在或已关闭。";
+
+            if (error == "room_full")
+                return "房间已满。";
+
+            if (error == "room_timeout")
+                return "房间等待超时。";
+
             return error;
         }
 
@@ -71,8 +76,8 @@ namespace ccg {
         auto* frame = Sprite::create("images/lobby/panel_room.png");
         if (frame) {
             frame->setPosition(cx, origin.y + size.height * 0.52f);
-            frame->setScaleX(size.width * 0.65f / frame->getContentSize().width);
-            frame->setScaleY(size.height * 0.47f / frame->getContentSize().height);
+            frame->setScaleX(size.width * 0.72f / frame->getContentSize().width);
+            frame->setScaleY(size.height * 0.52f / frame->getContentSize().height);
             addChild(frame);
         }
 
@@ -89,7 +94,7 @@ namespace ccg {
 
         // 3. 提示文字
         hint_label_ = Label::createWithSystemFont(
-            "请输入六位房间号",
+            "自动搜索局域网房间",
             "Microsoft YaHei", 22
         );
 
@@ -169,19 +174,6 @@ namespace ccg {
 
                 return input;
             };
-
-        // 5. 六位房间号输入框
-        code_input_ = createInput(
-            "房间号",
-            "六位数字房间号",
-            origin.y + size.height * 0.60f,
-            code_group_
-        );
-
-        code_input_->setMaxLength(6);
-        code_input_->setInputMode(
-            ui::EditBox::InputMode::NUMERIC
-        );
 
         // 6. IP 地址输入框
         ip_input_ = createInput(
@@ -286,8 +278,39 @@ namespace ccg {
         menu->setPosition(Vec2::ZERO);
         addChild(menu);
 
+        // LAN room list, independent of the manual input fields.
+        lan_group_ = Node::create();
+        addChild(lan_group_, 2);
+        const float listWidth = size.width * 0.54f;
+        const float listHeight = size.height * 0.22f;
+        lan_count_label_ = Label::createWithSystemFont(
+            "可用房间（0）", "Microsoft YaHei", 22);
+        lan_count_label_->setColor(Color3B(231, 213, 173));
+        lan_count_label_->setPosition(cx - listWidth * 0.30f,
+            origin.y + size.height * 0.685f);
+        lan_group_->addChild(lan_count_label_);
+        auto refreshLabel = Label::createWithSystemFont(
+            "刷新列表", "Microsoft YaHei", 22);
+        refreshLabel->setColor(Color3B(231, 213, 173));
+        refresh_item_ = MenuItemLabel::create(refreshLabel,
+            [this](Ref*) { OnRefreshLan(); });
+        refresh_item_->setPosition(cx + listWidth * 0.30f,
+            origin.y + size.height * 0.685f);
+        auto refreshMenu = Menu::create(refresh_item_, nullptr);
+        refreshMenu->setPosition(Vec2::ZERO);
+        lan_group_->addChild(refreshMenu);
+        lan_list_ = ui::ListView::create();
+        lan_list_->setDirection(ui::ScrollView::Direction::VERTICAL);
+        lan_list_->setContentSize(Size(listWidth, listHeight));
+        lan_list_->setPosition(Vec2(cx - listWidth / 2,
+            origin.y + size.height * 0.425f));
+        lan_list_->setItemsMargin(6);
+        lan_list_->setBounceEnabled(false);
+        lan_group_->addChild(lan_list_);
+
         // 14. 初始化连接模式
         RefreshMode();
+        StartLanSearch();
 
         // 每帧处理网络消息
         scheduleUpdate();
@@ -298,55 +321,175 @@ namespace ccg {
 
     void JoinScene::OnSwitchMode()
     {
-        if (joining_) {
-            return;
-        }
+        if (joining_) return;
 
-        relay_mode_ = !relay_mode_;
+        auto& manager = GameContext::Get().room();
+        manager.StopLanSearch();
+
+        connection_mode_ =
+            connection_mode_ == ConnectionMode::kLan
+            ? ConnectionMode::kDirect
+            : ConnectionMode::kLan;
 
         RefreshMode();
-
-        status_label_->setString("请输入连接信息");
 
         status_label_->setColor(
             Color3B(210, 198, 175)
         );
+
+        status_label_->setString("请输入连接信息");
+
+        if (connection_mode_ == ConnectionMode::kLan)
+        {
+            StartLanSearch();
+        }
     }
 
     void JoinScene::RefreshMode()
     {
-        // 切换输入区域
-        code_group_->setVisible(relay_mode_);
-        ip_group_->setVisible(!relay_mode_);
-        port_group_->setVisible(!relay_mode_);
+        const bool lan =
+            connection_mode_ == ConnectionMode::kLan;
 
-        const float height = Director::getInstance()->getVisibleSize().height;
-        code_group_->setPositionY(relay_mode_ ? -height * 0.025f : 0.0f);
-        nickname_input_->getParent()->setPositionY(relay_mode_ ? height * 0.025f : 0.0f);
+        const bool direct =
+            connection_mode_ == ConnectionMode::kDirect;
 
-        // 禁止操作隐藏的输入框
-        code_input_->setEnabled(relay_mode_ && !joining_);
-        ip_input_->setEnabled(!relay_mode_ && !joining_);
-        port_input_->setEnabled(!relay_mode_ && !joining_);
+        ip_group_->setVisible(direct);
+        port_group_->setVisible(direct);
+        lan_group_->setVisible(lan);
 
-        if (relay_mode_) {
-            hint_label_->setString(
-                "请输入六位房间号"
-            );
+        lan_list_->setTouchEnabled(lan && !joining_);
+        refresh_item_->setEnabled(lan && !joining_);
 
-            mode_label_->setString(
-                "切换至 IP 直连模式"
-            );
+        join_item_->setVisible(direct);
+        join_item_->setEnabled(direct && !joining_);
+
+        const float height =
+            Director::getInstance()->getVisibleSize().height;
+
+        nickname_input_->getParent()->setPositionY(
+            lan ? -height * 0.045f : 0.0f
+        );
+
+        ip_input_->setEnabled(direct && !joining_);
+        port_input_->setEnabled(direct && !joining_);
+
+        hint_label_->setString(
+            lan
+            ? "自动搜索局域网房间"
+            : "请输入房主的 IP 地址和端口"
+        );
+
+        mode_label_->setString(
+            lan
+            ? "高级选项：IP 直连"
+            : "返回局域网联机"
+        );
+    }
+
+    void JoinScene::StartLanSearch()
+    {
+        auto& manager = GameContext::Get().room();
+        displayed_rooms_.clear();
+        lan_list_->removeAllItems();
+        lan_count_label_->setString("可用房间（0）");
+        lan_refresh_elapsed_ = 0.0f;
+        std::string error;
+        if (!manager.IsLanSearching() && !manager.StartLanSearch(&error)) {
+            status_label_->setColor(Color3B(240, 130, 130));
+            status_label_->setString("搜索失败：" + error);
+            return;
         }
-        else {
-            hint_label_->setString(
-                "请输入房主的 IP 地址和端口"
-            );
+        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setString("正在搜索房间……");
+        RefreshLanRooms();
+    }
 
-            mode_label_->setString(
-                "切换至房间号联机"
-            );
+    void JoinScene::OnRefreshLan()
+    {
+        if (joining_ || connection_mode_ != ConnectionMode::kLan) return;
+        auto& manager = GameContext::Get().room();
+        if (!manager.IsLanSearching()) { StartLanSearch(); return; }
+        manager.RefreshLanSearch();
+        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setString("正在刷新房间……");
+        RefreshLanRooms();
+    }
+
+    void JoinScene::RefreshLanRooms()
+    {
+        auto& manager = GameContext::Get().room();
+        const auto rooms = manager.GetLanRooms();
+        bool changed = rooms.size() != displayed_rooms_.size();
+        for (size_t i = 0; !changed && i < rooms.size(); ++i) {
+            const auto& a = rooms[i];
+            const auto& b = displayed_rooms_[i];
+            changed = a.room_code != b.room_code || a.host_name != b.host_name ||
+                a.ip != b.ip || a.port != b.port ||
+                a.player_count != b.player_count || a.max_players != b.max_players;
         }
+        if (changed) {
+            displayed_rooms_ = rooms;
+            lan_list_->removeAllItems();
+            for (const auto& room : rooms) {
+                auto row = ui::Button::create();
+                row->ignoreContentAdaptWithSize(false);
+                row->setContentSize(Size(lan_list_->getContentSize().width, 58));
+                auto background = LayerColor::create(Color4B(55, 40, 29, 240),
+                    row->getContentSize().width, 58);
+                row->addChild(background, -1);
+                auto border = DrawNode::create();
+                border->drawRect(Vec2::ZERO, Vec2(row->getContentSize().width, 58),
+                    Color4F(0.62f, 0.45f, 0.25f, 1.0f));
+                row->addChild(border);
+                const std::string name = room.host_name == "Host" ? "房主" : room.host_name;
+                auto label = Label::createWithSystemFont(
+                    name + "  |  " + room.room_code + "  |  " +
+                    std::to_string(room.player_count) + "/" + std::to_string(room.max_players),
+                    "Microsoft YaHei", 22);
+                label->setColor(Color3B(231, 213, 173));
+                label->setPosition(row->getContentSize().width / 2, 29);
+                row->addChild(label);
+                row->addClickEventListener([this, room](Ref*) { OnJoinLanRoom(room); });
+                lan_list_->pushBackCustomItem(row);
+            }
+        }
+        lan_count_label_->setString("可用房间（" + std::to_string(rooms.size()) + "）");
+        // Preserve failure messages until a manual refresh or a list change.
+        if (changed) {
+            status_label_->setColor(Color3B(210, 198, 175));
+            status_label_->setString(rooms.empty() ? "暂无可用房间，正在继续搜索……" : "点击房间即可加入");
+        }
+    }
+
+    void JoinScene::OnJoinLanRoom(const LanRoomInfo& room)
+    {
+        if (joining_ || connection_mode_ != ConnectionMode::kLan) return;
+        const LanRoomInfo selected = room;
+        const std::string nickname = nickname_input_->getText();
+        if (nickname.find_first_not_of(" \t\r\n") == std::string::npos) {
+            status_label_->setString("请输入昵称。");
+            return;
+        }
+        auto& manager = GameContext::Get().room();
+        std::string error;
+        if (!manager.JoinLanRoom(selected, nickname, &error)) {
+            manager.CloseRoom();
+            // Defer list rebuilding to update, outside the button callback.
+            std::string searchError;
+            manager.StartLanSearch(&searchError);
+            status_label_->setColor(Color3B(240, 130, 130));
+            status_label_->setString("加入失败：" + LocalizeError(error));
+            return;
+        }
+        SetJoining(true);
+        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setString("正在等待房间信息……");
+    }
+
+    void JoinScene::onExit()
+    {
+        GameContext::Get().room().StopLanSearch();
+        Scene::onExit();
     }
 
     void JoinScene::SetJoining(bool joining)
@@ -371,7 +514,9 @@ namespace ccg {
     void JoinScene::OnJoin()
     {
         // 防止重复提交连接请求
-        if (joining_) {
+        if (joining_ ||
+            connection_mode_ != ConnectionMode::kDirect)
+        {
             return;
         }
 
@@ -385,91 +530,61 @@ namespace ccg {
         // 1. 检查昵称
         if (nickname.empty() ||
             nickname.find_first_not_of(" \t\r\n") ==
-            std::string::npos) {
+            std::string::npos)
+        {
+            status_label_->setString("请输入昵称。");
+            return;
+        }
 
+        // 2. 检查 IP 地址
+        const std::string ip =
+            ip_input_->getText();
+
+        const std::string portText =
+            port_input_->getText();
+
+        if (ip.empty())
+        {
             status_label_->setString(
-                "请输入昵称。"
+                "请输入房主 IP 地址。"
             );
             return;
         }
 
+        // 3. 检查端口
+        if (portText.empty() ||
+            portText.size() > 5 ||
+            portText.find_first_not_of("0123456789") !=
+            std::string::npos)
+        {
+            status_label_->setString("请输入有效端口。");
+            return;
+        }
+
+        const int port = std::stoi(portText);
+
+        if (port < 1 || port > 65535)
+        {
+            status_label_->setString(
+                "端口范围为 1 至 65535。"
+            );
+            return;
+        }
+
+        // 4. 建立 TCP 直连
         auto& manager = GameContext::Get().room();
 
         std::string error;
-        bool started = false;
 
-        // 2. 房间号中继模式
-        if (relay_mode_) {
+        const bool started = manager.JoinRoom(
+            ip,
+            static_cast<uint16_t>(port),
+            nickname,
+            &error
+        );
 
-            const std::string code =
-                code_input_->getText();
-
-            if (code.size() != 6 ||
-                code.find_first_not_of("0123456789") !=
-                std::string::npos) {
-
-                status_label_->setString(
-                    "请输入有效的六位房间号。"
-                );
-                return;
-            }
-
-            started = manager.JoinRelayRoom(
-                relay_config::kServerIp,
-                relay_config::kServerPort,
-                code,
-                nickname,
-                &error
-            );
-        }
-
-        // 3. IP 直连模式
-        else {
-
-            const std::string ip =
-                ip_input_->getText();
-
-            const std::string portText =
-                port_input_->getText();
-
-            if (ip.empty()) {
-                status_label_->setString(
-                    "请输入房主 IP 地址。"
-                );
-                return;
-            }
-
-            if (portText.empty() ||
-                portText.size() > 5 ||
-                portText.find_first_not_of("0123456789") !=
-                std::string::npos) {
-
-                status_label_->setString(
-                    "请输入有效端口。"
-                );
-                return;
-            }
-
-            const int port = std::stoi(portText);
-
-            if (port < 1 || port > 65535) {
-                status_label_->setString(
-                    "端口范围为 1 至 65535。"
-                );
-                return;
-            }
-
-            started = manager.JoinRoom(
-                ip,
-                static_cast<uint16_t>(port),
-                nickname,
-                &error
-            );
-        }
-
-        // 4. 检查连接请求是否成功启动
-        if (!started) {
-
+        if (!started)
+        {
             status_label_->setColor(
                 Color3B(240, 130, 130)
             );
@@ -481,19 +596,12 @@ namespace ccg {
             return;
         }
 
-        // 5. 进入等待状态
+        // 5. 等待房间信息
         SetJoining(true);
 
-        if (relay_mode_) {
-            status_label_->setString(
-                "正在连接中继服务器……"
-            );
-        }
-        else {
-            status_label_->setString(
-                "连接成功，正在等待房间信息……"
-            );
-        }
+        status_label_->setString(
+            "连接成功，正在等待房间信息……"
+        );
     }
 
 
@@ -513,9 +621,14 @@ namespace ccg {
 
     void JoinScene::update(float dt)
     {
-        (void)dt;
-
         if (!joining_) {
+            if (connection_mode_ == ConnectionMode::kLan) {
+                lan_refresh_elapsed_ += dt;
+                if (lan_refresh_elapsed_ >= 0.5f) {
+                    lan_refresh_elapsed_ = 0.0f;
+                    RefreshLanRooms();
+                }
+            }
             return;
         }
 
@@ -531,6 +644,7 @@ namespace ccg {
                 manager.CloseRoom();
 
                 SetJoining(false);
+                if (connection_mode_ == ConnectionMode::kLan) StartLanSearch();
 
                 status_label_->setColor(
                     Color3B(240, 130, 130)
@@ -539,7 +653,7 @@ namespace ccg {
                 status_label_->setString(message);
             };
 
-        // 2. 检查服务器或房主返回的错误
+        // 2. 检查房主返回的错误
         if (!manager.LastError().empty()) {
 
             const std::string error =
@@ -566,42 +680,6 @@ namespace ccg {
 
             failJoin("连接超时，请重试。");
             return;
-        }
-
-        // 5. 处理中继异步连接状态
-        if (manager.IsRelayMode()) {
-
-            const auto relayState =
-                manager.GetRelayState();
-
-            if (relayState ==
-                NetworkManager::RelayState::kFailed) {
-
-                failJoin("中继服务器连接失败。");
-                return;
-            }
-
-            if (relayState ==
-                NetworkManager::RelayState::kConnecting) {
-
-                status_label_->setString(
-                    "正在连接中继服务器……"
-                );
-
-                return;
-            }
-
-            if (relayState ==
-                NetworkManager::RelayState::kPairing ||
-                relayState ==
-                NetworkManager::RelayState::kWaitingForGuest) {
-
-                status_label_->setString(
-                    "正在连接房主……"
-                );
-
-                return;
-            }
         }
 
         // 6. 检查已建立的连接是否断开

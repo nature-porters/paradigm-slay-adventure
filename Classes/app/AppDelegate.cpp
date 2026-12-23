@@ -1,4 +1,4 @@
-#include "AppDelegate.h"
+﻿#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "audio/AudioManager.h"
 #include "scenes/MainMenuScene.h"
@@ -14,6 +14,251 @@
 #include "scenes/JoinScene.h"
 
 USING_NS_CC;
+
+
+namespace {
+
+    // 断线弹窗节点标识，防止重复创建。
+    constexpr int kDisconnectDialogTag = 92001;
+
+    // 创建弹窗文字。
+    Label* CreateDialogText(
+        const std::string& text,
+        float font_size,
+        const Color4B& color)
+    {
+        auto* label = Label::createWithSystemFont(
+            text, "Microsoft YaHei", font_size);
+
+        label->setTextColor(color);
+
+        return label;
+    }
+
+    // 显示游戏内联机断线弹窗。
+    void ShowCoopDisconnectDialog(Scene* scene)
+    {
+        if (scene == nullptr ||
+            scene->getChildByTag(kDisconnectDialogTag) != nullptr) {
+            return;
+        }
+
+        auto* director = Director::getInstance();
+
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        const float center_x =
+            origin.x + size.width / 2.0f;
+
+        const float center_y =
+            origin.y + size.height / 2.0f;
+
+        // 全屏半透明遮罩。
+        auto* overlay = LayerColor::create(
+            Color4B(0, 0, 0, 175),
+            size.width,
+            size.height);
+
+        overlay->setPosition(origin);
+        overlay->setTag(kDisconnectDialogTag);
+
+        scene->addChild(overlay, 10000);
+
+        const float local_x = size.width / 2.0f;
+        const float local_y = size.height / 2.0f;
+
+        // 拦截触摸及鼠标转换的触摸事件。
+        // 返回按钮的事件优先级高于遮罩。
+        auto* blocker = EventListenerTouchOneByOne::create();
+
+        blocker->setSwallowTouches(true);
+
+        blocker->onTouchBegan =
+            [](Touch*, Event*) {
+            return true;
+            };
+
+        overlay->getEventDispatcher()
+            ->addEventListenerWithSceneGraphPriority(
+                blocker, overlay);
+
+        // 金色装饰面板。
+        const float panel_width = 620.0f;
+        const float panel_height = 370.0f;
+
+        auto* panel = Sprite::create(
+            "images/lobby/panel_room.png");
+
+        if (panel != nullptr) {
+            const auto panel_size =
+                panel->getContentSize();
+
+            if (panel_size.width > 0.0f &&
+                panel_size.height > 0.0f) {
+
+                panel->setScaleX(
+                    panel_width / panel_size.width);
+
+                panel->setScaleY(
+                    panel_height / panel_size.height);
+            }
+
+            panel->setPosition(local_x, local_y);
+
+            overlay->addChild(panel, 1);
+        }
+        else {
+            auto* fallback = LayerColor::create(
+                Color4B(25, 22, 19, 255),
+                panel_width,
+                panel_height);
+
+            fallback->setPosition(
+                local_x - panel_width / 2.0f,
+                local_y - panel_height / 2.0f);
+
+            overlay->addChild(fallback, 1);
+        }
+
+        // 英文副标题。
+        auto* subtitle = Label::createWithSystemFont(
+            "CONNECTION LOST", "Arial", 20);
+
+        subtitle->setTextColor(
+            Color4B(180, 157, 115, 255));
+
+        subtitle->setPosition(
+            local_x, local_y + 96.0f);
+
+        overlay->addChild(subtitle, 2);
+
+        // 中文标题。
+        auto* title = CreateDialogText(
+            "联机连接已断开",
+            38.0f,
+            Color4B(230, 198, 139, 255));
+
+        title->setPosition(
+            local_x, local_y + 62.0f);
+
+        overlay->addChild(title, 2);
+
+        // 金色分隔线。
+        auto* line = LayerColor::create(
+            Color4B(145, 118, 73, 180),
+            460.0f,
+            2.0f);
+
+        line->setPosition(
+            local_x - 230.0f,
+            local_y + 22.0f);
+
+        overlay->addChild(line, 2);
+
+        // 断线说明。
+        auto* description = CreateDialogText(
+            "队友已离开或网络连接中断",
+            25.0f,
+            Color4B(220, 213, 198, 255));
+
+        description->setPosition(
+            local_x, local_y - 12.0f);
+
+        overlay->addChild(description, 2);
+
+        auto* detail = CreateDialogText(
+            "本次合作战斗已结束",
+            21.0f,
+            Color4B(177, 166, 145, 255));
+
+        detail->setPosition(
+            local_x, local_y - 50.0f);
+
+        overlay->addChild(detail, 2);
+
+        // 返回主菜单。
+        const auto on_back = [](Ref*) {
+            ccg::GameContext::Get().room().CloseRoom();
+
+            ccg::SceneManager::Get().GoTo(
+                ccg::SceneId::kMainMenu);
+            };
+
+        MenuItem* back_item = nullptr;
+
+        const std::string button_path =
+            "images/lobby/btn_normal.png";
+
+        if (FileUtils::getInstance()->isFileExist(
+            button_path)) {
+
+            auto* item = MenuItemImage::create(
+                button_path,
+                button_path,
+                on_back);
+
+            if (item != nullptr) {
+                const auto item_size =
+                    item->getContentSize();
+
+                if (item_size.width > 0.0f &&
+                    item_size.height > 0.0f) {
+
+                    const float sx =
+                        260.0f / item_size.width;
+
+                    const float sy =
+                        66.0f / item_size.height;
+
+                    item->setScaleX(sx);
+                    item->setScaleY(sy);
+
+                    auto* label = CreateDialogText(
+                        "返回主菜单",
+                        26.0f,
+                        Color4B(230, 198, 139, 255));
+
+                    label->setScaleX(1.0f / sx);
+                    label->setScaleY(1.0f / sy);
+
+                    label->setPosition(
+                        item_size.width / 2.0f,
+                        item_size.height / 2.0f);
+
+                    item->addChild(label, 1);
+
+                    back_item = item;
+                }
+            }
+        }
+
+        // 图片不可用时，使用文字按钮。
+        if (back_item == nullptr) {
+            auto* label = CreateDialogText(
+                "返回主菜单",
+                28.0f,
+                Color4B(230, 198, 139, 255));
+
+            back_item = MenuItemLabel::create(
+                label, on_back);
+        }
+
+        auto* menu = Menu::create(
+            back_item, nullptr);
+
+        menu->setPosition(
+            local_x, local_y - 112.0f);
+
+        overlay->addChild(menu, 3);
+
+        // 保持背景半透明，弹窗内容完全不透明。
+        overlay->setCascadeOpacityEnabled(false);
+        overlay->setOpacity(175);
+    }
+
+} // namespace
+
 
 AppDelegate::AppDelegate()
 {
@@ -157,6 +402,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kReward);
                 } else {
                     ccg::ResultScene::SetCharacter(run.run().character);
+                    ccg::ResultScene::SetCoop(false);
                     ccg::ResultScene::SetVictory(
                         result == ccg::BattleResult::kVictory);
                     ccg::SceneManager::Get().GoTo(ccg::SceneId::kResult);
@@ -187,7 +433,7 @@ bool AppDelegate::applicationDidFinishLaunching()
 
             // 1. 战斗期间持续处理网络消息
             scene->schedule(
-                [scene](float) {
+                [scene, result_elapsed = 0.0f](float dt) mutable {
                     auto& manager =
                         ccg::GameContext::Get().room();
 
@@ -198,6 +444,14 @@ bool AppDelegate::applicationDidFinishLaunching()
                     // 优先处理正常战斗结算
                     if (result != ccg::BattleResult::kNone)
                     {
+                        // Allow final combat animations to finish
+                        // while keeping network synchronization active.
+                        result_elapsed += dt;
+
+                        if (result_elapsed < 1.2f) {
+                            return;
+                        }
+
                         scene->unschedule("coop_network_tick");
 
                         // 玩家确认结算后关闭房间，再进结算场景。
@@ -210,9 +464,15 @@ bool AppDelegate::applicationDidFinishLaunching()
                                 break;
                             }
                         }
+                        ccg::ResultScene::SetCoop(true);
                         ccg::ResultScene::SetVictory(
                             result == ccg::BattleResult::kVictory);
-                        manager.CloseRoom();
+
+                        // 客机收到最终战斗结果后才关闭连接。
+                        // 房主保留网络线程，确保最终消息能够送达。
+                        if (!manager.IsHost()) {
+                            manager.CloseRoom();
+                        }
 
                         ccg::SceneManager::Get().GoTo(
                             ccg::SceneId::kResult
@@ -225,18 +485,19 @@ bool AppDelegate::applicationDidFinishLaunching()
                     if (manager.room().phase ==
                         ccg::RoomPhase::kClosed)
                     {
+                        // 停止网络轮询，防止重复弹窗。
                         scene->unschedule("coop_network_tick");
 
-                        manager.CloseRoom();
+                        // 暂停战斗界面的更新和输入。
+                        for (auto* child : scene->getChildren()) {
+                            child->pause();
 
-                        cocos2d::MessageBox(
-                            "Connection lost.",
-                            "Co-op Disconnected"
-                        );
+                            scene->getEventDispatcher()
+                                ->pauseEventListenersForTarget(child, true);
+                        }
 
-                        ccg::SceneManager::Get().GoTo(
-                            ccg::SceneId::kMainMenu
-                        );
+                        // 显示游戏内断线弹窗。
+                        ShowCoopDisconnectDialog(scene);
 
                         return;
                     }

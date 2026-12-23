@@ -32,6 +32,8 @@ BattleViewData BuildBattleView(const GameState& state) {
     data.alive = player.alive;
     data.is_active = (state.active_player == player.player_id);
     data.hand = player.hand;
+    data.draw_pile = player.draw_pile;
+    data.discard_pile = player.discard_pile;
     view.players.push_back(std::move(data));
   }
 

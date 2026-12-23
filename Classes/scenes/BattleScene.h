@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 文件：Classes/scenes/BattleScene.h
 // 所有者：A
 //
@@ -28,12 +28,14 @@ namespace ccg {
 class BattleHud;
 class CharacterView;
 class Card;
+class CoopBattleView;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
  public:
   static BattleScene* Create(IBattleDriver* driver, int local_player);
 
   bool init() override;
+  void onExit() override;
   void update(float dt) override;
 
   // 从 driver_->state() 重新生成界面。
@@ -45,6 +47,12 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void OnSelfClicked();
   void OnEndTurnClicked();
   void OnBack();
+
+  // 牌堆按钮与蒙版界面。
+  void OnDrawPileClicked();
+  void OnDiscardPileClicked();
+  void ShowPileOverlay(bool draw_pile);
+  void ClosePileOverlay();
 
   // 战斗结束回调，D 的 SceneManager 或 C 的 RewardScene 可以接。
   void SetOnBattleEnd(std::function<void(BattleResult)> callback);
@@ -65,7 +73,6 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void SpawnFloatingText(const std::string& text,
                          const cocos2d::Vec2& position,
                          const cocos2d::Color3B& color);
-  void UpdateComboLabel();
   const Card* SelectedCardDef() const;
   std::string LocalCharacterId() const;
 
@@ -74,11 +81,16 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
 
   BattleHud* hud_ = nullptr;
   CharacterView* character_ = nullptr;
+
+  // D: Co-op battle presentation.
+  CoopBattleView* coop_view_ = nullptr;
   cocos2d::Node* player_layer_ = nullptr;
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;
   cocos2d::MenuItem* end_turn_item_ = nullptr;
-  cocos2d::Label* combo_label_ = nullptr;
+  cocos2d::Label* draw_pile_label_ = nullptr;
+  cocos2d::Label* discard_pile_label_ = nullptr;
+  cocos2d::Node* pile_overlay_ = nullptr;
 
   // 敌人点选命中：(enemy_id, 立绘 Sprite)，RebuildEnemies 时重建。
   std::vector<std::pair<int, cocos2d::Sprite*>> enemy_hits_;
@@ -89,7 +101,6 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
 
   int selected_card_ = kNoCard;
   uint32_t last_seq_ = 0;
-  int cards_played_this_turn_ = 0;
   bool battle_end_handled_ = false;
   std::function<void(BattleResult)> on_battle_end_;
   std::function<void()> on_back_;

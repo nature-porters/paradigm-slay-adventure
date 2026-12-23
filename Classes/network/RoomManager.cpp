@@ -1,6 +1,8 @@
 ﻿
 #include "network/RoomManager.h"
 #include "network/GameStateCodec.h"
+#include "network/BattleEventCodec.h"
+#include <utility>
 #include "adventure/ContentDatabase.h"
 #include "adventure/RelicManager.h"
 #include "cards/Character.h"
@@ -193,6 +195,8 @@ namespace ccg
 
     RoomManager::~RoomManager()
     {
+        lan_discovery_.Stop();
+
         network_.SetDelegate(nullptr);
         network_.SetMessageHandler({});
         network_.Close();
@@ -208,6 +212,12 @@ namespace ccg
 
     void RoomManager::ResetRoom()
     {
+        ClearBattleEventHandler();
+        last_event_seq_ = 0;
+
+        // 停止局域网发现并释放 UDP 资源。
+        lan_discovery_.Stop();
+
         // 按照依赖顺序释放联机战斗资源
         battle_.reset();
         relics_.reset();
@@ -223,10 +233,6 @@ namespace ccg
         // 重置网络身份及状态
         is_host_ = false;
         was_connected_ = false;
-
-        relay_mode_ = false;
-        relay_join_pending_ = false;
-        relay_nickname_.clear();
 
         local_player_ = 0;
         last_seq_ = 0;
@@ -350,19 +356,36 @@ namespace ccg
 
 
     // ============================================================
-    // 中继服务器房间
+    // 局域网自动发现
     // ============================================================
 
-    bool RoomManager::CreateRelayRoom(
-        const std::string& server_ip,
-        uint16_t server_port,
+    bool RoomManager::CreateLanRoom(
         const std::string& nickname,
         std::string* error)
     {
-        if (!ValidNickname(nickname) ||
-            server_ip.empty() || server_port == 0)
+        // 复用现有 TCP 房间创建逻辑。
+        if (!CreateRoom(nickname, error))
         {
-            last_error_ = "创建中继房间参数不合法";
+            return false;
+        }
+
+        LanRoomInfo info;
+
+        info.room_code = room_.code;
+        info.host_name = nickname;
+        info.port = network_.local_port();
+        info.player_count = 1;
+        info.max_players = kMaxPlayers;
+
+        std::string discovery_error;
+
+        if (!lan_discovery_.StartHosting(
+            info, &discovery_error))
+        {
+            CloseRoom();
+
+            last_error_ =
+                "启动局域网房间失败: " + discovery_error;
 
             if (error)
             {
@@ -372,39 +395,7 @@ namespace ccg
             return false;
         }
 
-        CloseRoom();
-
-        std::string network_error;
-
-        if (!network_.HostRelay(
-            server_ip,
-            server_port,
-            &network_error))
-        {
-            last_error_ = network_error;
-
-            if (error)
-            {
-                *error = last_error_;
-            }
-
-            return false;
-        }
-
-        relay_mode_ = true;
-        is_host_ = true;
-        local_player_ = 0;
-
-        // 房间号由服务器分配，不再本地随机生成。
-        room_.code.clear();
-        room_.phase = RoomPhase::kLobby;
-
-        RoomPlayer host;
-        host.id = 0;
-        host.nickname = nickname;
-        host.connected = true;
-
-        room_.players.push_back(std::move(host));
+        last_error_.clear();
 
         if (error)
         {
@@ -414,21 +405,54 @@ namespace ccg
         return true;
     }
 
-    bool RoomManager::JoinRelayRoom(
-        const std::string& server_ip,
-        uint16_t server_port,
-        const std::string& room_code,
+    bool RoomManager::StartLanSearch(
+        std::string* error)
+    {
+        // 搜索前必须退出当前房间。
+        if (room_.phase != RoomPhase::kClosed)
+        {
+            if (error)
+            {
+                *error = "请先退出当前房间";
+            }
+
+            return false;
+        }
+
+        return lan_discovery_.StartSearch(error);
+    }
+
+    void RoomManager::RefreshLanSearch()
+    {
+        lan_discovery_.Refresh();
+    }
+
+    void RoomManager::StopLanSearch()
+    {
+        if (lan_discovery_.IsSearching())
+        {
+            lan_discovery_.Stop();
+        }
+    }
+
+    std::vector<LanRoomInfo>
+        RoomManager::GetLanRooms() const
+    {
+        return lan_discovery_.GetRooms();
+    }
+
+    bool RoomManager::JoinLanRoom(
+        const LanRoomInfo& room,
         const std::string& nickname,
         std::string* error)
     {
-        if (!ValidNickname(nickname) ||
-            server_ip.empty() ||
-            server_port == 0 ||
-            room_code.size() != 6 ||
-            room_code.find_first_not_of("0123456789") !=
-            std::string::npos)
+        if (room.ip.empty() ||
+            room.port == 0 ||
+            room.player_count < 1 ||
+            room.max_players != kMaxPlayers ||
+            room.player_count >= room.max_players)
         {
-            last_error_ = "加入中继房间参数不合法";
+            last_error_ = "该局域网房间不可加入";
 
             if (error)
             {
@@ -438,46 +462,15 @@ namespace ccg
             return false;
         }
 
-        CloseRoom();
+        // 保存目标信息，避免停止搜索后引用失效。
+        const std::string ip = room.ip;
+        const uint16_t port = room.port;
 
-        std::string network_error;
+        StopLanSearch();
 
-        if (!network_.JoinRelay(
-            server_ip,
-            server_port,
-            room_code,
-            &network_error))
-        {
-            last_error_ = network_error;
-
-            if (error)
-            {
-                *error = last_error_;
-            }
-
-            return false;
-        }
-
-        relay_mode_ = true;
-        is_host_ = false;
-        local_player_ = 1;
-
-        room_.code = room_code;
-        room_.phase = RoomPhase::kLobby;
-
-        // 等待中继连接建立后再发送 JOIN_ROOM。
-        relay_join_pending_ = true;
-        relay_nickname_ = nickname;
-
-        if (error)
-        {
-            error->clear();
-        }
-
-        return true;
+        // 自动使用发现的 IP 和 TCP 端口。
+        return JoinRoom(ip, port, nickname, error);
     }
-
-
 
     void RoomManager::CloseRoom()
     {
@@ -492,54 +485,26 @@ namespace ccg
 
     void RoomManager::Tick()
     {
-        // 获取中继服务器分配的房间号。
-        if (relay_mode_ && is_host_ &&
-            room_.phase != RoomPhase::kClosed)
-        {
-            const std::string code =
-                network_.relay_room_code();
-
-            if (!code.empty())
-            {
-                room_.code = code;
-            }
-        }
-
-        // 客机完成中继握手后，发送一次加入请求。
-        if (relay_mode_ &&
-            relay_join_pending_ &&
-            network_.connected() &&
-            room_.phase == RoomPhase::kLobby)
-        {
-            network_.Send(MakeMessage(
-                MessageType::kJoinRoom,
-                { {"nickname", relay_nickname_} }));
-
-            relay_join_pending_ = false;
-            relay_nickname_.clear();
-        }
-
         // 在主线程处理收到的网络消息。
         network_.Poll();
 
         const bool connected = network_.connected();
-
-        // 中继连接失败，包括尚未完成配对时的失败。
-        if (relay_mode_ &&
-            network_.relay_state() ==
-            NetworkManager::RelayState::kFailed &&
-            room_.phase != RoomPhase::kClosed)
-        {
-            OnError(last_error_.empty()
-                ? "中继服务器连接失败"
-                : last_error_);
-        }
 
         // 已经建立的连接发生断开。
         if (was_connected_ && !connected &&
             room_.phase != RoomPhase::kClosed)
         {
             OnError("网络连接已断开");
+        }
+
+        // TCP 连接建立后，停止对外发现。
+        // 满员、开始战斗或关闭房间时也停止监听。
+        if (lan_discovery_.IsHosting() &&
+            (connected ||
+                room_.phase != RoomPhase::kLobby ||
+                room_.players.size() >= kMaxPlayers))
+        {
+            lan_discovery_.Stop();
         }
 
         was_connected_ = connected;
@@ -932,12 +897,16 @@ namespace ccg
             return;
         }
 
+        // 开始战斗后不再允许局域网发现。
+        lan_discovery_.Stop();
+
         // 4. 创建房主权威战斗管理器
         battle_ = std::make_unique<BattleManager>();
 
         // 5. 重置战斗状态
         state_ = GameState{};
         last_seq_ = 0;
+        last_event_seq_ = 0;
         last_error_.clear();
 
         // 6. 进入战斗阶段
@@ -997,20 +966,6 @@ namespace ccg
         if (!is_host_ || !network_.connected())
         {
             return;
-        }
-
-        // 确保广播的是服务器分配的真实房间号。
-        if (relay_mode_)
-        {
-            const std::string code =
-                network_.relay_room_code();
-
-            if (code.empty())
-            {
-                return;
-            }
-
-            room_.code = code;
         }
 
         network_.Send(MakeMessage(
@@ -1293,6 +1248,33 @@ namespace ccg
             case MessageType::kPong:
                 break;
 
+            case MessageType::kBattleEvent:
+            {
+                if (room_.phase != RoomPhase::kInBattle)
+                {
+                    break;
+                }
+
+                BattleEvent event;
+                std::string error;
+
+                if (!BattleEventCodec::Decode(
+                    msg.payload, &event, &error))
+                {
+                    last_error_ = error;
+                    break;
+                }
+
+                if (event.seq != msg.seq)
+                {
+                    last_error_ = "战斗事件序号不一致";
+                    break;
+                }
+
+                DispatchBattleEvent(event);
+                break;
+            }
+
             case MessageType::kGameState:
             {
                 GameState snapshot;
@@ -1392,7 +1374,6 @@ namespace ccg
     {
         // 只有已经加入房间的客机才能接收战斗快照。
         if (is_host_ ||
-            !network_.connected() ||
             !FindPlayer(local_player_) ||
             room_.phase == RoomPhase::kClosed ||
             state.seq < last_seq_)
@@ -1471,25 +1452,16 @@ namespace ccg
             return;
         }
 
-        // 判断中继服务器是否已经连接失败。
-        const bool relay_failed =
-            relay_mode_ &&
-            network_.relay_state() ==
-            NetworkManager::RelayState::kFailed;
-
         // 正常等待客机时，不应误判为断线。
-        // 但中继连接失败时，必须关闭房间。
         if (is_host_ &&
             !was_connected_ &&
-            !FindPlayer(1) &&
-            !relay_failed)
+            !FindPlayer(1))
         {
             return;
         }
 
-        // 取消尚未发送的加入请求。
-        relay_join_pending_ = false;
-        relay_nickname_.clear();
+        // 房间断开连接，停止局域网发现。
+        lan_discovery_.Stop();
 
         // 更新所有玩家的连接状态。
         for (auto& player : room_.players)
@@ -1606,12 +1578,64 @@ namespace ccg
 // IBattleObserver
 // ============================================================
 
+    void RoomManager::SetBattleEventHandler(
+        BattleEventHandler handler)
+    {
+        battle_event_handler_ = std::move(handler);
+    }
+
+    void RoomManager::ClearBattleEventHandler()
+    {
+        battle_event_handler_ = nullptr;
+    }
+
+    void RoomManager::DispatchBattleEvent(
+        const BattleEvent& event)
+    {
+        // 防止同一个事件被重复播放。
+        if (event.seq <= last_event_seq_)
+        {
+            return;
+        }
+
+        last_event_seq_ = event.seq;
+
+        if (battle_event_handler_)
+        {
+            battle_event_handler_(event);
+        }
+    }
+
+    void RoomManager::BroadcastBattleEvent(
+        const BattleEvent& event)
+    {
+        if (!is_host_ || !network_.connected())
+        {
+            return;
+        }
+
+        Message msg;
+        msg.type = MessageType::kBattleEvent;
+        msg.seq = event.seq;
+        msg.payload = BattleEventCodec::Encode(event);
+
+        network_.Send(msg);
+    }
+
     void RoomManager::OnEvent(
         const BattleEvent& event)
     {
-        // 当前联机版本通过完整战斗快照同步状态。
-        // 暂不单独发送动画事件。
-        (void)event;
+        if (!is_host_ ||
+            room_.phase != RoomPhase::kInBattle)
+        {
+            return;
+        }
+
+        // 向客机发送权威战斗事件。
+        BroadcastBattleEvent(event);
+
+        // 房主本地也接收相同的事件。
+        DispatchBattleEvent(event);
     }
 
     void RoomManager::OnStateChanged(

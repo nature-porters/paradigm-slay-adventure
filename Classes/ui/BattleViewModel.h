@@ -34,6 +34,8 @@ struct PlayerViewData {
   bool alive = true;
   bool is_active = false;  // 现在是不是他的回合
   std::vector<CardSnapshot> hand;
+  std::vector<CardSnapshot> draw_pile;
+  std::vector<CardSnapshot> discard_pile;
 };
 
 // 一个敌人在界面上的显示数据。
