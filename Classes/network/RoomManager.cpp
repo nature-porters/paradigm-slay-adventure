@@ -1966,35 +1966,165 @@ namespace ccg
         DispatchBattleEvent(event);
     }
 
+    // ============================================================
+// 双人冒险战后结算
+// ============================================================
+
+    bool RoomManager::SettleCoopBattle(
+        const GameState& state,
+        std::string* error
+    )
+    {
+        if (error != nullptr)
+        {
+            error->clear();
+        }
+
+        auto fail = [&](const std::string& message)
+            {
+                if (error != nullptr)
+                {
+                    *error = message;
+                }
+
+                return false;
+            };
+
+        // 只有房主可以执行真实结算。
+        if (!is_host_)
+        {
+            return fail("只有房主可以结算双人战斗");
+        }
+
+        // 检查冒险管理器及当前快照。
+        if (!coop_run_ ||
+            !coop_run_->active() ||
+            !coop_state_.active)
+        {
+            return fail("双人冒险尚未初始化");
+        }
+
+        // 防止重复结算。
+        if (coop_run_->phase() !=
+            CoopRunPhase::kBattle ||
+            coop_state_.phase !=
+            CoopRunPhase::kBattle)
+        {
+            return fail("当前冒险阶段不能结算战斗");
+        }
+
+        // 检查战斗结果。
+        if (state.result != BattleResult::kVictory &&
+            state.result != BattleResult::kDefeat)
+        {
+            return fail("战斗尚未结束");
+        }
+
+        // 保存本场战斗编号。
+        const uint32_t battle_epoch =
+            coop_state_.battle_epoch;
+
+        if (battle_epoch == 0)
+        {
+            return fail("双人战斗编号无效");
+        }
+
+        // 结算双方血量、金币、复活及奖励。
+        std::string detail;
+
+        if (!coop_run_->ApplyBattleResult(
+            state,
+            &detail
+        ))
+        {
+            return fail(
+                "双人战斗结算失败: " + detail
+            );
+        }
+
+        // 重新生成完整冒险快照。
+        CoopRunState snapshot;
+
+        if (!BuildCoopRunState(
+            battle_epoch,
+            &snapshot,
+            &detail
+        ))
+        {
+            return fail(
+                "生成战后冒险快照失败: " + detail
+            );
+        }
+
+        // 更新房主本地冒险数据。
+        coop_state_ = std::move(snapshot);
+
+        return true;
+    }
+
     void RoomManager::OnStateChanged(
         const GameState& state)
     {
+        // 仅允许房主处理进行中的战斗。
         if (!is_host_ ||
             room_.phase != RoomPhase::kInBattle)
         {
             return;
         }
 
+        // 保存最新权威战斗状态。
         state_ = state;
         last_seq_ = state.seq;
 
         const bool finished =
             state_.result != BattleResult::kNone;
 
-        if (finished)
+        // 普通出牌及结束回合。
+        if (!finished)
         {
-            room_.phase = RoomPhase::kResult;
+            BroadcastState();
+            return;
         }
 
-        // 先同步完整战斗状态。
+        // ========================================================
+        // 当前战斗已经结束
+        // ========================================================
+
+        // 阻止继续出牌和重复结算。
+        room_.phase = RoomPhase::kResult;
+
+        // 将最终战斗结果写回双人冒险管理器。
+        std::string error;
+
+        const bool settled =
+            SettleCoopBattle(state_, &error);
+
+        if (!settled)
+        {
+            last_error_ = error;
+
+            // 保留最终战斗状态并通知客机发生错误。
+            BroadcastState();
+            BroadcastRoomInfo();
+            SendError(error);
+
+            return;
+        }
+
+        // 1. 同步战后冒险快照。
+        BroadcastCoopRunState();
+
+        // 2. 同步最终战斗状态。
         BroadcastState();
 
-        // 再通知客机战斗结束。
-        if (finished)
-        {
-            BroadcastRoomInfo();
-            BroadcastGameOver(state_.result);
-        }
+        // 3. 同步房间阶段。
+        BroadcastRoomInfo();
+
+        // 4. 通知客机当前战斗结束。
+        BroadcastGameOver(state_.result);
+
+        // 此处不关闭网络连接。
+        // 后续由冒险阶段决定进入奖励、地图或最终结算。
     }
 
     void RoomManager::OnBattleEnd(

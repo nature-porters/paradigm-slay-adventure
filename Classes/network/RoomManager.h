@@ -273,6 +273,13 @@ namespace ccg
         // 广播当前冒险快照。
         void BroadcastCoopRunState();
 
+        // 将已结束的战斗结算到双人冒险中。
+// 仅由房主调用，每场战斗只结算一次。
+        bool SettleCoopBattle(
+            const GameState& state,
+            std::string* error
+        );
+
         // 客机接收并校验冒险快照。
         void ReceiveCoopRunState(
             const Message& msg

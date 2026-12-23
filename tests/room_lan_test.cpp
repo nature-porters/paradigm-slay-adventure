@@ -927,6 +927,149 @@ int main()
         "Final battle result synchronized"
     );
 
+    // ============================================================
+// Cooperative adventure settlement synchronization
+// ============================================================
+
+    Check(
+        host.HasCoopRun(),
+        "Host preserves adventure after battle"
+    );
+
+    Check(
+        client.HasCoopRun(),
+        "Client preserves adventure after battle"
+    );
+
+    Check(
+        host.IsConnected() &&
+        client.IsConnected(),
+        "Connection preserved after battle"
+    );
+
+    Check(
+        WaitUntil(host, client, [&]
+            {
+                return host.coop_state().phase !=
+                    CoopRunPhase::kBattle &&
+                    client.coop_state().phase ==
+                    host.coop_state().phase &&
+                    client.coop_state().revision ==
+                    host.coop_state().revision;
+            }),
+        "Post-battle adventure phase synchronized"
+    );
+
+    Check(
+        host.coop_state().battle_epoch == 1 &&
+        client.coop_state().battle_epoch == 1,
+        "Settlement preserves battle epoch"
+    );
+
+    Check(
+        host.coop_state().revision > 1,
+        "Settlement advances adventure revision"
+    );
+
+    Check(
+        CoopRunStateCodec::Encode(
+            host.coop_state()
+        ) ==
+        CoopRunStateCodec::Encode(
+            client.coop_state()
+        ),
+        "Complete post-battle snapshot synchronized"
+    );
+
+    if (host.state().result ==
+        BattleResult::kVictory)
+    {
+        Check(
+            host.coop_state().phase ==
+            CoopRunPhase::kReward,
+            "Opening victory enters reward phase"
+        );
+
+        Check(
+            !host.coop_state().finished,
+            "Adventure continues after opening victory"
+        );
+
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto& a =
+                host.coop_state().players[i];
+
+            const auto& b =
+                client.coop_state().players[i];
+
+            Check(
+                a.hp > 0 &&
+                a.hp == b.hp,
+                "Post-battle HP synchronized"
+            );
+
+            Check(
+                a.gold > 0 &&
+                a.gold == b.gold,
+                "Post-battle gold synchronized"
+            );
+
+            Check(
+                !a.reward_choices.empty(),
+                "Player receives reward choices"
+            );
+
+            Check(
+                a.reward_choices ==
+                b.reward_choices,
+                "Individual reward choices synchronized"
+            );
+
+            Check(
+                !a.reward_completed &&
+                !b.reward_completed,
+                "Reward initially pending"
+            );
+        }
+
+        for (const auto& player :
+            host.state().players)
+        {
+            if (player.player_id < 0 ||
+                player.player_id >= 2)
+            {
+                Check(false, "Valid battle player ID");
+                continue;
+            }
+
+            const int expected_hp =
+                player.hp > 0 ? player.hp : 1;
+
+            Check(
+                host.coop_state()
+                .players[player.player_id].hp ==
+                expected_hp,
+                "Remaining HP or revival applied"
+            );
+        }
+    }
+    else if (host.state().result ==
+        BattleResult::kDefeat)
+    {
+        Check(
+            host.coop_state().phase ==
+            CoopRunPhase::kFinished,
+            "Defeat finishes cooperative adventure"
+        );
+
+        Check(
+            host.coop_state().finished &&
+            !host.coop_state().victory,
+            "Cooperative defeat result preserved"
+        );
+    }
+
     Check(
         WaitUntil(host, client, [&]
             {
