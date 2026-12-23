@@ -8,6 +8,7 @@
 #include "adventure/RunManager.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
@@ -412,14 +413,14 @@ bool RunManager::Save(const std::string& path) const {
   j["finished"] = run_.finished;
   j["victory"] = run_.victory;
 
-  std::ofstream out(path);
+  std::ofstream out(std::filesystem::u8path(path));
   if (!out.is_open()) return false;
   out << j.dump(2);
   return !out.fail();
 }
 
 bool RunManager::Load(const std::string& path) {
-  std::ifstream in(path);
+  std::ifstream in(std::filesystem::u8path(path));
   if (!in.is_open()) return false;
 
   nlohmann::json j;
