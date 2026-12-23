@@ -1,5 +1,6 @@
 ﻿#include "network/CoopRunStateCodec.h"
 #include <vector>
+#include <algorithm>
 #include "network/BattleEventCodec.h"
 #include <chrono>
 #include <functional>
@@ -1364,6 +1365,115 @@ int main()
         client_events.size() == final_event_count,
         "Finished battle generates no additional events"
     );
+
+    // Exercise a second real battle over the same connection.
+    if (host.state().result == BattleResult::kVictory)
+    {
+        const auto previous = host.coop_state();
+        const int next_id = 2;  // chapter1: two slimes
+        Check(host.CanSelectNode() && !client.CanSelectNode(), "Host controls map");
+        Check(!client.SubmitSelectNode(next_id), "Client cannot move the party");
+        Check(!host.SubmitSelectNode(previous.map.current_node) &&
+              !host.SubmitSelectNode(11) && !host.SubmitSelectNode(-1),
+              "Reject current, unreachable and invalid nodes");
+        Check(CoopRunStateCodec::Encode(previous) ==
+              CoopRunStateCodec::Encode(host.coop_state()), "Rejected moves preserve snapshot");
+
+        host_events.clear();
+        client_events.clear();
+        const bool started = host.SubmitSelectNode(next_id);
+        Check(started, "Host starts second encounter");
+        if (!started) {
+            std::cerr << host.LastError() << '\n';
+            return 1;
+        }
+        const bool synced = WaitUntil(host, client, [&] {
+            return client.coop_state().battle_epoch == previous.battle_epoch + 1 &&
+                client.room().phase == RoomPhase::kInBattle &&
+                client.state().players.size() == 2 &&
+                SameBattleState(host, client) &&
+                CoopRunStateCodec::Encode(host.coop_state()) ==
+                CoopRunStateCodec::Encode(client.coop_state());
+        });
+        Check(synced, "New epoch and initial battle snapshot synchronized");
+        if (!synced) {
+            std::cerr << client.LastError() << '\n';
+            return 1;
+        }
+        Check(host.coop_state().map.current_node == next_id &&
+              host.coop_state().map.floor == previous.map.floor + 1 &&
+              host.coop_state().revision == previous.revision + 1 &&
+              host.coop_state().phase == CoopRunPhase::kBattle &&
+              host.state().result == BattleResult::kNone &&
+              !host.state().enemies.empty(), "Second battle advances map exactly once");
+        Check(!host.SubmitSelectNode(next_id) && !host.SubmitSkipReward(),
+              "Cannot move or claim previous rewards during battle");
+
+        for (const auto& player : host.state().players) {
+            const auto& old = previous.players.at(player.player_id);
+            Check(player.hp == old.hp && player.character == old.character,
+                  "Carry character and HP into second battle");
+            std::vector<RelicDefId> relics;
+            for (const auto& relic : player.relics) relics.push_back(relic.def_id);
+            Check(relics == old.relics, "Carry equipped relics into second battle");
+            // RunManager can append filler cards for a large encounter.
+            std::vector<CardDefId> actual;
+            for (const auto* pile : {&player.hand, &player.draw_pile, &player.discard_pile})
+                for (const auto& card : *pile) actual.push_back(card.def_id);
+            auto expected = old.deck;
+            std::sort(expected.begin(), expected.end());
+            std::sort(actual.begin(), actual.end());
+            Check(std::includes(actual.begin(), actual.end(), expected.begin(), expected.end()),
+                  "Real battle piles contain the entire rewarded deck");
+        }
+        Check(host.CanAct() && !client.CanAct(), "New battle starts on host turn");
+        host.SubmitEndTurn();
+        Check(WaitUntil(host, client, [&] {
+            return client.CanAct() && SameBattleState(host, client);
+        }), "New battle accepts host turn");
+        client.SubmitEndTurn();
+        Check(WaitUntil(host, client, [&] {
+            return host.CanAct() && SameBattleState(host, client) &&
+                !host_events.empty() && SameBattleEvents(host_events, client_events);
+        }), "Client turn and new event sequence synchronized");
+
+        for (int step = 0; step < 300 && host.state().result == BattleResult::kNone; ++step) {
+            const auto seq = host.state().seq;
+            if (host.CanAct()) {
+                if (!TryPlayOneCard(host)) host.SubmitEndTurn();
+            } else if (client.CanAct()) {
+                if (!TryClientPlayOneCard(host, client)) client.SubmitEndTurn();
+            } else break;
+            if (!WaitUntil(host, client, [&] {
+                return host.state().seq > seq && SameBattleState(host, client);
+            })) break;
+        }
+        Check(WaitUntil(host, client, [&] {
+            return host.state().result != BattleResult::kNone &&
+                SameBattleState(host, client) && SameBattleEvents(host_events, client_events) &&
+                StrictlyIncreasingEvents(client_events) &&
+                host.coop_state().phase != CoopRunPhase::kBattle &&
+                CoopRunStateCodec::Encode(host.coop_state()) ==
+                CoopRunStateCodec::Encode(client.coop_state());
+        }), "Second battle settles and synchronizes on the original connection");
+
+        if (host.coop_state().phase == CoopRunPhase::kReward) {
+            const auto guest = client.coop_state().players[1];
+            Check(!guest.reward_choices.empty(), "Second reward available");
+            if (guest.reward_choices.empty()) return 1;
+            // Submit both before either peer polls the network.
+            Check(client.SubmitChooseReward(guest.reward_choices.front()) &&
+                  host.SubmitSkipReward(), "Concurrent guest pick and host skip");
+            auto expected = guest.deck;
+            expected.push_back(guest.reward_choices.front());
+            Check(WaitUntil(host, client, [&] {
+                return host.CanSelectNode() && client.coop_state().phase == CoopRunPhase::kMap &&
+                    client.coop_state().players[1].deck == expected &&
+                    CoopRunStateCodec::Encode(host.coop_state()) ==
+                    CoopRunStateCodec::Encode(client.coop_state());
+            }), "Second reward synchronized exactly once");
+        }
+    }
 
     // Release callbacks before leaving the battle.
     host.ClearBattleEventHandler();

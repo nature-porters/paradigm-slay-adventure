@@ -198,6 +198,15 @@ namespace ccg {
         return runs_[0]->ReachableNodes();
     }
 
+    void CoopRunManager::CancelUnpublishedMove()
+    {
+        for (auto& run : runs_) {
+            run->AbortNode();
+        }
+        phase_ = CoopRunPhase::kMap;
+        --revision_;
+    }
+
     bool CoopRunManager::EnterNode(
         int node_id,
         std::string* error

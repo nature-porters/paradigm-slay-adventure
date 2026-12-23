@@ -131,6 +131,10 @@ namespace ccg {
         int floor() const;
 
     private:
+        // Only the room may cancel a move before publishing its first snapshot.
+        friend class RoomManager;
+        void CancelUnpublishedMove();
+
         bool ValidPlayer(int player_id) const;
 
         bool Fail(

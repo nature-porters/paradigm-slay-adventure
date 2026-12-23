@@ -154,6 +154,10 @@ namespace ccg
 // 本地玩家当前是否可以选择奖励。
         bool CanChooseReward() const;
 
+        // Only the host selects a shared map destination.
+        bool CanSelectNode() const;
+        bool SubmitSelectNode(int node_id);
+
         // 提交一张奖励卡牌。
         // 房主直接处理，客机发送请求。
         bool SubmitChooseReward(
@@ -279,6 +283,7 @@ namespace ccg
             std::string* error
         );
 
+        bool StartCoopBattle(uint32_t epoch);
         void BroadcastState();
 
         // ---- 双人冒险状态同步 ----

@@ -27,6 +27,13 @@ namespace ccg
     {
 
         // 构造网络消息。
+        bool MatchesBattle(const Json& data, uint32_t epoch)
+        {
+            return data.contains("battle_epoch") &&
+                data.at("battle_epoch").is_number_unsigned() &&
+                data.at("battle_epoch") == epoch;
+        }
+
         Message MakeMessage(MessageType type,
                             const Json &payload,
                             uint32_t seq = 0)
@@ -947,103 +954,101 @@ namespace ccg
             return;
         }
 
-        // 6. 从冒险状态生成第一场战斗配置
+        if (!StartCoopBattle(1)) {
+            coop_run_->Reset();
+        }
+    }
+
+    bool RoomManager::CanSelectNode() const
+    {
+        return is_host_ && IsConnected() && cards_ && coop_run_ &&
+            room_.phase == RoomPhase::kResult &&
+            coop_state_.active && !coop_state_.finished &&
+            coop_state_.phase == CoopRunPhase::kMap &&
+            coop_run_->phase() == CoopRunPhase::kMap &&
+            coop_run_->revision() == coop_state_.revision &&
+            !coop_state_.map.reachable.empty();
+    }
+
+    bool RoomManager::SubmitSelectNode(int node_id)
+    {
+        if (!CanSelectNode()) {
+            last_error_ = "只有房主可以在地图阶段选路";
+            return false;
+        }
+        const auto& reachable = coop_state_.map.reachable;
+        if (std::find(reachable.begin(), reachable.end(), node_id) == reachable.end()) {
+            last_error_ = "无法到达该节点";
+            return false;
+        }
+        const auto* map = coop_run_->map();
+        const auto* node = map ? map->Get(node_id) : nullptr;
+        if (!node || !node->IsCombat()) {
+            last_error_ = "该节点尚未接入联机结算";
+            return false;
+        }
+        if (coop_state_.battle_epoch == UINT32_MAX) {
+            last_error_ = "战斗编号已达上限";
+            return false;
+        }
+        if (!coop_run_->EnterNode(node_id, &last_error_)) {
+            return false;
+        }
+        if (!StartCoopBattle(coop_state_.battle_epoch + 1)) {
+            coop_run_->CancelUnpublishedMove();
+            return false;
+        }
+        return true;
+    }
+
+    bool RoomManager::StartCoopBattle(uint32_t epoch)
+    {
+        // Stage all fallible work before replacing the previous battle.
         BattleConfig config;
-
-        if (!coop_run_->MakeBattleConfig(&config, &error)) {
-            coop_run_->Reset();
-            last_error_ = "生成双人战斗配置失败: " + error;
-            return;
+        CoopRunState snapshot;
+        if (!coop_run_->MakeBattleConfig(&config, &last_error_) ||
+            !BuildCoopRunState(epoch, &snapshot, &last_error_)) {
+            return false;
         }
-
-        if (config.players.size() != kMaxPlayers ||
-            config.enemies.empty()) {
-            coop_run_->Reset();
+        if (config.players.size() != kMaxPlayers || config.enemies.empty()) {
             last_error_ = "双人战斗配置不完整";
-            return;
+            return false;
         }
 
-        // 构建开局冒险快照，第一场战斗编号为 1。
-        CoopRunState initial_snapshot;
-
-        if (!BuildCoopRunState(
-            1,
-            &initial_snapshot,
-            &error
-        ))
-        {
-            coop_run_->Reset();
-
-            last_error_ =
-                "生成双人冒险快照失败: " + error;
-
-            return;
-        }
-
-        // 7. 加载联机遗物数据库
         auto relics = std::make_unique<RelicManager>();
-
-        if (!relics->LoadFromJson(
-            "Resources/data/relics.json",
-            &error
-        )) {
-            coop_run_->Reset();
-            last_error_ = "加载遗物数据库失败: " + error;
-            return;
+        if (!relics->LoadFromJson("Resources/data/relics.json", &last_error_)) {
+            return false;
         }
-
-        // 8. 根据两名玩家当前拥有的遗物分别装备
         for (const auto& player : config.players) {
-            relics->Attach(
-                player.player_id,
-                player.relics
-            );
+            relics->Attach(player.player_id, player.relics);
+        }
+        auto next = std::make_unique<BattleManager>();
+        next->StartBattle(config, cards_, relics.get(), nullptr);
+        if (next->state().players.size() != kMaxPlayers ||
+            next->state().enemies.empty() || next->IsOver()) {
+            last_error_ = "战斗初始状态异常";
+            return false;
         }
 
+        if (epoch == 1) lan_discovery_.Stop();
+        // Destroy the old observer source before its relic service.
+        battle_ = std::move(next);
         relics_ = std::move(relics);
-
-        // 9. 停止局域网发现
-        lan_discovery_.Stop();
-
-        // 10. 创建房主权威战斗管理器
-        battle_ = std::make_unique<BattleManager>();
-
-        state_ = GameState{};
-        last_seq_ = 0;
-        last_event_seq_ = 0;
-        last_error_.clear();
-
-        room_.phase = RoomPhase::kInBattle;
-
-        // 11. 启动双人冒险的第一场战斗
-        battle_->StartBattle(
-            config,
-            cards_,
-            relics_.get(),
-            nullptr
-        );
-
-        // 战斗初始化完成后挂载观察者
         battle_->SetObserver(this);
-
-        // 12. 保存最新战斗状态
+        coop_state_ = std::move(snapshot);
         state_ = battle_->state();
         last_seq_ = state_.seq;
-
-        room_.phase = battle_->IsOver()
-            ? RoomPhase::kResult
-            : RoomPhase::kInBattle;
-
-        // 13. 保存开局冒险快照
-        coop_state_ = std::move(initial_snapshot);
+        last_event_seq_ = 0;
         reward_request_pending_ = false;
+        last_error_.clear();
+        room_.phase = RoomPhase::kInBattle;
 
-        // 14. 依次同步房间、冒险和战斗状态
+        // TCP order: install the new epoch before the low sequence numbers.
         BroadcastRoomInfo();
         BroadcastCoopRunState();
         BroadcastState();
+        return true;
     }
-
 
     // ============================================================
     // 网络消息分发
@@ -1295,6 +1300,18 @@ namespace ccg
             }
         }
 
+        if (incoming.battle_epoch != coop_state_.battle_epoch) {
+            if (incoming.phase != CoopRunPhase::kBattle ||
+                incoming.battle_epoch != coop_state_.battle_epoch + 1 ||
+                (coop_state_.active && coop_state_.phase != CoopRunPhase::kMap)) {
+                last_error_ = "意外的战斗切换";
+                return;
+            }
+            state_ = GameState{};
+            last_seq_ = 0;
+            last_event_seq_ = 0;
+        }
+
         // 收到自己的奖励确认后解除等待。
 // 对方先完成奖励时保留自己的请求等待状态。
         if (incoming.phase != CoopRunPhase::kReward ||
@@ -1322,7 +1339,9 @@ namespace ccg
         Message msg;
         msg.type = MessageType::kGameState;
         msg.seq = state_.seq;
-        msg.payload = GameStateCodec::Encode(state_);
+        auto payload = Json::parse(GameStateCodec::Encode(state_));
+        payload["battle_epoch"] = coop_state_.battle_epoch;
+        msg.payload = payload.dump();
 
         network_.Send(msg);
     }
@@ -1337,7 +1356,8 @@ namespace ccg
 
         network_.Send(MakeMessage(
             MessageType::kGameOver,
-            { {"result", static_cast<int>(result)} },
+            {{"result", static_cast<int>(result)},
+             {"battle_epoch", coop_state_.battle_epoch}},
             state_.seq));
     }
 
@@ -1361,6 +1381,15 @@ namespace ccg
         try
         {
             const Json data = Json::parse(msg.payload);
+
+            if (msg.type == MessageType::kPlayCard ||
+                msg.type == MessageType::kEndTurn) {
+                if (!coop_state_.active || coop_state_.phase != CoopRunPhase::kBattle ||
+                    !MatchesBattle(data, coop_state_.battle_epoch)) {
+                    SendError("战斗请求已过期");
+                    return;
+                }
+            }
 
             switch (msg.type)
             {
@@ -1599,6 +1628,18 @@ namespace ccg
         try
         {
             const Json data = Json::parse(msg.payload);
+
+            if (msg.type == MessageType::kGameState ||
+                msg.type == MessageType::kBattleEvent ||
+                msg.type == MessageType::kGameOver ||
+                msg.type == MessageType::kActionRejected) {
+                // Standalone battles do not carry a cooperative snapshot.
+                if ((coop_state_.active || data.contains("battle_epoch")) &&
+                    (!coop_state_.active || !MatchesBattle(data, coop_state_.battle_epoch))) {
+                    last_error_ = "战斗消息编号不匹配";
+                    return;
+                }
+            }
 
             switch (msg.type)
             {
@@ -1903,16 +1944,15 @@ namespace ccg
         }
 
         // 客机通过网络向房主提交请求。
-        network_.Send(MakeMessage(
-            MessageType::kPlayCard,
-            {
+        Json payload = {
                 {"player_id", local_player_},
                 {"card_instance_id", card_instance_id},
                 {"target_enemy_id", target_enemy_id},
                 {"target_player_id", target_player_id},
                 {"seq", state_.seq}
-            },
-            state_.seq));
+            };
+        if (coop_state_.active) payload["battle_epoch"] = coop_state_.battle_epoch;
+        network_.Send(MakeMessage(MessageType::kPlayCard, payload, state_.seq));
 
         last_error_.clear();
     }
@@ -1933,13 +1973,12 @@ namespace ccg
         }
 
         // 客机向房主发送结束回合请求。
-        network_.Send(MakeMessage(
-            MessageType::kEndTurn,
-            {
+        Json payload = {
                 {"player_id", local_player_},
                 {"seq", state_.seq}
-            },
-            state_.seq));
+            };
+        if (coop_state_.active) payload["battle_epoch"] = coop_state_.battle_epoch;
+        network_.Send(MakeMessage(MessageType::kEndTurn, payload, state_.seq));
 
         last_error_.clear();
     }
@@ -2014,7 +2053,9 @@ namespace ccg
         Message msg;
         msg.type = MessageType::kBattleEvent;
         msg.seq = event.seq;
-        msg.payload = BattleEventCodec::Encode(event);
+        auto payload = Json::parse(BattleEventCodec::Encode(event));
+        payload["battle_epoch"] = coop_state_.battle_epoch;
+        msg.payload = payload.dump();
 
         network_.Send(msg);
     }
@@ -2506,6 +2547,7 @@ namespace ccg
                 MessageType::kActionRejected,
                 {
                     {"reason", static_cast<int>(reason)},
+                    {"battle_epoch", coop_state_.battle_epoch},
                     {"message", message},
                     {"seq", state_.seq}
                 },
