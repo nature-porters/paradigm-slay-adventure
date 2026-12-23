@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/scenes/BattleScene.cpp
 // 所有者：A
 // =============================================================================
@@ -845,7 +845,7 @@ void BattleScene::ShowPileOverlay(bool draw_pile) {
   scroll->setDirection(cocos2d::ui::ScrollView::Direction::VERTICAL);
   scroll->setBounceEnabled(true);
   scroll->setScrollBarEnabled(true);
-  scroll->setScrollBarAutoHideEnabled(true);
+  scroll->setScrollBarAutoHideEnabled(false);
   overlay->addChild(scroll, 1);
 
   const float card_w = 150.0f;
@@ -861,6 +861,32 @@ void BattleScene::ShowPileOverlay(bool draw_pile) {
   scroll->setInnerContainerSize(cocos2d::Size(scroll_w, inner_h));
 
   auto* inner = scroll->getInnerContainer();
+  if (content_h > scroll_h) {
+    auto* hint = MakeLabel("拖动或滚轮向下查看全部卡牌", 16, kTextColor);
+    hint->setPosition(cocos2d::Vec2(
+        origin.x + visible.width * 0.5f, origin.y + 30.0f));
+    overlay->addChild(hint, 1);
+  }
+
+  // 鼠标滚轮：向下滚动牌堆列表。
+  auto* wheel_listener = cocos2d::EventListenerMouse::create();
+  wheel_listener->onMouseScroll = [scroll](cocos2d::Event* event) {
+    auto* mouse_event = static_cast<cocos2d::EventMouse*>(event);
+    auto* inner_container = scroll->getInnerContainer();
+    const float min_y = scroll->getContentSize().height -
+                        inner_container->getContentSize().height;
+    if (min_y >= 0.0f) {
+      return;
+    }
+    // ScrollView 初始位于顶部（inner y = min_y）；向下滚动需要增大 y。
+    float y = inner_container->getPositionY() +
+              mouse_event->getScrollY() * 40.0f;
+    y = std::max(min_y, std::min(0.0f, y));
+    inner_container->setPositionY(y);
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(
+      wheel_listener, scroll);
+
   if (count == 0) {
     auto* empty = MakeLabel("牌堆为空", kBodySize, kTextColor);
     empty->setPosition(cocos2d::Vec2(scroll_w * 0.5f, scroll_h * 0.5f));
