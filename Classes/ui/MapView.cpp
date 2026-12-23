@@ -19,6 +19,9 @@ constexpr float kEdgeThickness = 3.0f;
 // 悬停放大倍数与动画 tag。
 constexpr float kHoverScale = 1.2f;
 constexpr int kHoverActionTag = 0x7A0D;
+// 光圈素材（1440x1444 放射光晕，中心透明）：主光环在源图里的半径，用于按节点尺寸缩放。
+constexpr const char* kRingTexture = "maps/yellow_ring.png";
+constexpr float kRingBandSourceRadius = 629.0f;
 }  // namespace
 
 MapView* MapView::create() {
@@ -236,22 +239,38 @@ cocos2d::Node* MapView::BuildHalo(const cocos2d::Color4F& color,
                                   float ring_radius) {
   auto* halo = Node::create();
 
-  // 软光晕：由内向外渐淡的同心圆，加色混合让边缘发亮。
-  auto* glow = DrawNode::create();
-  glow->setBlendFunc(BlendFunc::ADDITIVE);
-  const float glow_base = ring_radius - 2.0f;
-  const int kGlowSteps = 5;
-  for (int i = 0; i < kGlowSteps; ++i) {
-    const float fade = 1.0f - static_cast<float>(i) / kGlowSteps;
-    glow->drawSolidCircle(Vec2::ZERO, glow_base + i * 5.0f, 0.0f, 32,
-                          Color4F(color.r, color.g, color.b, 0.07f * fade));
-  }
-  halo->addChild(glow, 0);
+  // 优先用素材：yellow_ring.png 是中心透明的放射光晕，主光环缩放到 ring_radius 处。
+  Sprite* ring = Sprite::create(kRingTexture);
+  if (ring != nullptr) {
+    const Size isize = ring->getContentSize();
+    if (isize.width > 0.0f) {
+      ring->setScale(ring_radius / kRingBandSourceRadius);
+    }
+    // 贴图本身近白暖色，靠 setColor 乘色区分：当前=金、可达=白。
+    ring->setColor(Color3B(static_cast<GLubyte>(color.r * 255.0f),
+                           static_cast<GLubyte>(color.g * 255.0f),
+                           static_cast<GLubyte>(color.b * 255.0f)));
+    halo->addChild(ring, 0);
 
-  // 清晰圆环。
-  auto* ring = DrawNode::create();
-  ring->drawCircle(Vec2::ZERO, ring_radius, 0.0f, 40, false, color);
-  halo->addChild(ring, 1);
+    // 放射光晕缓慢旋转，配合呼吸动画更像"发光"。
+    ring->runAction(RepeatForever::create(RotateBy::create(6.0f, 360.0f)));
+  } else {
+    // 素材缺失：退回程序化软光晕 + 圆环。
+    auto* glow = DrawNode::create();
+    glow->setBlendFunc(BlendFunc::ADDITIVE);
+    const float glow_base = ring_radius - 2.0f;
+    const int kGlowSteps = 5;
+    for (int i = 0; i < kGlowSteps; ++i) {
+      const float fade = 1.0f - static_cast<float>(i) / kGlowSteps;
+      glow->drawSolidCircle(Vec2::ZERO, glow_base + i * 5.0f, 0.0f, 32,
+                            Color4F(color.r, color.g, color.b, 0.07f * fade));
+    }
+    halo->addChild(glow, 0);
+
+    auto* ring_draw = DrawNode::create();
+    ring_draw->drawCircle(Vec2::ZERO, ring_radius, 0.0f, 40, false, color);
+    halo->addChild(ring_draw, 1);
+  }
 
   // 呼吸式发光：缩放与透明度同步往返，无限循环。
   auto* pulse = Sequence::create(
