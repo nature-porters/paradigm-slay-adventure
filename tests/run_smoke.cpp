@@ -62,8 +62,8 @@ int main() {
     BattleConfig cfg = rm.MakeBattleConfig();
     check(cfg.players.size() == 1, "单机 1 名玩家");
     check(cfg.players[0].character == "ironwall", "玩家是 ironwall");
-    check(cfg.players[0].deck.size() >= 15,
-          "战斗配置带至少 15 张牌（含余量）");
+    check(cfg.players[0].deck.size() >= 25,
+          "战斗配置带至少 25 张牌（含起手和牌堆余量）");
     check(cfg.players[0].retain_block, "铁壁 retain_block=true");
     check(cfg.enemies.size() == 1 && cfg.enemies[0].def_id == "cultist",
           "encounter_cultist -> 1 个 cultist");
