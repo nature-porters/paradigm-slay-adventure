@@ -158,6 +158,11 @@ namespace ccg
         bool CanSelectNode() const;
         bool SubmitSelectNode(int node_id);
 
+        // Bind each confirmation to the displayed snapshot. Pass -1 for
+        // rest/treasure, 0 to trade with the miner, or 1 to leave.
+        bool CanResolveNode() const;
+        bool SubmitResolveNode(uint32_t expected_revision, int choice = -1);
+
         // 提交一张奖励卡牌。
         // 房主直接处理，客机发送请求。
         bool SubmitChooseReward(

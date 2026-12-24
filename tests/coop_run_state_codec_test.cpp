@@ -377,6 +377,14 @@ int main() {
 
     Json bad = base;
 
+    bad["event_choice"] = 0;
+    CheckRejected(bad.dump(), map_state, "Reject event choice on battle node");
+    bad["event_choice"] = 2;
+    CheckRejected(bad.dump(), map_state, "Reject invalid event choice");
+    bad["event_choice"] = 0.5;
+    CheckRejected(bad.dump(), map_state, "Reject fractional event choice");
+
+    bad = base;
     bad.erase("revision");
 
     CheckRejected(

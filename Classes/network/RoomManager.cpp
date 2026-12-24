@@ -983,21 +983,101 @@ namespace ccg
         }
         const auto* map = coop_run_->map();
         const auto* node = map ? map->Get(node_id) : nullptr;
-        if (!node || !node->IsCombat()) {
-            last_error_ = "该节点尚未接入联机结算";
+        if (!node) {
+            last_error_ = "地图节点不存在";
             return false;
         }
-        if (coop_state_.battle_epoch == UINT32_MAX) {
+        if (node->IsCombat() && coop_state_.battle_epoch == UINT32_MAX) {
             last_error_ = "战斗编号已达上限";
             return false;
         }
         if (!coop_run_->EnterNode(node_id, &last_error_)) {
             return false;
         }
+        if (!node->IsCombat()) {
+            CoopRunState pending;
+            if (!BuildCoopRunState(coop_state_.battle_epoch, &pending, &last_error_)) {
+                coop_run_->CancelUnpublishedMove();
+                return false;
+            }
+            coop_state_ = std::move(pending);
+            last_error_.clear();
+            BroadcastCoopRunState();
+            return true;
+        }
         if (!StartCoopBattle(coop_state_.battle_epoch + 1)) {
             coop_run_->CancelUnpublishedMove();
             return false;
         }
+        return true;
+    }
+
+    bool RoomManager::CanResolveNode() const
+    {
+        const auto phase = coop_state_.phase;
+        return is_host_ && IsConnected() && coop_run_ &&
+            room_.phase == RoomPhase::kResult &&
+            coop_state_.active && !coop_state_.finished &&
+            coop_run_->phase() == phase &&
+            coop_run_->revision() == coop_state_.revision &&
+            (phase == CoopRunPhase::kRest || phase == CoopRunPhase::kTreasure ||
+             phase == CoopRunPhase::kEvent);
+    }
+
+    bool RoomManager::SubmitResolveNode(uint32_t expected_revision, int choice)
+    {
+        if (!CanResolveNode() || expected_revision != coop_state_.revision) {
+            last_error_ = "仅房主可确认当前待结算节点";
+            return false;
+        }
+        const auto phase = coop_state_.phase;
+        if (phase == CoopRunPhase::kEvent ? (choice != 0 && choice != 1) : choice != -1) {
+            last_error_ = "节点选项无效";
+            return false;
+        }
+
+        // Stage independent copies so a failed snapshot never grants half a
+        // reward or leaves the host ahead of the last published revision.
+        auto staged = std::make_unique<CoopRunManager>(coop_run_->characters_);
+        staged->seed_ = coop_run_->seed_;
+        staged->phase_ = phase;
+        staged->revision_ = expected_revision;
+        staged->reward_completed_ = coop_run_->reward_completed_;
+        staged->reward_choices_ = coop_run_->reward_choices_;
+        for (int id = 0; id < 2; ++id)
+            staged->runs_[id] = std::make_unique<RunManager>(*coop_run_->runs_[id]);
+
+        bool ok = false;
+        switch (phase) {
+        case CoopRunPhase::kRest:
+            ok = staged->ResolveRest(&last_error_);
+            break;
+        case CoopRunPhase::kTreasure:
+            ok = staged->ResolveTreasure(&last_error_);
+            break;
+        case CoopRunPhase::kEvent:
+            // Same shared miner encounter as MapScene::ShowEventChoice.
+            ok = staged->ResolveEvent(0, choice, &last_error_);
+            break;
+        default:
+            return false;
+        }
+        if (!ok) return false;
+
+        CoopRunState result;
+        coop_run_.swap(staged);
+        if (!BuildCoopRunState(coop_state_.battle_epoch, &result, &last_error_)) {
+            coop_run_.swap(staged);
+            return false;
+        }
+        result.event_choice = choice;
+        if (!CoopRunStateCodec::Validate(result, &last_error_)) {
+            coop_run_.swap(staged);
+            return false;
+        }
+        coop_state_ = std::move(result);
+        last_error_.clear();
+        BroadcastCoopRunState();
         return true;
     }
 

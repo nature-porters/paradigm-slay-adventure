@@ -13,6 +13,8 @@
 #include "cards/Character.h"
 #include "cards/CardManager.h"
 #include <filesystem>
+#include <fstream>
+#include <stdexcept>
 
 using namespace ccg;
 
@@ -258,6 +260,152 @@ bool TryClientPlayOneCard(
 
     return false;
 }
+
+// The real chapter has no event. Use a private map for this test only.
+namespace {
+namespace fs = std::filesystem;
+
+struct TestChapter {
+    fs::path original = fs::current_path();
+    fs::path temp = fs::temp_directory_path() /
+        ("coop_nodes_" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+    bool owned = false;
+
+    void Install() {
+        owned = fs::create_directory(temp);
+        if (!owned) throw std::runtime_error("Temporary directory already exists");
+        const auto data = temp / "Resources/data";
+        fs::create_directories(data / "maps");
+        for (const auto& item : fs::directory_iterator(original / "Resources/data")) {
+            if (item.is_regular_file() && item.path().extension() == ".json")
+                fs::copy_file(item.path(), data / item.path().filename());
+        }
+        std::ofstream map(data / "maps/chapter1.json");
+        map << R"({"id":"chapter1","rows":7,"start_node":0,"nodes":[
+          {"id":0,"row":0,"type":"battle","encounter":"encounter_slime","next":[1]},
+          {"id":1,"row":1,"type":"event","next":[2]},
+          {"id":2,"row":2,"type":"rest","next":[3]},
+          {"id":3,"row":3,"type":"treasure","next":[4]},
+          {"id":4,"row":4,"type":"event","next":[5]},
+          {"id":5,"row":5,"type":"rest","next":[6]},
+          {"id":6,"row":6,"type":"boss","encounter":"encounter_slime_boss","next":[]}
+        ]})";
+        map.close();
+        if (!map) throw std::runtime_error("Cannot write temporary chapter");
+        fs::current_path(temp);
+    }
+
+    ~TestChapter() {
+        std::error_code ec;
+        fs::current_path(original, ec);
+        if (owned && !ec) fs::remove_all(temp, ec);
+    }
+};
+
+bool TestCoopNodes(CharacterDatabase& characters, CardManager& cards)
+{
+    TestChapter chapter;
+    chapter.Install();
+    RoomManager host, guest;
+    std::string error;
+    if (!host.CreateRoom("Host", &error) ||
+        !guest.JoinRoom("127.0.0.1", host.LocalPort(), "Guest", &error) ||
+        !WaitUntil(host, guest, [&] {
+            return host.room().players.size() == 2 && guest.room().players.size() == 2;
+        })) return false;
+    host.SetCharacter("ironwall");
+    guest.SetCharacter("poisonblade");
+    if (!WaitUntil(host, guest, [&] {
+        return GetPlayer(host, 1).character == "poisonblade" &&
+               GetPlayer(guest, 0).character == "ironwall";
+    })) return false;
+    host.SetReady(true);
+    guest.SetReady(true);
+    if (!WaitUntil(host, guest, [&] { return host.CanStartGame(); })) return false;
+    host.ConfigureBattle(&characters, &cards);
+    host.StartGame();
+    if (!WaitUntil(host, guest, [&] { return host.CanAct() && SameBattleState(host, guest); }))
+        return false;
+
+    for (int n = 0; n < 300 && host.state().result == BattleResult::kNone; ++n) {
+        const auto seq = host.state().seq;
+        if (host.CanAct()) {
+            if (!TryPlayOneCard(host)) host.SubmitEndTurn();
+        } else if (guest.CanAct()) {
+            if (!TryClientPlayOneCard(host, guest)) guest.SubmitEndTurn();
+        } else return false;
+        if (!WaitUntil(host, guest, [&] {
+            return host.state().seq > seq && SameBattleState(host, guest);
+        })) return false;
+    }
+    auto synced = [&](CoopRunPhase phase) {
+        return WaitUntil(host, guest, [&] {
+            return host.coop_state().phase == phase &&
+                CoopRunStateCodec::Encode(host.coop_state()) ==
+                CoopRunStateCodec::Encode(guest.coop_state());
+        });
+    };
+    if (!synced(CoopRunPhase::kReward) || !guest.SubmitSkipReward() ||
+        !host.SubmitSkipReward() || !synced(CoopRunPhase::kMap)) return false;
+
+    const auto epoch = host.coop_state().battle_epoch;
+    for (int id = 1; id <= 5; ++id) {
+        const auto before = host.coop_state();
+        const bool event = id == 1 || id == 4;
+        const int choice = event ? (id == 1 ? 0 : 1) : -1;
+        const auto phase = event ? CoopRunPhase::kEvent :
+            (id == 3 ? CoopRunPhase::kTreasure : CoopRunPhase::kRest);
+        if (!host.SubmitSelectNode(id) || !synced(phase)) return false;
+        const auto rev = host.coop_state().revision;
+        Check(host.CanResolveNode() && !guest.CanResolveNode() &&
+              !guest.SubmitResolveNode(rev, choice), "Only host can confirm a node");
+        Check(!host.CanSelectNode() && !host.SubmitSelectNode(id + 1) &&
+              guest.coop_state().map.reachable.empty(), "Pending node blocks movement");
+        Check(!host.SubmitResolveNode(rev - 1, choice) &&
+              !host.SubmitResolveNode(rev, event ? 2 : 0) &&
+              host.coop_state().revision == rev, "Reject stale or invalid confirmation");
+        if (!host.SubmitResolveNode(rev, choice) || !synced(CoopRunPhase::kMap))
+            return false;
+        const auto& after = guest.coop_state();
+        Check(!host.SubmitResolveNode(rev, choice) && !host.CanResolveNode() &&
+              after.revision == before.revision + 2 &&
+              after.battle_epoch == epoch && after.map.floor == id &&
+              after.map.reachable == std::vector<int>{id + 1} &&
+              after.event_choice == choice, "Resolve once and synchronize route and choice");
+        for (int i = 0; i < 2; ++i) {
+            const auto& a = before.players[i];
+            const auto& b = after.players[i];
+            const bool granted = id == 1 || id == 3;
+            int hp = a.hp;
+            if (id == 1) hp = (std::max)(1, a.hp - 10);
+            if (phase == CoopRunPhase::kRest)
+                hp = (std::min)(a.max_hp, a.hp + (a.max_hp * 30 + 99) / 100);
+            Check(hp == b.hp && b.deck == a.deck && a.gold == b.gold,
+                  "Node HP and unchanged deck and gold, node " + std::to_string(id));
+            Check(granted ? (b.relics.size() == a.relics.size() + 1 &&
+                    std::equal(a.relics.begin(), a.relics.end(), b.relics.begin()) &&
+                    std::find(a.relics.begin(), a.relics.end(), b.relics.back()) ==
+                        a.relics.end()) : a.relics == b.relics,
+                  "Node relic outcome, node " + std::to_string(id));
+        }
+    }
+    const auto carried = host.coop_state().players;
+    if (!host.SubmitSelectNode(6) || !synced(CoopRunPhase::kBattle) ||
+        !WaitUntil(host, guest, [&] { return SameBattleState(host, guest); }))
+        return false;
+    Check(guest.coop_state().battle_epoch == epoch + 1 &&
+          guest.state().players.size() == 2, "Only combat increments the epoch");
+    for (const auto& player : guest.state().players) {
+        std::vector<RelicDefId> equipped;
+        for (const auto& relic : player.relics) equipped.push_back(relic.def_id);
+        Check(equipped == carried.at(player.player_id).relics &&
+              player.hp == carried.at(player.player_id).hp,
+              "Carry recovered HP and granted relics into boss fight");
+    }
+    return true;
+}
+} // namespace
 
 int main()
 {
@@ -1533,6 +1681,12 @@ int main()
 
     Check(!host.CreateLanRoom("   ", &error),
         "Blank nickname rejected");
+
+    try {
+        Check(TestCoopNodes(characters, cards), "Cooperative non-combat route over TCP");
+    } catch (const std::exception& ex) {
+        Check(false, std::string("Non-combat test failed: ") + ex.what());
+    }
 
     std::cout << "\n========================\n";
     std::cout << "Passed: " << passed << '\n';

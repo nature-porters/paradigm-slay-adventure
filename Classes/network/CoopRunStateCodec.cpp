@@ -344,7 +344,7 @@ namespace ccg {
             players.push_back(EncodePlayer(player));
         }
 
-        const Json value{
+        Json value{
             {"active", state.active},
             {"phase", static_cast<int>(state.phase)},
             {"seed", state.seed},
@@ -356,6 +356,7 @@ namespace ccg {
             {"players", players}
         };
 
+        if (state.event_choice != -1) value["event_choice"] = state.event_choice;
         return value.dump();
     }
 
@@ -404,6 +405,11 @@ namespace ccg {
             state.battle_epoch =
                 ReadUint32(value.at("battle_epoch"));
 
+            if (value.contains("event_choice")) {
+                state.event_choice = ReadInt(value.at("event_choice"));
+                if (state.event_choice != 0 && state.event_choice != 1)
+                    return Fail(error, "Invalid event choice");
+            }
             state.finished =
                 value.at("finished").get<bool>();
 
@@ -465,6 +471,12 @@ namespace ccg {
                 CoopRunPhase::kFinished
                 )) {
             return Fail(error, "Invalid run phase");
+        }
+
+        if (state.event_choice != -1 &&
+            (state.phase != CoopRunPhase::kMap ||
+             (state.event_choice != 0 && state.event_choice != 1))) {
+            return Fail(error, "Unexpected event choice");
         }
 
         // Inactive snapshots must represent a reset run.
@@ -744,6 +756,10 @@ namespace ccg {
 
         // Validate phase against the current node type.
         const NodeType type = current->second->type;
+
+        if (state.event_choice != -1 && type != NodeType::kEvent) {
+            return Fail(error, "Event choice on non-event node");
+        }
 
         switch (state.phase) {
         case CoopRunPhase::kBattle:

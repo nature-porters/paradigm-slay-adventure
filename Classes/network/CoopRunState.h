@@ -66,6 +66,9 @@ namespace ccg {
         bool finished = false;
         bool victory = false;
 
+        // Resolved miner event on this map node: 0 trade, 1 leave, -1 otherwise.
+        int event_choice = -1;
+
         CoopMapState map;
 
         std::array<CoopPlayerRunState, 2> players;
