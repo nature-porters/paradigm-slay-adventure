@@ -40,6 +40,7 @@ class AudioManager {
   void PlaySfx(const std::string& path);
 
   std::string current_music_;
+  int music_audio_id_ = -1;
   bool music_enabled_ = true;
   bool sfx_enabled_ = true;
   float music_volume_ = 0.35f;

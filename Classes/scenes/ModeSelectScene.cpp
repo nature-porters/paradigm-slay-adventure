@@ -51,9 +51,9 @@ cocos2d::MenuItemImage* MakeImageButton(
         }
 
         auto* title = cocos2d::Label::createWithSystemFont(
-            "模 式 选 择", "Microsoft YaHei", 48
+            "模 式 选 择", "Microsoft YaHei", 40
         );
-        title->setColor(cocos2d::Color3B(231, 213, 173));
+        title->setColor(cocos2d::Color3B(230, 180, 80));
         title->setPosition(centerX, origin.y + size.height * 0.72f);
         addChild(title);
 

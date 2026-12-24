@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "cocos2d.h"
-#include "audio/include/SimpleAudioEngine.h"
+#include "audio/include/AudioEngine.h"
 
 namespace ccg {
 
@@ -32,11 +32,11 @@ AudioManager::AudioManager() {
 }
 
 void AudioManager::PlayMenuMusic() {
-  PlayMusic("audio/bgm/menu.wav");
+  PlayMusic("audio/bgm/menu.mp3");
 }
 
 void AudioManager::PlayBattleMusic() {
-  PlayMusic("audio/bgm/battle.wav");
+  PlayMusic("audio/bgm/battle.mp3");
 }
 
 void AudioManager::PlayMusic(const std::string& path) {
@@ -48,33 +48,43 @@ void AudioManager::PlayMusic(const std::string& path) {
     return;
   }
 
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  if (current_music_ == path && engine->isBackgroundMusicPlaying()) {
+  using cocos2d::experimental::AudioEngine;
+  if (current_music_ == path && music_audio_id_ >= 0 &&
+      AudioEngine::getState(music_audio_id_) ==
+          AudioEngine::AudioState::PLAYING) {
     return;
   }
 
-  engine->playBackgroundMusic(path.c_str(), true);
-  engine->setBackgroundMusicVolume(music_volume_);
+  if (music_audio_id_ >= 0) {
+    AudioEngine::stop(music_audio_id_);
+    music_audio_id_ = -1;
+  }
+  music_audio_id_ = AudioEngine::play2d(path, true, music_volume_);
   current_music_ = path;
 }
 
 void AudioManager::StopMusic() {
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->stopBackgroundMusic();
+  using cocos2d::experimental::AudioEngine;
+  if (music_audio_id_ >= 0) {
+    AudioEngine::stop(music_audio_id_);
+    music_audio_id_ = -1;
+  }
   current_music_.clear();
 }
 
 void AudioManager::PauseMusic() {
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->pauseBackgroundMusic();
+  using cocos2d::experimental::AudioEngine;
+  if (music_audio_id_ >= 0) {
+    AudioEngine::pause(music_audio_id_);
+  }
 }
 
 void AudioManager::ResumeMusic() {
-  if (!music_enabled_) {
+  using cocos2d::experimental::AudioEngine;
+  if (!music_enabled_ || music_audio_id_ < 0) {
     return;
   }
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->resumeBackgroundMusic();
+  AudioEngine::resume(music_audio_id_);
 }
 
 void AudioManager::PlaySfx(const std::string& path) {
@@ -85,29 +95,28 @@ void AudioManager::PlaySfx(const std::string& path) {
   if (!files->isFileExist(path)) {
     return;
   }
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->playEffect(path.c_str());
-  engine->setEffectsVolume(sfx_volume_);
+  using cocos2d::experimental::AudioEngine;
+  AudioEngine::play2d(path, false, sfx_volume_);
 }
 
 void AudioManager::PlayCard() {
-  PlaySfx("audio/sfx/card.wav");
+  PlaySfx("audio/sfx/card.mp3");
 }
 
 void AudioManager::PlayHit() {
-  PlaySfx("audio/sfx/hit.wav");
+  PlaySfx("audio/sfx/hit.mp3");
 }
 
 void AudioManager::PlayBlock() {
-  PlaySfx("audio/sfx/block.wav");
+  PlaySfx("audio/sfx/block.mp3");
 }
 
 void AudioManager::PlayVictory() {
-  PlaySfx("audio/sfx/victory.wav");
+  PlaySfx("audio/sfx/victory.mp3");
 }
 
 void AudioManager::PlayDefeat() {
-  PlaySfx("audio/sfx/defeat.wav");
+  PlaySfx("audio/sfx/defeat.mp3");
 }
 
 void AudioManager::SetMusicEnabled(bool enabled) {
@@ -129,8 +138,10 @@ void AudioManager::SetMusicVolume(float volume) {
   auto* defaults = cocos2d::UserDefault::getInstance();
   defaults->setFloatForKey(kMusicVolumeKey, music_volume_);
   defaults->setBoolForKey(kMusicEnabledKey, music_enabled_);
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->setBackgroundMusicVolume(music_volume_);
+  using cocos2d::experimental::AudioEngine;
+  if (music_audio_id_ >= 0) {
+    AudioEngine::setVolume(music_audio_id_, music_volume_);
+  }
 }
 
 void AudioManager::SetSfxVolume(float volume) {
@@ -139,13 +150,11 @@ void AudioManager::SetSfxVolume(float volume) {
   auto* defaults = cocos2d::UserDefault::getInstance();
   defaults->setFloatForKey(kSfxVolumeKey, sfx_volume_);
   defaults->setBoolForKey(kSfxEnabledKey, sfx_enabled_);
-  auto* engine = CocosDenshion::SimpleAudioEngine::getInstance();
-  engine->setEffectsVolume(sfx_volume_);
 }
 
 void AudioManager::Shutdown() {
   StopMusic();
-  CocosDenshion::SimpleAudioEngine::end();
+  cocos2d::experimental::AudioEngine::end();
 }
 
 }  // namespace ccg

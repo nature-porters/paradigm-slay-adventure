@@ -44,11 +44,11 @@ namespace ccg {
 
         // 地图标题
         auto* title = cocos2d::Label::createWithSystemFont(
-            "ADVENTURE MAP", "Arial", 32
+            "ADVENTURE MAP", "Microsoft YaHei", 30
         );
 
         title->setColor(
-            cocos2d::Color3B(231, 213, 173)
+            cocos2d::Color3B(230, 180, 80)
         );
 
         title->setPosition(
@@ -60,7 +60,7 @@ namespace ccg {
 
         // 当前冒险状态
         status_label_ = cocos2d::Label::createWithSystemFont(
-            "", "Arial", 22
+            "", "Microsoft YaHei", 22
         );
 
         status_label_->setAnchorPoint(
@@ -89,7 +89,7 @@ namespace ccg {
 
         // 返回按钮
         auto* backLabel = cocos2d::Label::createWithSystemFont(
-            "Back to Menu", "Arial", 24
+            "Back to Menu", "Microsoft YaHei", 22
         );
 
         auto* backItem = cocos2d::MenuItemLabel::create(
@@ -395,7 +395,7 @@ namespace ccg {
 
         auto* title_label = cocos2d::Label::createWithSystemFont(
             title, "Microsoft YaHei", 30);
-        title_label->setColor(cocos2d::Color3B(231, 213, 173));
+        title_label->setColor(cocos2d::Color3B(230, 180, 80));
         title_label->setPosition(
             origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f));
         overlay->addChild(title_label);
@@ -403,7 +403,7 @@ namespace ccg {
         auto* menu = cocos2d::Menu::create();
         for (const auto& entry : choices) {
             auto* label = cocos2d::Label::createWithSystemFont(
-                entry.first, "Microsoft YaHei", 26);
+                entry.first, "Microsoft YaHei", 22);
             auto* item = cocos2d::MenuItemLabel::create(
                 label,
                 [entry](cocos2d::Ref*) { entry.second(); }

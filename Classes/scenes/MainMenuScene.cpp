@@ -2,6 +2,7 @@
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
 #include "scenes/SceneManager.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <functional>
@@ -167,9 +168,9 @@ class VolumeSlider : public cocos2d::Node {
 
         // 副标题。
         auto* subtitle = cocos2d::Label::createWithSystemFont(
-            "PARADIGM PROJECT", "Arial", 22
+            "PARADIGM PROJECT", ui_theme::kFont, ui_theme::kSmallSize
         );
-        subtitle->setColor(cocos2d::Color3B(156, 166, 183));
+        subtitle->setColor(ui_theme::kMuted);
         subtitle->setPosition(
             centerX,
             origin.y + size.height * 0.60f
@@ -251,8 +252,9 @@ class VolumeSlider : public cocos2d::Node {
         addChild(layer, 20);
 
         auto* title = cocos2d::Label::createWithSystemFont(
-            "设置", "Microsoft YaHei", 32
+            "设置", ui_theme::kFont, ui_theme::kHeadingSize
         );
+        title->setColor(ui_theme::kAccent);
         title->setPosition(
             origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.74f)
         );
@@ -261,8 +263,9 @@ class VolumeSlider : public cocos2d::Node {
         auto* statsLabel = cocos2d::Label::createWithSystemFont(
             std::string("显示帧率：") +
                 (director->isDisplayStats() ? "开" : "关"),
-            "Microsoft YaHei", 26
+            ui_theme::kFont, ui_theme::kBodySize
         );
+        statsLabel->setColor(ui_theme::kText);
 
         auto* statsItem = cocos2d::MenuItemLabel::create(
             statsLabel,
@@ -277,8 +280,9 @@ class VolumeSlider : public cocos2d::Node {
         );
 
         auto* closeLabel = cocos2d::Label::createWithSystemFont(
-            "关闭", "Microsoft YaHei", 26
+            "关闭", ui_theme::kFont, ui_theme::kBodySize
         );
+        closeLabel->setColor(ui_theme::kText);
 
         auto* closeItem = cocos2d::MenuItemLabel::create(
             closeLabel,
@@ -288,19 +292,23 @@ class VolumeSlider : public cocos2d::Node {
         );
 
         auto* musicTitle = cocos2d::Label::createWithSystemFont(
-            "音乐音量", "Microsoft YaHei", 26
+            "音乐音量", ui_theme::kFont, ui_theme::kBodySize
         );
+        musicTitle->setColor(ui_theme::kText);
+        musicTitle->setAnchorPoint(cocos2d::Vec2(1.0f, 0.5f));
         musicTitle->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f - 220.0f, size.height * 0.64f));
+            size.width * 0.5f - 200.0f, size.height * 0.64f));
         layer->addChild(musicTitle);
 
         auto* musicPercent = cocos2d::Label::createWithSystemFont(
             std::to_string(static_cast<int>(
                 AudioManager::Get().music_volume() * 100.0f)) + "%",
-            "Microsoft YaHei", 26
+            ui_theme::kFont, ui_theme::kBodySize
         );
+        musicPercent->setColor(ui_theme::kAccent);
+        musicPercent->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
         musicPercent->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f + 220.0f, size.height * 0.64f));
+            size.width * 0.5f + 200.0f, size.height * 0.64f));
         layer->addChild(musicPercent);
 
         VolumeSlider* musicSlider = VolumeSlider::Create(
@@ -317,19 +325,23 @@ class VolumeSlider : public cocos2d::Node {
         }
 
         auto* sfxTitle = cocos2d::Label::createWithSystemFont(
-            "音效音量", "Microsoft YaHei", 26
+            "音效音量", ui_theme::kFont, ui_theme::kBodySize
         );
+        sfxTitle->setColor(ui_theme::kText);
+        sfxTitle->setAnchorPoint(cocos2d::Vec2(1.0f, 0.5f));
         sfxTitle->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f - 220.0f, size.height * 0.48f));
+            size.width * 0.5f - 200.0f, size.height * 0.48f));
         layer->addChild(sfxTitle);
 
         auto* sfxPercent = cocos2d::Label::createWithSystemFont(
             std::to_string(static_cast<int>(
                 AudioManager::Get().sfx_volume() * 100.0f)) + "%",
-            "Microsoft YaHei", 26
+            ui_theme::kFont, ui_theme::kBodySize
         );
+        sfxPercent->setColor(ui_theme::kAccent);
+        sfxPercent->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
         sfxPercent->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f + 220.0f, size.height * 0.48f));
+            size.width * 0.5f + 200.0f, size.height * 0.48f));
         layer->addChild(sfxPercent);
 
         VolumeSlider* sfxSlider = VolumeSlider::Create(

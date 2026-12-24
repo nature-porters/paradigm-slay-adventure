@@ -71,7 +71,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     root_->addChild(title);
   } else {
     auto titleLabel =
-        Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 24);
+        Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 22);
     titleLabel->setPosition(Vec2(0.0f, kRewardTitleY));
     titleLabel->setTextColor(Color4B(231, 213, 173, 255));
     root_->addChild(titleLabel);
@@ -145,7 +145,7 @@ void RewardView::ShowRelic(const RelicDefId& relic) {
   root_ = Node::create();
   addChild(root_);
 
-  auto label = Label::createWithSystemFont("获得遗物：" + relic, kCjkFont, 26);
+  auto label = Label::createWithSystemFont("获得遗物：" + relic, kCjkFont, 22);
   label->setTextColor(Color4B::WHITE);
   label->setPosition(Vec2(0.0f, 40.0f));
   root_->addChild(label);

@@ -150,7 +150,7 @@ void MapView::Rebuild() {
       dot->drawSolidCircle(Vec2::ZERO, node_radius_, 0.0f, 32, color);
       container->addChild(dot, 1);
 
-      auto label = Label::createWithSystemFont(LabelFor(n.type), "Arial", 18);
+      auto label = Label::createWithSystemFont(LabelFor(n.type), "Microsoft YaHei", 18);
       label->setTextColor(Color4B::WHITE);
       container->addChild(label, 2);
     }

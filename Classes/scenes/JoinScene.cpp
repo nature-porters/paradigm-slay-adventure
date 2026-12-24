@@ -83,10 +83,10 @@ namespace ccg {
 
         // 2. 标题
         auto title = Label::createWithSystemFont(
-            "加 入 房 间", "Microsoft YaHei", 48
+            "加 入 房 间", "Microsoft YaHei", 40
         );
 
-        title->setColor(Color3B(231, 213, 173));
+        title->setColor(Color3B(230, 180, 80));
         title->setPosition(
             cx, origin.y + size.height - 65
         );
@@ -98,7 +98,7 @@ namespace ccg {
             "Microsoft YaHei", 22
         );
 
-        hint_label_->setColor(Color3B(210, 198, 175));
+        hint_label_->setColor(Color3B(170, 178, 195));
         hint_label_->setPosition(
             cx, origin.y + size.height - 125
         );
@@ -117,7 +117,7 @@ namespace ccg {
                 addChild(group);
 
                 auto label = Label::createWithSystemFont(
-                    labelText, "Microsoft YaHei", 26
+                    labelText, "Microsoft YaHei", 22
                 );
 
                 label->setAnchorPoint(Vec2(1.0f, 0.5f));
@@ -145,7 +145,7 @@ namespace ccg {
                     Vec2(cx + 240, y + 27.5f),
                     Color4F(0.62f, 0.45f, 0.25f, 1.0f));
                 group->addChild(border);
-                label->setColor(Color3B(231, 213, 173));
+                label->setColor(Color3B(230, 180, 80));
 
                 input->setPosition(Vec2(cx + 30, y));
                 input->setFontName("Microsoft YaHei");
@@ -155,7 +155,7 @@ namespace ccg {
                 input->setPlaceholderFontName("Microsoft YaHei");
                 input->setPlaceholderFontSize(22);
                 input->setPlaceholderFontColor(
-                    Color3B(160, 145, 125)
+                    Color3B(170, 178, 195)
                 );
 
                 input->setPlaceHolder(
@@ -214,11 +214,11 @@ namespace ccg {
 
         // 9. 状态提示
         status_label_ = Label::createWithSystemFont(
-            "请输入连接信息", "Microsoft YaHei", 20
+            "请输入连接信息", "Microsoft YaHei", 22
         );
 
         status_label_->setColor(
-            Color3B(210, 198, 175)
+            Color3B(170, 178, 195)
         );
 
         status_label_->setPosition(
@@ -234,7 +234,7 @@ namespace ccg {
         );
 
         mode_label_->setColor(
-            Color3B(231, 213, 173)
+            Color3B(230, 180, 80)
         );
 
         mode_item_ = MenuItemLabel::create(
@@ -285,13 +285,13 @@ namespace ccg {
         const float listHeight = size.height * 0.22f;
         lan_count_label_ = Label::createWithSystemFont(
             "可用房间（0）", "Microsoft YaHei", 22);
-        lan_count_label_->setColor(Color3B(231, 213, 173));
+        lan_count_label_->setColor(Color3B(230, 180, 80));
         lan_count_label_->setPosition(cx - listWidth * 0.30f,
             origin.y + size.height * 0.685f);
         lan_group_->addChild(lan_count_label_);
         auto refreshLabel = Label::createWithSystemFont(
             "刷新列表", "Microsoft YaHei", 22);
-        refreshLabel->setColor(Color3B(231, 213, 173));
+        refreshLabel->setColor(Color3B(230, 180, 80));
         refresh_item_ = MenuItemLabel::create(refreshLabel,
             [this](Ref*) { OnRefreshLan(); });
         refresh_item_->setPosition(cx + listWidth * 0.30f,
@@ -334,7 +334,7 @@ namespace ccg {
         RefreshMode();
 
         status_label_->setColor(
-            Color3B(210, 198, 175)
+            Color3B(170, 178, 195)
         );
 
         status_label_->setString("请输入连接信息");
@@ -395,11 +395,11 @@ namespace ccg {
         lan_refresh_elapsed_ = 0.0f;
         std::string error;
         if (!manager.IsLanSearching() && !manager.StartLanSearch(&error)) {
-            status_label_->setColor(Color3B(240, 130, 130));
+            status_label_->setColor(Color3B(255, 110, 110));
             status_label_->setString("搜索失败：" + error);
             return;
         }
-        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setColor(Color3B(170, 178, 195));
         status_label_->setString("正在搜索房间……");
         RefreshLanRooms();
     }
@@ -410,7 +410,7 @@ namespace ccg {
         auto& manager = GameContext::Get().room();
         if (!manager.IsLanSearching()) { StartLanSearch(); return; }
         manager.RefreshLanSearch();
-        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setColor(Color3B(170, 178, 195));
         status_label_->setString("正在刷新房间……");
         RefreshLanRooms();
     }
@@ -446,7 +446,7 @@ namespace ccg {
                     name + "  |  " + room.room_code + "  |  " +
                     std::to_string(room.player_count) + "/" + std::to_string(room.max_players),
                     "Microsoft YaHei", 22);
-                label->setColor(Color3B(231, 213, 173));
+                label->setColor(Color3B(230, 180, 80));
                 label->setPosition(row->getContentSize().width / 2, 29);
                 row->addChild(label);
                 row->addClickEventListener([this, room](Ref*) { OnJoinLanRoom(room); });
@@ -456,7 +456,7 @@ namespace ccg {
         lan_count_label_->setString("可用房间（" + std::to_string(rooms.size()) + "）");
         // Preserve failure messages until a manual refresh or a list change.
         if (changed) {
-            status_label_->setColor(Color3B(210, 198, 175));
+            status_label_->setColor(Color3B(170, 178, 195));
             status_label_->setString(rooms.empty() ? "暂无可用房间，正在继续搜索……" : "点击房间即可加入");
         }
     }
@@ -477,12 +477,12 @@ namespace ccg {
             // Defer list rebuilding to update, outside the button callback.
             std::string searchError;
             manager.StartLanSearch(&searchError);
-            status_label_->setColor(Color3B(240, 130, 130));
+            status_label_->setColor(Color3B(255, 110, 110));
             status_label_->setString("加入失败：" + LocalizeError(error));
             return;
         }
         SetJoining(true);
-        status_label_->setColor(Color3B(210, 198, 175));
+        status_label_->setColor(Color3B(170, 178, 195));
         status_label_->setString("正在等待房间信息……");
     }
 
@@ -521,7 +521,7 @@ namespace ccg {
         }
 
         status_label_->setColor(
-            Color3B(210, 198, 175)
+            Color3B(170, 178, 195)
         );
 
         const std::string nickname =
@@ -586,7 +586,7 @@ namespace ccg {
         if (!started)
         {
             status_label_->setColor(
-                Color3B(240, 130, 130)
+                Color3B(255, 110, 110)
             );
 
             status_label_->setString(
@@ -647,7 +647,7 @@ namespace ccg {
                 if (connection_mode_ == ConnectionMode::kLan) StartLanSearch();
 
                 status_label_->setColor(
-                    Color3B(240, 130, 130)
+                    Color3B(255, 110, 110)
                 );
 
                 status_label_->setString(message);

@@ -71,7 +71,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
 
   // 金币。
   auto* gold_label = Label::createWithSystemFont(
-      "金币： " + std::to_string(gold), kCjkFont, 32);
+      "金币： " + std::to_string(gold), kCjkFont, 30);
   gold_label->setTextColor(kGoldColor);
   gold_label->setPosition(Vec2(0.0f, kGoldY));
   root_->addChild(gold_label);
@@ -123,7 +123,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     }
 
     auto* price = Label::createWithSystemFont(
-        std::to_string(cards[i].price) + " 金币", kCjkFont, 20);
+        std::to_string(cards[i].price) + " 金币", kCjkFont, 22);
     price->setTextColor(kGoldColor);
     price->setPosition(Vec2(0.0f, -CardView::kHeight * kCardScale * 0.5f - 20.0f));
     node->addChild(price);
@@ -173,7 +173,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     hover.half_h = item_size.height * item_scale * 0.5f;
     hover_items_.push_back(hover);
 
-    auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 24);
+    auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 22);
     name->setTextColor(kNameColor);
     name->setPosition(Vec2(0.0f, -48.0f));
     rnode->addChild(name);
@@ -187,14 +187,14 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     }
 
     auto* price = Label::createWithSystemFont(
-        std::to_string(relic->price) + " 金币", kCjkFont, 20);
+        std::to_string(relic->price) + " 金币", kCjkFont, 22);
     price->setTextColor(kGoldColor);
     price->setPosition(Vec2(0.0f, -112.0f));
     rnode->addChild(price);
   }
 
   // 离开商店按钮。
-  auto* leave_label = Label::createWithSystemFont("离开商店", kCjkFont, 24);
+  auto* leave_label = Label::createWithSystemFont("离开商店", kCjkFont, 22);
   auto* leave_item = MenuItemLabel::create(leave_label, [this](Ref*) {
     if (on_leave) on_leave();
   });

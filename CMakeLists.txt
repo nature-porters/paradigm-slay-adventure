@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 project(paradigm-slay-adventure LANGUAGES C CXX)
 
 enable_testing()
@@ -333,6 +333,19 @@ if(COCOS2DX_ROOT)
     COMMAND ${CMAKE_COMMAND} -E copy_directory
       "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
       "$<TARGET_FILE_DIR:paradigm-slay-adventure>/Resources"
+  )
+
+  # AudioEngine (MP3/OGG/OpenAL) 的运行时 DLL，SimpleAudioEngine 时代不需要。
+  # 不复制会在启动时 0xC0000135（找不到 DLL）。
+  add_custom_command(TARGET paradigm-slay-adventure POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${COCOS2DX_ROOT_PATH}/external/win32-specific/OpenalSoft/prebuilt/OpenAL32.dll"
+      "${COCOS2DX_ROOT_PATH}/external/win32-specific/MP3Decoder/prebuilt/libmpg123.dll"
+      "${COCOS2DX_ROOT_PATH}/external/win32-specific/OggDecoder/prebuilt/libogg.dll"
+      "${COCOS2DX_ROOT_PATH}/external/win32-specific/OggDecoder/prebuilt/libvorbis.dll"
+      "${COCOS2DX_ROOT_PATH}/external/win32-specific/OggDecoder/prebuilt/libvorbisfile.dll"
+      "${COCOS2DX_ROOT_PATH}/tools/cocos2d-console/plugins/plugin_jscompile/bin/msvcr110.dll"
+      "$<TARGET_FILE_DIR:paradigm-slay-adventure>"
   )
 
 endif()

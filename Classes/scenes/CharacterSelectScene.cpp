@@ -62,7 +62,7 @@ bool CharacterSelectScene::init() {
     } else {
         auto* titleLabel = cocos2d::Label::createWithSystemFont(
             "请选择你的英雄", "Microsoft YaHei", 40);
-        titleLabel->setColor(cocos2d::Color3B(231, 213, 173));
+        titleLabel->setColor(cocos2d::Color3B(230, 180, 80));
         titleLabel->setPosition(centerX, origin.y + size.height - 70.0f);
         addChild(titleLabel, 1);
     }
@@ -136,8 +136,8 @@ bool CharacterSelectScene::init() {
         }
         if (selectItem == nullptr) {
             auto* selectLabel =
-                cocos2d::Label::createWithSystemFont("Select", "Arial", 28);
-            selectLabel->setColor(cocos2d::Color3B(231, 213, 173));
+                cocos2d::Label::createWithSystemFont("Select", "Microsoft YaHei", 22);
+            selectLabel->setColor(cocos2d::Color3B(230, 180, 80));
             selectItem = cocos2d::MenuItemLabel::create(
                 selectLabel,
                 [this, id = ids[i]](cocos2d::Ref*) {
@@ -170,7 +170,7 @@ bool CharacterSelectScene::init() {
     }
     if (backItem == nullptr) {
         auto* backLabel =
-            cocos2d::Label::createWithSystemFont("Back", "Arial", 26);
+            cocos2d::Label::createWithSystemFont("Back", "Microsoft YaHei", 22);
         backItem = cocos2d::MenuItemLabel::create(
             backLabel, [this](cocos2d::Ref*) { OnBack(); });
     }

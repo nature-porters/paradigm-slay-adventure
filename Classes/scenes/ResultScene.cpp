@@ -1,4 +1,4 @@
-﻿
+
 #include "scenes/ResultScene.h"
 
 #include <algorithm>
@@ -157,7 +157,7 @@ namespace ccg {
 
             if (backItem == nullptr) {
                 auto* label = Label::createWithSystemFont(
-                    "BACK TO MENU", "Arial", 28);
+                    "BACK TO MENU", "Microsoft YaHei", 22);
 
                 backItem = MenuItemLabel::create(
                     label,
@@ -203,8 +203,8 @@ namespace ccg {
         const Color3B light(218, 211, 194);
 
         const Color3B result_color = victory_
-            ? Color3B(242, 207, 139)
-            : Color3B(215, 108, 98);
+            ? Color3B(230, 180, 80)
+            : Color3B(255, 110, 110);
 
         // 轻微压暗背景，突出结算信息。
         auto* shade = LayerColor::create(
@@ -245,7 +245,7 @@ namespace ccg {
 
         // 英文副标题。
         auto* subtitle = Label::createWithSystemFont(
-            "CO-OP RESULT", "Arial", 19);
+            "CO-OP RESULT", "Microsoft YaHei", 18);
 
         subtitle->setTextColor(
             Color4B(180, 157, 115, 255));

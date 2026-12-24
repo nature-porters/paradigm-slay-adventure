@@ -202,10 +202,10 @@ void RefreshCharacterCardVisual(
         auto title = Label::createWithSystemFont(
             "联 机 大 厅",
             "Microsoft YaHei",
-            44
+            40
         );
 
-        title->setColor(Color3B(231, 213, 173));
+        title->setColor(Color3B(230, 180, 80));
 
         title->enableShadow(
             Color4B(0, 0, 0, 200),
@@ -221,10 +221,10 @@ void RefreshCharacterCardVisual(
 
         // 3. 房间信息
         room_label_ = Label::createWithSystemFont(
-            "尚未创建房间", "Microsoft YaHei", 26
+            "尚未创建房间", "Microsoft YaHei", 22
         );
 
-        room_label_->setColor(Color3B(231, 213, 173));
+        room_label_->setColor(Color3B(230, 180, 80));
 
         room_label_->setPosition(
             cx, origin.y + size.height - 130
@@ -286,7 +286,7 @@ void RefreshCharacterCardVisual(
         createPlayerPanel(player2X, playerY);
 
         player1_label_ = Label::createWithSystemFont(
-            "Player 1: Empty", "Microsoft YaHei", 20
+            "Player 1: Empty", "Microsoft YaHei", 22
         );
 
         player1_label_->setPosition(
@@ -294,13 +294,13 @@ void RefreshCharacterCardVisual(
         );
 
         player1_label_->setColor(
-            Color3B(231, 213, 173)
+            Color3B(230, 180, 80)
         );
 
         addChild(player1_label_);
 
         player2_label_ = Label::createWithSystemFont(
-            "Player 2: Empty", "Microsoft YaHei", 20
+            "Player 2: Empty", "Microsoft YaHei", 22
         );
 
         player2_label_->setPosition(
@@ -308,7 +308,7 @@ void RefreshCharacterCardVisual(
         );
 
         player2_label_->setColor(
-            Color3B(231, 213, 173)
+            Color3B(230, 180, 80)
         );
 
         addChild(player2_label_);
@@ -319,7 +319,7 @@ void RefreshCharacterCardVisual(
         );
 
         status_label_->setColor(
-            Color3B(180, 190, 205)
+            Color3B(170, 178, 195)
         );
 
         status_label_->setPosition(
@@ -381,11 +381,11 @@ void RefreshCharacterCardVisual(
         );
 
         ironwall_name_->setColor(
-            Color3B(218, 190, 140)
+            Color3B(230, 180, 80)
         );
 
         poisonblade_name_->setColor(
-            Color3B(218, 190, 140)
+            Color3B(230, 180, 80)
         );
 
         ironwall_name_->setPosition(
@@ -439,7 +439,7 @@ void RefreshCharacterCardVisual(
         );
 
         ready_label_->setColor(
-            Color3B(231, 213, 173)
+            Color3B(230, 180, 80)
         );
 
         ready_item_->addChild(ready_label_, 5);
@@ -480,7 +480,7 @@ void RefreshCharacterCardVisual(
         );
 
         mode_label_->setColor(
-            Color3B(231, 213, 173)
+            Color3B(230, 180, 80)
         );
 
         mode_item_ = MenuItemLabel::create(
@@ -736,8 +736,8 @@ void RefreshCharacterCardVisual(
             "等待玩家二加入"
         );
 
-        player1_label_->setColor(Color3B(231, 213, 173));
-        player2_label_->setColor(Color3B(231, 213, 173));
+        player1_label_->setColor(Color3B(230, 180, 80));
+        player2_label_->setColor(Color3B(230, 180, 80));
 
         // 根据真实房间状态刷新
         for (const auto& player : room.players) {
@@ -783,10 +783,10 @@ void RefreshCharacterCardVisual(
                 ? "已连接"
                 : "已断开";
 
-            auto color = Color3B(231, 213, 173);
+            auto color = Color3B(230, 180, 80);
 
             if (!player.connected) {
-                color = Color3B(220, 120, 120);
+                color = Color3B(255, 110, 110);
             }
             else if (player.ready) {
                 color = Color3B(130, 215, 165);
@@ -817,7 +817,7 @@ void RefreshCharacterCardVisual(
         // 更新状态提示
         // 更新状态提示
         status_label_->setColor(
-            Color3B(200, 190, 170)
+            Color3B(230, 180, 80)
         );
 
         if (!manager.LastError().empty()) {
@@ -827,7 +827,7 @@ void RefreshCharacterCardVisual(
             );
 
             status_label_->setColor(
-                Color3B(240, 130, 130)
+                Color3B(255, 110, 110)
             );
         }
         else if (room.players.empty()) {
@@ -958,7 +958,7 @@ void RefreshCharacterCardVisual(
             !readyEnabled
             ? Color3B(100, 100, 100)
             : localReady
-            ? Color3B(150, 210, 160)
+            ? Color3B(130, 215, 165)
             : Color3B::WHITE;
 
         ready_item_->getNormalImage()->setColor(
@@ -975,10 +975,10 @@ void RefreshCharacterCardVisual(
 
         ready_label_->setColor(
             !readyEnabled
-            ? Color3B(130, 130, 130)
+            ? Color3B(170, 178, 195)
             : localReady
-            ? Color3B(205, 235, 195)
-            : Color3B(231, 213, 173)
+            ? Color3B(130, 215, 165)
+            : Color3B(230, 180, 80)
         );
 
         // 根据本地玩家身份调整准备按钮位置

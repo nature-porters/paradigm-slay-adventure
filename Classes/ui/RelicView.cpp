@@ -67,13 +67,13 @@ void RelicView::Show(const RelicDefId& relic_id, const std::string& name,
   root_->addChild(name_label);
 
   // 描述。
-  auto* text_label = Label::createWithSystemFont(text, kCjkFont, 20);
+  auto* text_label = Label::createWithSystemFont(text, kCjkFont, 22);
   text_label->setTextColor(Color4B(210, 215, 230, 255));
   text_label->setPosition(Vec2(0.0f, -54.0f));
   root_->addChild(text_label);
 
   // 继续按钮（文字按钮，与 RewardView 的 ShowRelic 一致）。
-  auto* cont_label = Label::createWithSystemFont("继续", kCjkFont, 24);
+  auto* cont_label = Label::createWithSystemFont("继续", kCjkFont, 22);
   auto* cont_item = MenuItemLabel::create(cont_label, [this](Ref*) {
     if (on_continue) on_continue();
   });

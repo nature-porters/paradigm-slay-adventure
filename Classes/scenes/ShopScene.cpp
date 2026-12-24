@@ -30,8 +30,8 @@ bool ShopScene::init() {
   bg->setPosition(origin);
   addChild(bg, -2);
 
-  auto* title = Label::createWithSystemFont("商店 SHOP", "Microsoft YaHei", 36);
-  title->setColor(Color3B(231, 213, 173));
+  auto* title = Label::createWithSystemFont("商店 SHOP", "Microsoft YaHei", 40);
+  title->setColor(Color3B(230, 180, 80));
   title->setPosition(center_x, origin.y + size.height - 45.0f);
   addChild(title, 1);
 

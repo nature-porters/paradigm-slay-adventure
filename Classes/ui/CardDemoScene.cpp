@@ -228,7 +228,7 @@ void CardDemoScene::BuildUi() {
   // 按钮
   auto make_button = [this](const char* text,
                             const std::function<void(Ref*)>& on_click) {
-    auto label = Label::createWithSystemFont(text, kCjkFont, 20);
+    auto label = Label::createWithSystemFont(text, kCjkFont, 22);
     auto item = MenuItemLabel::create(label, on_click);
     return item;
   };

@@ -22,7 +22,7 @@ namespace {
 
 // 卡面统一用的系统字体。换成 Resources/fonts 里的 TTF 时只改这两行。
 constexpr const char* kCjkFont = "Microsoft YaHei";
-constexpr const char* kNumFont = "Arial";
+constexpr const char* kNumFont = "Microsoft YaHei";
 
 }  // namespace
 
@@ -284,7 +284,7 @@ void CardView::Rebuild() {
 
   // 7. 描述（自动换行）
   desc_label_ = Label::createWithSystemFont(
-      desc_, kCjkFont, 13, Size(w - 14.0f, h * 0.5f),
+      desc_, kCjkFont, 14, Size(w - 14.0f, h * 0.5f),
       TextHAlignment::CENTER, TextVAlignment::TOP);
   desc_label_->setPosition(Vec2(0, -14.0f));
   desc_label_->setTextColor(playable_ ? Color4B(226, 226, 232, 255)
@@ -292,14 +292,14 @@ void CardView::Rebuild() {
   content_->addChild(desc_label_, 2);
 
   // 8. 左下角类型、右下角"消耗"
-  type_label_ = Label::createWithSystemFont(TypeName(), kCjkFont, 11);
+  type_label_ = Label::createWithSystemFont(TypeName(), kCjkFont, 12);
   type_label_->setAnchorPoint(Vec2(0.0f, 0.5f));
   type_label_->setPosition(Vec2(-w / 2 + 7.0f, -h / 2 + 12.0f));
   type_label_->setTextColor(Color4B(150, 150, 160, 255));
   content_->addChild(type_label_, 2);
 
   if (exhaust_) {
-    tag_label_ = Label::createWithSystemFont("消耗", kCjkFont, 11);
+    tag_label_ = Label::createWithSystemFont("消耗", kCjkFont, 12);
     tag_label_->setAnchorPoint(Vec2(1.0f, 0.5f));
     tag_label_->setPosition(Vec2(w / 2 - 7.0f, -h / 2 + 12.0f));
     tag_label_->setTextColor(Color4B(220, 160, 90, 255));

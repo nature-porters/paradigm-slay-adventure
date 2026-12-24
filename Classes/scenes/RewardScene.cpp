@@ -67,8 +67,8 @@ bool RewardScene::init() {
     title_bottom = title->getPositionY() - h * 0.5f;
     addChild(title, 1);
   } else {
-    auto* titleLabel = Label::createWithSystemFont("REWARD", "Arial", 36);
-    titleLabel->setColor(Color3B(231, 213, 173));
+    auto* titleLabel = Label::createWithSystemFont("REWARD", "Microsoft YaHei", 40);
+    titleLabel->setColor(Color3B(230, 180, 80));
     titleLabel->setPosition(centerX, origin.y + size.height - 50.0f);
     title_bottom = origin.y + size.height - 70.0f;
     addChild(titleLabel, 1);
@@ -82,7 +82,7 @@ bool RewardScene::init() {
     addChild(hint, 1);
   } else {
     auto* hintLabel = Label::createWithSystemFont(
-        "选择一张卡牌加入牌组，或跳过", "Microsoft YaHei", 20);
+        "选择一张卡牌加入牌组，或跳过", "Microsoft YaHei", 22);
     hintLabel->setPosition(centerX, title_bottom - 30.0f);
     addChild(hintLabel, 1);
   }

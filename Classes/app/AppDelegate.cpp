@@ -1,4 +1,4 @@
-﻿#include "AppDelegate.h"
+#include "AppDelegate.h"
 #include "scenes/SceneManager.h"
 #include "audio/AudioManager.h"
 #include "scenes/MainMenuScene.h"
@@ -123,7 +123,7 @@ namespace {
 
         // 英文副标题。
         auto* subtitle = Label::createWithSystemFont(
-            "CONNECTION LOST", "Arial", 20);
+            "CONNECTION LOST", "Microsoft YaHei", 22);
 
         subtitle->setTextColor(
             Color4B(180, 157, 115, 255));
