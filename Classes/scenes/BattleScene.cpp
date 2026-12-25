@@ -324,20 +324,36 @@ void BattleScene::BuildLayout() {
       cocos2d::Vec2(visible.width * 0.5f, 110.0f));
 
   // 手牌堆/弃牌堆按钮（左侧，点击打开牌堆蒙版）。
-  draw_pile_label_ = MakeLabel("手牌堆 0", kSmallSize, kAccentColor);
-  auto* draw_pile_item = cocos2d::MenuItemLabel::create(
-      draw_pile_label_, [this](cocos2d::Ref*) { OnDrawPileClicked(); });
-  draw_pile_item->setPosition(cocos2d::Vec2(60.0f, 250.0f));
+  auto* draw_pile_item = cocos2d::MenuItemImage::create(
+      "images/battle/btn_draw_pile.png",
+      "images/battle/btn_draw_pile.png",
+      [this](cocos2d::Ref*) { OnDrawPileClicked(); });
+  if (draw_pile_item != nullptr) {
+    draw_pile_item->setScale(0.095f);
+  }
+  draw_pile_item->setPosition(cocos2d::Vec2(48.0f, 330.0f));
 
-  discard_pile_label_ = MakeLabel("弃牌堆 0", kSmallSize, kAccentColor);
-  auto* discard_pile_item = cocos2d::MenuItemLabel::create(
-      discard_pile_label_, [this](cocos2d::Ref*) { OnDiscardPileClicked(); });
-  discard_pile_item->setPosition(cocos2d::Vec2(60.0f, 200.0f));
+  draw_pile_label_ = MakeLabel("0", 14, kAccentColor);
+  draw_pile_label_->setPosition(cocos2d::Vec2(48.0f, 300.0f));
+
+  auto* discard_pile_item = cocos2d::MenuItemImage::create(
+      "images/battle/btn_discard_pile.png",
+      "images/battle/btn_discard_pile.png",
+      [this](cocos2d::Ref*) { OnDiscardPileClicked(); });
+  if (discard_pile_item != nullptr) {
+    discard_pile_item->setScale(0.095f);
+  }
+  discard_pile_item->setPosition(cocos2d::Vec2(48.0f, 270.0f));
+
+  discard_pile_label_ = MakeLabel("0", 14, kAccentColor);
+  discard_pile_label_->setPosition(cocos2d::Vec2(48.0f, 240.0f));
 
   auto* pile_menu = cocos2d::Menu::create(
       draw_pile_item, discard_pile_item, nullptr);
   pile_menu->setPosition(cocos2d::Vec2::ZERO);
   addChild(pile_menu, 6);
+  addChild(draw_pile_label_, 6);
+  addChild(discard_pile_label_, 6);
 
   // 结束回合按钮（右下）：使用 images/battle/btn_end_turn.png 图片按钮。
   end_turn_item_ = cocos2d::MenuItemImage::create(
@@ -351,12 +367,16 @@ void BattleScene::BuildLayout() {
   end_menu->setPosition(cocos2d::Vec2(visible.width - 130.0f, 60.0f));
   addChild(end_menu, 5);
 
-  // 返回按钮（右上角）。
-  auto* back_label = MakeLabel("返回", kBodySize, kTextColor);
-  auto* back_item = cocos2d::MenuItemLabel::create(
-      back_label, [this](cocos2d::Ref*) { OnBack(); });
+  // 返回按钮（右上角）：使用返回图标。
+  auto* back_item = cocos2d::MenuItemImage::create(
+      "images/battle/icon_back.png",
+      "images/battle/icon_back.png",
+      [this](cocos2d::Ref*) { OnBack(); });
+  if (back_item != nullptr) {
+    back_item->setScale(0.4f);
+  }
   auto* back_menu = cocos2d::Menu::create(back_item, nullptr);
-  back_menu->setPosition(cocos2d::Vec2(visible.width - 60.0f,
+  back_menu->setPosition(cocos2d::Vec2(visible.width - 45.0f,
                                        visible.height - 40.0f));
   addChild(back_menu, 10);
 }
@@ -394,11 +414,11 @@ void BattleScene::Refresh() {
     }
     if (draw_pile_label_ != nullptr) {
       draw_pile_label_->setString(
-          "手牌堆 " + std::to_string(player.draw_count));
+          "×" + std::to_string(player.draw_count));
     }
     if (discard_pile_label_ != nullptr) {
       discard_pile_label_->setString(
-          "弃牌堆 " + std::to_string(player.discard_count));
+          "×" + std::to_string(player.discard_count));
     }
     break;
   }
@@ -828,7 +848,13 @@ void BattleScene::ShowPileOverlay(bool draw_pile) {
   auto* overlay = cocos2d::LayerColor::create(
       cocos2d::Color4B(30, 30, 30, 200), visible.width, visible.height);
   overlay->setPosition(origin);
-  addChild(overlay, 100);
+  // 牌堆蒙版要盖住暂停/返回层（PauseLayer 在场景 z=9000），
+  // 所以挂到场景根节点并放在更高层。
+  if (auto* scene_parent = getParent()) {
+    scene_parent->addChild(overlay, 10000);
+  } else {
+    addChild(overlay, 100);
+  }
   pile_overlay_ = overlay;
 
   auto* title = MakeLabel(

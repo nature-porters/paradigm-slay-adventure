@@ -1,4 +1,4 @@
-﻿#include "scenes/ModeSelectScene.h"
+#include "scenes/ModeSelectScene.h"
 #include "scenes/SceneManager.h"
 #include "ui/UiTheme.h"
 #include "audio/AudioManager.h"
@@ -51,12 +51,20 @@ cocos2d::MenuItemImage* MakeImageButton(
             }
         }
 
-        auto* title = cocos2d::Label::createWithSystemFont(
-            "模 式 选 择", ui_theme::kFont, 40
-        );
-        title->setColor(cocos2d::Color3B(230, 180, 80));
-        title->setPosition(centerX, origin.y + size.height * 0.72f);
-        addChild(title);
+        if (auto* title = cocos2d::Sprite::create(
+                "images/menu/title_mode_select.png")) {
+            title->setScale(0.55f);
+            title->setPosition(centerX, origin.y + size.height * 0.72f);
+            addChild(title);
+        } else {
+            auto* fallback_title = cocos2d::Label::createWithSystemFont(
+                "模 式 选 择", ui_theme::kFont, 40
+            );
+            fallback_title->setColor(cocos2d::Color3B(230, 180, 80));
+            fallback_title->setPosition(
+                centerX, origin.y + size.height * 0.72f);
+            addChild(fallback_title);
+        }
 
         auto* singleItem = MakeImageButton(
             "images/menu/btn_single.png",

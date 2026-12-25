@@ -94,8 +94,15 @@ private:
             return label;
         };
         auto toggle = [this](Ref*) { Toggle(); };
-        entry_ = Menu::create(MenuItemLabel::create(text("暂停", 20), toggle), nullptr);
-        entry_->setPosition(size.width - 150, size.height - 40);
+        auto* pause_item = MenuItemImage::create(
+            "images/battle/icon_pause.png",
+            "images/battle/icon_pause.png",
+            toggle);
+        if (pause_item != nullptr) {
+            pause_item->setScale(0.4f);
+        }
+        entry_ = Menu::create(pause_item, nullptr);
+        entry_->setPosition(size.width - 102, size.height - 40);
         addChild(entry_);
 
         shade_ = LayerColor::create(Color4B(0, 0, 0, 166), size.width, size.height);

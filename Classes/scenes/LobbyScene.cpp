@@ -1,4 +1,4 @@
-﻿#include "scenes/LobbyScene.h"
+#include "scenes/LobbyScene.h"
 #include "scenes/SceneManager.h"
 #include "ui/UiTheme.h"
 #include "app/GameContext.h"
@@ -200,25 +200,30 @@ void RefreshCharacterCardVisual(
         addChild(overlay, -1);
 
         // 2. 大厅标题
-        auto title = Label::createWithSystemFont(
-            "联 机 大 厅",
-            ui_theme::kFont,
-            40
-        );
-
-        title->setColor(Color3B(230, 180, 80));
-
-        title->enableShadow(
-            Color4B(0, 0, 0, 200),
-            Size(2, -2),
-            2
-        );
-
-        title->setPosition(
-            cx, origin.y + size.height - 65
-        );
-
-        addChild(title);
+        if (auto* title = Sprite::create(
+                "images/lobby/title_lobby.png")) {
+            title->setScale(0.55f);
+            title->setPosition(
+                cx, origin.y + size.height - 65
+            );
+            addChild(title);
+        } else {
+            auto* fallback_title = Label::createWithSystemFont(
+                "联 机 大 厅",
+                ui_theme::kFont,
+                40
+            );
+            fallback_title->setColor(Color3B(230, 180, 80));
+            fallback_title->enableShadow(
+                Color4B(0, 0, 0, 200),
+                Size(2, -2),
+                2
+            );
+            fallback_title->setPosition(
+                cx, origin.y + size.height - 65
+            );
+            addChild(fallback_title);
+        }
 
         // 3. 房间信息
         room_label_ = Label::createWithSystemFont(

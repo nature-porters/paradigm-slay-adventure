@@ -24,12 +24,9 @@ namespace {
 constexpr const char* kCjkFont = ui_theme::kFont;
 // 商店卡牌比战斗手牌略大，方便看清卡面与价格。
 constexpr float kCardScale = 1.15f;
-constexpr float kCardGap = 40.0f;
-constexpr float kRelicGap = 80.0f;   // 卡牌行与遗物之间的间距
-constexpr float kRelicWidth = 220.0f; // 遗物占位宽度（命中/居中用）
-constexpr float kGoldY = 220.0f;
+constexpr float kGoldY = 245.0f;
 constexpr float kRowY = 30.0f;
-constexpr float kLeaveY = -230.0f;
+constexpr float kLeaveY = -245.0f;
 
 // 金币颜色：偏金黄，与描述文字区分。
 const Color4B kGoldColor(255, 210, 90, 255);
@@ -70,30 +67,55 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
   root_ = Node::create();
   addChild(root_);
 
-  // 金币。
+  auto add_price = [&](Node* parent, int price_value, float y) {
+    auto* coin = Sprite::create("images/shop/icon_coin.png");
+    float text_x = 0.0f;
+    if (coin != nullptr) {
+      coin->setScale(0.25f);
+      coin->setPosition(Vec2(-12.0f, y));
+      parent->addChild(coin);
+      text_x = 6.0f;
+    }
+    auto* price_label = Label::createWithSystemFont(
+        std::to_string(price_value), kCjkFont, 22);
+    price_label->setTextColor(kGoldColor);
+    price_label->setAnchorPoint(Vec2(0.0f, 0.5f));
+    price_label->setPosition(Vec2(text_x, y));
+    parent->addChild(price_label);
+  };
+
+  // 货架面板（背景）。
+  if (auto* shelf = Sprite::create("images/shop/panel_shelf.png")) {
+    shelf->setScale(0.95f);
+    shelf->setPosition(Vec2(0.0f, 0.0f));
+    root_->addChild(shelf, -1);
+  }
+
+  // 金币：钱袋图标 + 数字。
+  if (auto* bag = Sprite::create("images/shop/icon_gold_bag.png")) {
+    bag->setScale(0.25f);
+    bag->setPosition(Vec2(-40.0f, kGoldY));
+    root_->addChild(bag);
+  }
   auto* gold_label = Label::createWithSystemFont(
-      "金币： " + std::to_string(gold), kCjkFont, 30);
+      std::to_string(gold), kCjkFont, 30);
   gold_label->setTextColor(kGoldColor);
-  gold_label->setPosition(Vec2(0.0f, kGoldY));
+  gold_label->setAnchorPoint(Vec2(0.0f, 0.5f));
+  gold_label->setPosition(Vec2(25.0f, kGoldY));
   root_->addChild(gold_label);
 
-  // 卡牌 + 右侧遗物，整体水平居中排一行。
-  const float card_w = CardView::kWidth * kCardScale;
+  // 卡牌 + 遗物分别对齐货架四格的中心，避免压住格子边框。
   const int n = static_cast<int>(cards.size());
-  const float cards_width =
-      n * card_w + (n > 1 ? (n - 1) * kCardGap : 0.0f);
   const bool has_relic = (relic != nullptr && !relic->id.empty());
-  const float total_width =
-      cards_width + (has_relic ? kRelicGap + kRelicWidth : 0.0f);
-
-  float cursor = -total_width / 2.0f + card_w / 2.0f;
+  const float card_centers[3] = {-400.0f, -131.0f, 141.0f};
+  const float relic_center = 410.0f;
 
   for (int i = 0; i < n; ++i) {
     const CardDefId& def_id = cards[i].id;
     const Card* def = cards_ ? cards_->GetPrototype(def_id) : nullptr;
 
     auto* node = Node::create();
-    node->setPosition(Vec2(cursor, kRowY));
+    node->setPosition(Vec2(card_centers[i < 3 ? i : 2], kRowY));
     root_->addChild(node);
 
     if (def != nullptr) {
@@ -123,18 +145,13 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
       }
     }
 
-    auto* price = Label::createWithSystemFont(
-        std::to_string(cards[i].price) + " 金币", kCjkFont, 22);
-    price->setTextColor(kGoldColor);
-    price->setPosition(Vec2(0.0f, -CardView::kHeight * kCardScale * 0.5f - 20.0f));
-    node->addChild(price);
-
-    cursor += card_w + kCardGap;
+    add_price(node, cards[i].price,
+              -CardView::kHeight * kCardScale * 0.5f - 20.0f);
   }
 
   // 遗物：图标可点，下方标名称与价格。
   if (has_relic) {
-    const float relic_x = cursor - kCardGap + kRelicGap + kRelicWidth / 2.0f;
+    const float relic_x = relic_center;
     auto* rnode = Node::create();
     rnode->setPosition(Vec2(relic_x, kRowY));
     root_->addChild(rnode);
@@ -183,22 +200,30 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     if (!relic->text.empty()) {
       auto* desc = Label::createWithSystemFont(relic->text, kCjkFont, 18);
       desc->setTextColor(Color4B(210, 215, 230, 255));
+      desc->setWidth(200.0f);
+      desc->setAlignment(TextHAlignment::CENTER);
       desc->setPosition(Vec2(0.0f, -80.0f));
       rnode->addChild(desc);
     }
 
-    auto* price = Label::createWithSystemFont(
-        std::to_string(relic->price) + " 金币", kCjkFont, 22);
-    price->setTextColor(kGoldColor);
-    price->setPosition(Vec2(0.0f, -112.0f));
-    rnode->addChild(price);
+    add_price(rnode, relic->price, -128.0f);
   }
 
   // 离开商店按钮。
-  auto* leave_label = Label::createWithSystemFont("离开商店", kCjkFont, 22);
-  auto* leave_item = MenuItemLabel::create(leave_label, [this](Ref*) {
-    if (on_leave) on_leave();
-  });
+  MenuItem* leave_item = MenuItemImage::create(
+      "images/shop/btn_leave.png",
+      "images/shop/btn_leave.png",
+      [this](Ref*) {
+        if (on_leave) on_leave();
+      });
+  if (leave_item != nullptr) {
+    leave_item->setScale(0.6f);
+  } else {
+    auto* leave_label = Label::createWithSystemFont("离开", kCjkFont, 22);
+    leave_item = MenuItemLabel::create(leave_label, [this](Ref*) {
+      if (on_leave) on_leave();
+    });
+  }
   leave_item->setPosition(Vec2(0.0f, kLeaveY));
   auto* leave_menu = Menu::create(leave_item, nullptr);
   leave_menu->setPosition(Vec2::ZERO);

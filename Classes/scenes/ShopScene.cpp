@@ -26,15 +26,39 @@ bool ShopScene::init() {
   const Vec2 origin = Director::getInstance()->getVisibleOrigin();
   const float center_x = origin.x + size.width / 2.0f;
 
-  // 背景：深色底，标题「商店 SHOP」。素材后续可换。
-  auto* bg = LayerColor::create(Color4B(20, 28, 41, 255), size.width, size.height);
-  bg->setPosition(origin);
-  addChild(bg, -2);
+  // 背景：商店场景图；素材缺失时退回深色底。
+  auto* fallback_bg = LayerColor::create(
+      Color4B(20, 28, 41, 255), size.width, size.height);
+  fallback_bg->setPosition(origin);
+  addChild(fallback_bg, -3);
 
-  auto* title = Label::createWithSystemFont("商店 SHOP", ui_theme::kFont, 40);
-  title->setColor(Color3B(230, 180, 80));
-  title->setPosition(center_x, origin.y + size.height - 45.0f);
-  addChild(title, 1);
+  if (auto* bg = Sprite::create("images/shop/bg_shop.png")) {
+    const auto bg_size = bg->getContentSize();
+    if (bg_size.width > 0.0f && bg_size.height > 0.0f) {
+      bg->setScale(std::max(size.width / bg_size.width,
+                            size.height / bg_size.height));
+    }
+    bg->setPosition(center_x, origin.y + size.height / 2.0f);
+    addChild(bg, -2);
+  }
+
+  // 背景压暗，突出货架和标题。
+  auto* dim = LayerColor::create(
+      Color4B(0, 0, 0, 60), size.width, size.height);
+  dim->setPosition(origin);
+  addChild(dim, -1);
+
+  if (auto* title = Sprite::create("images/shop/title_shop.png")) {
+    title->setScale(0.35f);
+    title->setPosition(center_x, origin.y + size.height - 45.0f);
+    addChild(title, 1);
+  } else {
+    auto* fallback_title = Label::createWithSystemFont(
+        "商店 SHOP", ui_theme::kFont, 40);
+    fallback_title->setColor(Color3B(230, 180, 80));
+    fallback_title->setPosition(center_x, origin.y + size.height - 45.0f);
+    addChild(fallback_title, 1);
+  }
 
   // 随机刷新商品（随机源 = seed + floor，同种子同节点一致）。
   auto& run = GameContext::Get().run();
