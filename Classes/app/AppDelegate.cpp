@@ -12,6 +12,7 @@
 #include "scenes/ShopScene.h"
 #include "scenes/ResultScene.h"
 #include "scenes/BattleScene.h"
+#include "scenes/PauseLayer.h"
 #include "scenes/LobbyScene.h"
 #include "scenes/JoinScene.h"
 
@@ -412,6 +413,7 @@ bool AppDelegate::applicationDidFinishLaunching()
             });
 
             scene->addChild(battle);
+            ccg::PauseLayer::Attach(scene, battle, false);
             return scene;
         }
     );
@@ -509,6 +511,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                 });
 
             scene->addChild(battle);
+            ccg::PauseLayer::Attach(scene, battle, true);
 
             return scene;
         }
