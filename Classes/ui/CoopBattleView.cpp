@@ -27,7 +27,7 @@ namespace ccg {
             float size,
             const Color4B& color)
         {
-            auto* label = Label::createWithSystemFont(
+            auto* label = ui_theme::CreateLabel(
                 text, ui_theme::kFont, size);
 
             label->setTextColor(color);

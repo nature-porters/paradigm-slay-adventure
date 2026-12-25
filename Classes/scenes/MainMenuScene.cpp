@@ -240,7 +240,7 @@ class VolumeSlider : public cocos2d::Node {
         layer->setName("settings_layer");
         addChild(layer, 20);
 
-        auto* title = cocos2d::Label::createWithSystemFont(
+        auto* title = ui_theme::CreateLabel(
             "设置", ui_theme::kFont, ui_theme::kHeadingSize
         );
         title->setColor(ui_theme::kAccent);
@@ -249,7 +249,7 @@ class VolumeSlider : public cocos2d::Node {
         );
         layer->addChild(title);
 
-        auto* statsLabel = cocos2d::Label::createWithSystemFont(
+        auto* statsLabel = ui_theme::CreateLabel(
             std::string("显示帧率：") +
                 (director->isDisplayStats() ? "开" : "关"),
             ui_theme::kFont, ui_theme::kBodySize
@@ -268,7 +268,7 @@ class VolumeSlider : public cocos2d::Node {
             }
         );
 
-        auto* closeLabel = cocos2d::Label::createWithSystemFont(
+        auto* closeLabel = ui_theme::CreateLabel(
             "关闭", ui_theme::kFont, ui_theme::kBodySize
         );
         closeLabel->setColor(ui_theme::kText);
@@ -280,7 +280,7 @@ class VolumeSlider : public cocos2d::Node {
             }
         );
 
-        auto* musicTitle = cocos2d::Label::createWithSystemFont(
+        auto* musicTitle = ui_theme::CreateLabel(
             "音乐音量", ui_theme::kFont, ui_theme::kBodySize
         );
         musicTitle->setColor(ui_theme::kText);
@@ -289,7 +289,7 @@ class VolumeSlider : public cocos2d::Node {
             size.width * 0.5f - 200.0f, size.height * 0.64f));
         layer->addChild(musicTitle);
 
-        auto* musicPercent = cocos2d::Label::createWithSystemFont(
+        auto* musicPercent = ui_theme::CreateLabel(
             std::to_string(static_cast<int>(
                 AudioManager::Get().music_volume() * 100.0f)) + "%",
             ui_theme::kFont, ui_theme::kBodySize
@@ -313,7 +313,7 @@ class VolumeSlider : public cocos2d::Node {
             layer->addChild(musicSlider, 30);
         }
 
-        auto* sfxTitle = cocos2d::Label::createWithSystemFont(
+        auto* sfxTitle = ui_theme::CreateLabel(
             "音效音量", ui_theme::kFont, ui_theme::kBodySize
         );
         sfxTitle->setColor(ui_theme::kText);
@@ -322,7 +322,7 @@ class VolumeSlider : public cocos2d::Node {
             size.width * 0.5f - 200.0f, size.height * 0.48f));
         layer->addChild(sfxTitle);
 
-        auto* sfxPercent = cocos2d::Label::createWithSystemFont(
+        auto* sfxPercent = ui_theme::CreateLabel(
             std::to_string(static_cast<int>(
                 AudioManager::Get().sfx_volume() * 100.0f)) + "%",
             ui_theme::kFont, ui_theme::kBodySize

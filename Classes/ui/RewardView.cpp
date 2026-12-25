@@ -72,7 +72,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     root_->addChild(title);
   } else {
     auto titleLabel =
-        Label::createWithSystemFont("选择一张卡牌加入牌组", kCjkFont, 22);
+        ui_theme::CreateLabel("选择一张卡牌加入牌组", kCjkFont, 22);
     titleLabel->setPosition(Vec2(0.0f, kRewardTitleY));
     titleLabel->setTextColor(Color4B(231, 213, 173, 255));
     root_->addChild(titleLabel);
@@ -130,7 +130,7 @@ void RewardView::ShowCards(const std::vector<CardDefId>& cards) {
     }
   }
   if (skip_item == nullptr) {
-    auto skip_label = Label::createWithSystemFont("跳过", kCjkFont, 22);
+    auto skip_label = ui_theme::CreateLabel("跳过", kCjkFont, 22);
     skip_item = MenuItemLabel::create(skip_label, [this](Ref*) {
       if (on_skip) on_skip();
     });
@@ -146,12 +146,12 @@ void RewardView::ShowRelic(const RelicDefId& relic) {
   root_ = Node::create();
   addChild(root_);
 
-  auto label = Label::createWithSystemFont("获得遗物：" + relic, kCjkFont, 22);
+  auto label = ui_theme::CreateLabel("获得遗物：" + relic, kCjkFont, 22);
   label->setTextColor(Color4B::WHITE);
   label->setPosition(Vec2(0.0f, 40.0f));
   root_->addChild(label);
 
-  auto cont_label = Label::createWithSystemFont("继续", kCjkFont, 22);
+  auto cont_label = ui_theme::CreateLabel("继续", kCjkFont, 22);
   auto cont_item = MenuItemLabel::create(cont_label, [this](Ref*) {
     if (on_skip) on_skip();
   });

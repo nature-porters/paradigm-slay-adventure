@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cocos2d.h"
+#include "ui/UiTheme.h"
 #include "app/GameContext.h"
 #include "scenes/SceneManager.h"
 
@@ -89,7 +90,7 @@ private:
         const auto origin = director->getVisibleOrigin();
         setPosition(origin);
         auto text = [](const char* s, float font) {
-            auto* label = Label::createWithSystemFont(s, "Microsoft YaHei", font);
+            auto* label = ui_theme::CreateLabel(s, ui_theme::kFont, font);
             label->setTextColor(Color4B(245, 215, 159, 255));
             return label;
         };

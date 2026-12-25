@@ -1,4 +1,5 @@
 #include "scenes/CoopAdventureScene.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <functional>
@@ -26,7 +27,7 @@ void RectFill(Node* root, float x, float y, float w, float h, Color4B color) {
 
 Label* Text(Node* root, const std::string& value, float x, float y, float size,
             Color4B color = ivory, float width = 760) {
-    auto* label = Label::createWithSystemFont(value, "Microsoft YaHei", size);
+    auto* label = ui_theme::CreateLabel(value, ui_theme::kFont, size);
     label->setTextColor(color);
     label->setPosition(x, y);
     if (label->getContentSize().width > width)

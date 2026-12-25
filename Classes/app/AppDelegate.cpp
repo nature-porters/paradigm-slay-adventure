@@ -17,6 +17,10 @@
 #include "scenes/LobbyScene.h"
 #include "scenes/JoinScene.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 USING_NS_CC;
 
 
@@ -31,7 +35,7 @@ namespace {
         float font_size,
         const Color4B& color)
     {
-        auto* label = Label::createWithSystemFont(
+        auto* label = ccg::ui_theme::CreateLabel(
             text, ccg::ui_theme::kFont, font_size);
 
         label->setTextColor(color);
@@ -126,7 +130,7 @@ namespace {
         }
 
         // 英文副标题。
-        auto* subtitle = Label::createWithSystemFont(
+        auto* subtitle = ccg::ui_theme::CreateLabel(
             "CONNECTION LOST", ccg::ui_theme::kFont, 22);
 
         subtitle->setTextColor(
@@ -332,6 +336,22 @@ bool AppDelegate::applicationDidFinishLaunching()
     director->setAnimationInterval(1.0 / 60.0);
 
     FileUtils::getInstance()->addSearchPath("Resources");
+
+#ifdef _WIN32
+    // 注册资源包里的霞鹜文楷，EditBox 的 setFontName("LXGW WenKai") 才能用。
+    const std::string font_path = FileUtils::getInstance()->fullPathForFilename(
+        "fonts/LXGWWenKai-Regular.ttf");
+    if (!font_path.empty()) {
+        const int wide_len = MultiByteToWideChar(
+            CP_UTF8, 0, font_path.c_str(), -1, nullptr, 0);
+        if (wide_len > 0) {
+            std::wstring wide_path(static_cast<size_t>(wide_len), L'\0');
+            MultiByteToWideChar(CP_UTF8, 0, font_path.c_str(), -1,
+                                &wide_path[0], wide_len);
+            AddFontResourceExW(wide_path.c_str(), FR_PRIVATE, nullptr);
+        }
+    }
+#endif
 
     // 初始化游戏数据
     std::string error;

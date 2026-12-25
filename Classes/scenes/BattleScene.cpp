@@ -45,7 +45,7 @@ constexpr float kEnemyIntentY = 486.0f;    // 意图图标 + 数值
 
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
-  auto* label = cocos2d::Label::createWithSystemFont(
+  auto* label = ui_theme::CreateLabel(
       text, ui_theme::kFont, size);
   label->setColor(color);
   return label;
