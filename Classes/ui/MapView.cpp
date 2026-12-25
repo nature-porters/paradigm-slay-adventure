@@ -129,7 +129,9 @@ void MapView::Rebuild() {
       container->addChild(BuildHalo(halo_color, ring_radius), 0);
     }
 
-    auto* icon = Sprite::create(IconFor(n.type));
+    const char* path = IconFor(n.type);
+    auto* icon = path && FileUtils::getInstance()->isFileExist(path)
+                     ? Sprite::create(path) : nullptr;
     if (icon != nullptr) {
       // 图标按 96x96 原图缩放到节点直径（约 52px），与原来的圆同尺寸。
       const Size isize = icon->getContentSize();
