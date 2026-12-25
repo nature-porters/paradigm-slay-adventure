@@ -45,7 +45,7 @@ namespace ccg {
 
         // 地图标题
         auto* title = cocos2d::Label::createWithSystemFont(
-            "ADVENTURE MAP", ui_theme::kFont, 30
+            "ADVENTURE MAP", ui_theme::kFont, ui_theme::kTitleSize
         );
 
         title->setColor(
@@ -54,7 +54,7 @@ namespace ccg {
 
         title->setPosition(
             origin.x + size.width / 2.0f,
-            origin.y + size.height - 35.0f
+            origin.y + size.height - 60.0f
         );
 
         addChild(title);
@@ -88,17 +88,17 @@ namespace ccg {
 
         addChild(map_view_);
 
-        // 返回按钮
-        auto* backLabel = cocos2d::Label::createWithSystemFont(
-            "Back to Menu", ui_theme::kFont, 22
-        );
-
-        auto* backItem = cocos2d::MenuItemLabel::create(
-            backLabel,
+        // 返回按钮：使用图片按钮。
+        auto* backItem = cocos2d::MenuItemImage::create(
+            "images/common/btn_back.png",
+            "images/common/btn_back.png",
             [this](cocos2d::Ref*) {
                 OnBack();
             }
         );
+        if (backItem != nullptr) {
+            backItem->setScale(0.18f);
+        }
 
         auto* menu = cocos2d::Menu::create(
             backItem, nullptr
