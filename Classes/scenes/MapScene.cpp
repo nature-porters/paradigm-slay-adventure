@@ -11,6 +11,7 @@
 
 #include "adventure/EventManager.h"   // EventOutcome
 #include "adventure/RelicManager.h"  // RelicDef（遗物名称/描述）
+#include "cards/Character.h"         // CharacterDef（角色中文名）
 
 namespace ccg {
 
@@ -46,7 +47,7 @@ namespace ccg {
         // 地图标题（素材）
         if (auto* title = cocos2d::Sprite::create(
                 "maps/title_adventure_map.png")) {
-            title->setScale(0.38f);
+            title->setScale(0.55f);
             title->setPosition(
                 origin.x + size.width / 2.0f,
                 origin.y + size.height - 55.0f
@@ -64,41 +65,80 @@ namespace ccg {
             addChild(fallback_title);
         }
 
-        // 当前冒险状态
+        // 角色状态侧边蒙版：初始收起，点击按钮后从左侧滑出。
+        const float status_panel_w = 300.0f;
+        const float status_panel_h = 480.0f;
+        const float status_panel_x = origin.x - status_panel_w;
+        const float status_panel_y =
+            origin.y + size.height - status_panel_h - 10.0f;
+
+        auto* status_panel = cocos2d::LayerColor::create(
+            cocos2d::Color4B(70, 70, 70, 220),
+            status_panel_w, status_panel_h);
+        status_panel->setPosition(status_panel_x, status_panel_y);
+        addChild(status_panel, 1);
+        status_panel_ = status_panel;
+
+        // 细金边，和整体暗黑奇幻风格统一。
+        auto* right_edge = cocos2d::LayerColor::create(
+            cocos2d::Color4B(211, 174, 107, 255), 2.0f, status_panel_h);
+        right_edge->setPosition(status_panel_w - 2.0f, 0.0f);
+        status_panel->addChild(right_edge);
+        auto* top_edge = cocos2d::LayerColor::create(
+            cocos2d::Color4B(211, 174, 107, 255), status_panel_w, 2.0f);
+        top_edge->setPosition(0.0f, status_panel_h - 2.0f);
+        status_panel->addChild(top_edge);
+
+        // 角色立绘位于蒙版中上部，文字信息在下方。
+        const auto& run_state = GameContext::Get().run().run();
+        if (auto* portrait = cocos2d::Sprite::create(
+                "characters/portrait_" + run_state.character + ".png")) {
+            const auto portrait_size = portrait->getContentSize();
+            if (portrait_size.width > 0.0f && portrait_size.height > 0.0f) {
+                portrait->setScale(std::min(
+                    200.0f / portrait_size.width,
+                    200.0f / portrait_size.height));
+            }
+            portrait->setPosition(
+                cocos2d::Vec2(status_panel_w * 0.5f, 320.0f));
+            status_panel->addChild(portrait);
+        }
+
         status_label_ = cocos2d::Label::createWithSystemFont(
-            "", ui_theme::kFont, 22
-        );
-
-        status_label_->setAnchorPoint(
-            cocos2d::Vec2(0.0f, 1.0f)
-        );
-
+            "", ui_theme::kFont, 20);
+        status_label_->setAnchorPoint(cocos2d::Vec2(0.5f, 1.0f));
+        status_label_->setWidth(260.0f);
+        status_label_->setAlignment(cocos2d::TextHAlignment::CENTER);
+        status_label_->setColor(cocos2d::Color3B(235, 235, 245));
         status_label_->setPosition(
-            origin.x + 30.0f,
-            origin.y + size.height - 105.0f
-        );
+            cocos2d::Vec2(status_panel_w * 0.5f, 200.0f));
+        status_panel->addChild(status_label_);
 
-        addChild(status_label_);
-
-        // “角色状态”按钮：点击显示/隐藏状态文字。
+        // “角色状态”按钮：保持在蒙版之上，点击滑出/收起。
         auto* status_item = cocos2d::MenuItemImage::create(
             "maps/btn_character_status.png",
             "maps/btn_character_status.png",
-            [this](cocos2d::Ref*) {
-                if (status_label_ != nullptr) {
-                    status_label_->setVisible(!status_label_->isVisible());
+            [this, origin, status_panel_w](cocos2d::Ref*) {
+                status_panel_open_ = !status_panel_open_;
+                if (status_panel_ == nullptr) {
+                    return;
                 }
-            }
-        );
+                status_panel_->stopAllActions();
+                const float target_x = status_panel_open_
+                    ? origin.x
+                    : origin.x - status_panel_w;
+                status_panel_->runAction(cocos2d::MoveTo::create(
+                    0.18f,
+                    cocos2d::Vec2(target_x, status_panel_->getPositionY())));
+            });
         if (status_item != nullptr) {
             status_item->setScale(0.7f);
         }
         auto* status_menu = cocos2d::Menu::create(status_item, nullptr);
         status_menu->setPosition(
             origin.x + 130.0f,
-            origin.y + size.height - 55.0f
-        );
-        addChild(status_menu, 2);
+            origin.y + size.height - 55.0f);
+        addChild(status_menu, 3);
 
         // 使用 C 模块提供的地图组件
         map_view_ = MapView::create();
@@ -189,16 +229,20 @@ namespace ccg {
     void MapScene::RefreshStatus()
     {
         const auto& state = GameContext::Get().run().run();
+        const CharacterDef* character =
+            GameContext::Get().characters().Get(state.character);
+        const std::string character_name =
+            (character != nullptr) ? character->name : state.character;
 
         std::string text =
-            "Character: " + state.character +
-            "\nHP: " + std::to_string(state.hp) +
+            "角色：" + character_name +
+            "\n生命：" + std::to_string(state.hp) +
             " / " + std::to_string(state.max_hp) +
-            "\nEnergy: " + std::to_string(state.max_energy) +
-            "\nFloor: " + std::to_string(state.floor) +
-            "\nGold: " + std::to_string(state.gold) +
-            "\nCards: " + std::to_string(state.deck.size()) +
-            "\nRelics: " + std::to_string(state.relics.size());
+            "\n能量：" + std::to_string(state.max_energy) +
+            "\n层数：" + std::to_string(state.floor) +
+            "\n金币：" + std::to_string(state.gold) +
+            "\n牌组：" + std::to_string(state.deck.size()) +
+            "\n遗物：" + std::to_string(state.relics.size());
 
         status_label_->setString(text);
     }
@@ -361,25 +405,32 @@ namespace ccg {
             "images/rest/btn_rest_heal.png",
             [heal](cocos2d::Ref*) { heal(); });
         if (heal_item != nullptr) {
-            // 按高度统一到约 72 像素，和商店选项按钮协调。
-            heal_item->setScale(72.0f / 140.0f);
+            heal_item->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+            const float item_height = heal_item->getContentSize().height;
+            if (item_height > 0.0f) {
+                heal_item->setScale(56.0f / item_height);
+            }
         }
-        heal_item->setPosition(cocos2d::Vec2::ZERO);
+        heal_item->setPosition(cocos2d::Vec2(
+            origin.x + 360.0f, origin.y + 340.0f));
 
         auto* shop_item = cocos2d::MenuItemImage::create(
             "images/rest/btn_rest_shop.png",
             "images/rest/btn_rest_shop.png",
             [shop](cocos2d::Ref*) { shop(); });
         if (shop_item != nullptr) {
-            shop_item->setScale(72.0f / 120.0f);
+            shop_item->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+            const float item_height = shop_item->getContentSize().height;
+            if (item_height > 0.0f) {
+                shop_item->setScale(56.0f / item_height);
+            }
         }
-        shop_item->setPosition(cocos2d::Vec2(0.0f, -102.0f));
+        shop_item->setPosition(cocos2d::Vec2(
+            origin.x + 360.0f, origin.y + 260.0f));
 
         auto* menu = cocos2d::Menu::create(
             heal_item, shop_item, nullptr);
-        menu->setPosition(
-            origin.x + size.width * 0.5f,
-            origin.y + size.height * 0.45f);
+        menu->setPosition(cocos2d::Vec2::ZERO);
         overlay->addChild(menu, 2);
 
         // 拦截下层地图点击。

@@ -26,6 +26,7 @@ constexpr const char* kCjkFont = ui_theme::kFont;
 constexpr float kCardScale = 1.15f;
 constexpr float kGoldY = 245.0f;
 constexpr float kRowY = 30.0f;
+constexpr float kPriceY = -175.0f;  // 商品价格落在货架下方价签木板上
 constexpr float kLeaveY = -245.0f;
 
 // 金币颜色：偏金黄，与描述文字区分。
@@ -101,7 +102,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
       std::to_string(gold), kCjkFont, 30);
   gold_label->setTextColor(kGoldColor);
   gold_label->setAnchorPoint(Vec2(0.0f, 0.5f));
-  gold_label->setPosition(Vec2(25.0f, kGoldY));
+  gold_label->setPosition(Vec2(-5.0f, kGoldY));
   root_->addChild(gold_label);
 
   // 卡牌 + 遗物分别对齐货架四格的中心，避免压住格子边框。
@@ -145,8 +146,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
       }
     }
 
-    add_price(node, cards[i].price,
-              -CardView::kHeight * kCardScale * 0.5f - 20.0f);
+    add_price(node, cards[i].price, kPriceY);
   }
 
   // 遗物：图标可点，下方标名称与价格。
@@ -206,7 +206,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
       rnode->addChild(desc);
     }
 
-    add_price(rnode, relic->price, -128.0f);
+    add_price(rnode, relic->price, kPriceY);
   }
 
   // 离开商店按钮。

@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/scenes/BattleScene.h
 // 所有者：A
 //
@@ -88,8 +88,6 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   cocos2d::Node* enemy_layer_ = nullptr;
   cocos2d::Node* hand_layer_ = nullptr;
   cocos2d::MenuItem* end_turn_item_ = nullptr;
-  cocos2d::Label* draw_pile_label_ = nullptr;
-  cocos2d::Label* discard_pile_label_ = nullptr;
   cocos2d::Node* pile_overlay_ = nullptr;
 
   // 敌人点选命中：(enemy_id, 立绘 Sprite)，RebuildEnemies 时重建。

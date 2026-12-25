@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <functional>
 #include <string>
@@ -53,6 +53,8 @@ namespace ccg {
 
         MapView* map_view_ = nullptr;
         cocos2d::Label* status_label_ = nullptr;
+        cocos2d::Node* status_panel_ = nullptr;
+        bool status_panel_open_ = false;
         cocos2d::Node* overlay_ = nullptr;  // 非战斗节点弹层
     };
 
