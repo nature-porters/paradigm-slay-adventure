@@ -71,7 +71,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
   addChild(root_);
 
   // 金币。
-  auto* gold_label = Label::createWithSystemFont(
+  auto* gold_label = ui_theme::CreateLabel(
       "金币： " + std::to_string(gold), kCjkFont, 30);
   gold_label->setTextColor(kGoldColor);
   gold_label->setPosition(Vec2(0.0f, kGoldY));
@@ -123,7 +123,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
       }
     }
 
-    auto* price = Label::createWithSystemFont(
+    auto* price = ui_theme::CreateLabel(
         std::to_string(cards[i].price) + " 金币", kCjkFont, 22);
     price->setTextColor(kGoldColor);
     price->setPosition(Vec2(0.0f, -CardView::kHeight * kCardScale * 0.5f - 20.0f));
@@ -154,7 +154,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
         item->setScale(128.0f / isize.width);
       }
     } else {
-      auto* lbl = Label::createWithSystemFont("遗物", kCjkFont, 22);
+      auto* lbl = ui_theme::CreateLabel("遗物", kCjkFont, 22);
       item = MenuItemLabel::create(lbl, [this](Ref*) {
         if (on_buy_relic) on_buy_relic();
       });
@@ -174,20 +174,20 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     hover.half_h = item_size.height * item_scale * 0.5f;
     hover_items_.push_back(hover);
 
-    auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 22);
+    auto* name = ui_theme::CreateLabel(relic->name, kCjkFont, 22);
     name->setTextColor(kNameColor);
     name->setPosition(Vec2(0.0f, -48.0f));
     rnode->addChild(name);
 
     // 遗物效果注释。
     if (!relic->text.empty()) {
-      auto* desc = Label::createWithSystemFont(relic->text, kCjkFont, 18);
+      auto* desc = ui_theme::CreateLabel(relic->text, kCjkFont, 18);
       desc->setTextColor(Color4B(210, 215, 230, 255));
       desc->setPosition(Vec2(0.0f, -80.0f));
       rnode->addChild(desc);
     }
 
-    auto* price = Label::createWithSystemFont(
+    auto* price = ui_theme::CreateLabel(
         std::to_string(relic->price) + " 金币", kCjkFont, 22);
     price->setTextColor(kGoldColor);
     price->setPosition(Vec2(0.0f, -112.0f));
@@ -195,7 +195,7 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
   }
 
   // 离开商店按钮。
-  auto* leave_label = Label::createWithSystemFont("离开商店", kCjkFont, 22);
+  auto* leave_label = ui_theme::CreateLabel("离开商店", kCjkFont, 22);
   auto* leave_item = MenuItemLabel::create(leave_label, [this](Ref*) {
     if (on_leave) on_leave();
   });

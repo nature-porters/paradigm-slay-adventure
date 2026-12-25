@@ -200,7 +200,7 @@ void RefreshCharacterCardVisual(
         addChild(overlay, -1);
 
         // 2. 大厅标题
-        auto title = Label::createWithSystemFont(
+        auto title = ui_theme::CreateLabel(
             "联 机 大 厅",
             ui_theme::kFont,
             40
@@ -221,7 +221,7 @@ void RefreshCharacterCardVisual(
         addChild(title);
 
         // 3. 房间信息
-        room_label_ = Label::createWithSystemFont(
+        room_label_ = ui_theme::CreateLabel(
             "尚未创建房间", ui_theme::kFont, 22
         );
 
@@ -286,7 +286,7 @@ void RefreshCharacterCardVisual(
         createPlayerPanel(player1X, playerY);
         createPlayerPanel(player2X, playerY);
 
-        player1_label_ = Label::createWithSystemFont(
+        player1_label_ = ui_theme::CreateLabel(
             "Player 1: Empty", ui_theme::kFont, 22
         );
 
@@ -300,7 +300,7 @@ void RefreshCharacterCardVisual(
 
         addChild(player1_label_);
 
-        player2_label_ = Label::createWithSystemFont(
+        player2_label_ = ui_theme::CreateLabel(
             "Player 2: Empty", ui_theme::kFont, 22
         );
 
@@ -315,7 +315,7 @@ void RefreshCharacterCardVisual(
         addChild(player2_label_);
 
         // 5. 状态提示
-        status_label_ = Label::createWithSystemFont(
+        status_label_ = ui_theme::CreateLabel(
             "Create or join a room", ui_theme::kFont, 22
         );
 
@@ -369,13 +369,13 @@ void RefreshCharacterCardVisual(
         );
 
         // 职业名称
-        ironwall_name_ = Label::createWithSystemFont(
+        ironwall_name_ = ui_theme::CreateLabel(
             "铁壁 · 防御",
             ui_theme::kFont,
             22
         );
 
-        poisonblade_name_ = Label::createWithSystemFont(
+        poisonblade_name_ = ui_theme::CreateLabel(
             "毒刃 · 中毒",
             ui_theme::kFont,
             22
@@ -428,7 +428,7 @@ void RefreshCharacterCardVisual(
         );
 
         // 按钮文字
-        ready_label_ = Label::createWithSystemFont(
+        ready_label_ = ui_theme::CreateLabel(
             "准备",
             ui_theme::kFont,
             22.0f / ready_item_->getScale()
@@ -474,7 +474,7 @@ void RefreshCharacterCardVisual(
         );
 
         // 联机模式切换按钮
-        mode_label_ = Label::createWithSystemFont(
+        mode_label_ = ui_theme::CreateLabel(
             "切换至 IP 直连模式",
             ui_theme::kFont,
             22

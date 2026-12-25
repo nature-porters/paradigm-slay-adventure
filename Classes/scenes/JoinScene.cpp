@@ -83,7 +83,7 @@ namespace ccg {
         }
 
         // 2. 标题
-        auto title = Label::createWithSystemFont(
+        auto title = ui_theme::CreateLabel(
             "加 入 房 间", ui_theme::kFont, 40
         );
 
@@ -94,7 +94,7 @@ namespace ccg {
         addChild(title);
 
         // 3. 提示文字
-        hint_label_ = Label::createWithSystemFont(
+        hint_label_ = ui_theme::CreateLabel(
             "自动搜索局域网房间",
             ui_theme::kFont, 22
         );
@@ -117,7 +117,7 @@ namespace ccg {
                 group = Node::create();
                 addChild(group);
 
-                auto label = Label::createWithSystemFont(
+                auto label = ui_theme::CreateLabel(
                     labelText, ui_theme::kFont, 22
                 );
 
@@ -214,7 +214,7 @@ namespace ccg {
         nickname_input_->setMaxLength(20);
 
         // 9. 状态提示
-        status_label_ = Label::createWithSystemFont(
+        status_label_ = ui_theme::CreateLabel(
             "请输入连接信息", ui_theme::kFont, 22
         );
 
@@ -229,7 +229,7 @@ namespace ccg {
         addChild(status_label_);
 
         // 10. 连接模式切换按钮
-        mode_label_ = Label::createWithSystemFont(
+        mode_label_ = ui_theme::CreateLabel(
             "切换至 IP 直连模式",
             ui_theme::kFont, 22
         );
@@ -284,13 +284,13 @@ namespace ccg {
         addChild(lan_group_, 2);
         const float listWidth = size.width * 0.54f;
         const float listHeight = size.height * 0.22f;
-        lan_count_label_ = Label::createWithSystemFont(
+        lan_count_label_ = ui_theme::CreateLabel(
             "可用房间（0）", ui_theme::kFont, 22);
         lan_count_label_->setColor(Color3B(230, 180, 80));
         lan_count_label_->setPosition(cx - listWidth * 0.30f,
             origin.y + size.height * 0.685f);
         lan_group_->addChild(lan_count_label_);
-        auto refreshLabel = Label::createWithSystemFont(
+        auto refreshLabel = ui_theme::CreateLabel(
             "刷新列表", ui_theme::kFont, 22);
         refreshLabel->setColor(Color3B(230, 180, 80));
         refresh_item_ = MenuItemLabel::create(refreshLabel,
@@ -443,7 +443,7 @@ namespace ccg {
                     Color4F(0.62f, 0.45f, 0.25f, 1.0f));
                 row->addChild(border);
                 const std::string name = room.host_name == "Host" ? "房主" : room.host_name;
-                auto label = Label::createWithSystemFont(
+                auto label = ui_theme::CreateLabel(
                     name + "  |  " + room.room_code + "  |  " +
                     std::to_string(room.player_count) + "/" + std::to_string(room.max_players),
                     ui_theme::kFont, 22);

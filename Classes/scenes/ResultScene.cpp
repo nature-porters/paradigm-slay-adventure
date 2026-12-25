@@ -49,7 +49,7 @@ namespace ccg {
             float font_size,
             const Color3B& color)
         {
-            auto* label = Label::createWithSystemFont(
+            auto* label = ui_theme::CreateLabel(
                 text, kChineseFont, font_size);
 
             label->setTextColor(
@@ -157,7 +157,7 @@ namespace ccg {
             }
 
             if (backItem == nullptr) {
-                auto* label = Label::createWithSystemFont(
+                auto* label = ui_theme::CreateLabel(
                     "BACK TO MENU", ui_theme::kFont, 22);
 
                 backItem = MenuItemLabel::create(
@@ -245,7 +245,7 @@ namespace ccg {
         }
 
         // 英文副标题。
-        auto* subtitle = Label::createWithSystemFont(
+        auto* subtitle = ui_theme::CreateLabel(
             "CO-OP RESULT", ui_theme::kFont, 18);
 
         subtitle->setTextColor(

@@ -68,7 +68,7 @@ bool RewardScene::init() {
     title_bottom = title->getPositionY() - h * 0.5f;
     addChild(title, 1);
   } else {
-    auto* titleLabel = Label::createWithSystemFont("REWARD", ui_theme::kFont, 40);
+    auto* titleLabel = ui_theme::CreateLabel("REWARD", ui_theme::kFont, 40);
     titleLabel->setColor(Color3B(230, 180, 80));
     titleLabel->setPosition(centerX, origin.y + size.height - 50.0f);
     title_bottom = origin.y + size.height - 70.0f;
@@ -82,7 +82,7 @@ bool RewardScene::init() {
     hint->setPosition(centerX, title_bottom - 8.0f - h * 0.5f);
     addChild(hint, 1);
   } else {
-    auto* hintLabel = Label::createWithSystemFont(
+    auto* hintLabel = ui_theme::CreateLabel(
         "选择一张卡牌加入牌组，或跳过", ui_theme::kFont, 22);
     hintLabel->setPosition(centerX, title_bottom - 30.0f);
     addChild(hintLabel, 1);

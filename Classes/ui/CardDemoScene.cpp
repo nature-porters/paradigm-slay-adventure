@@ -203,23 +203,23 @@ void CardDemoScene::BuildUi() {
     addChild(solid, -1);
   }
 
-  auto title = Label::createWithSystemFont(
+  auto title = ui_theme::CreateLabel(
       "B · 卡牌系统接入 Cocos（自测场景）", kCjkFont, 30);
   title->setPosition(origin + Vec2(visible.width / 2, visible.height - 36));
   addChild(title, 1);
 
-  hud_label_ = Label::createWithSystemFont("", kCjkFont, 18);
+  hud_label_ = ui_theme::CreateLabel("", kCjkFont, 18);
   hud_label_->setPosition(origin + Vec2(visible.width / 2, visible.height - 72));
   addChild(hud_label_, 1);
 
-  hint_label_ = Label::createWithSystemFont(
+  hint_label_ = ui_theme::CreateLabel(
       "点手牌打出 · 点「结束回合」弃掉手牌并重抽", kCjkFont, 14);
   hint_label_->setPosition(origin + Vec2(visible.width / 2, 24));
   hint_label_->setTextColor(Color4B(150, 150, 165, 255));
   addChild(hint_label_, 1);
 
   // 日志：左上角，按行往下排
-  log_label_ = Label::createWithSystemFont("", kCjkFont, 14);
+  log_label_ = ui_theme::CreateLabel("", kCjkFont, 14);
   log_label_->setAnchorPoint(Vec2(0.0f, 1.0f));
   log_label_->setPosition(origin + Vec2(24, visible.height - 104));
   log_label_->setAlignment(TextHAlignment::LEFT);
@@ -229,7 +229,7 @@ void CardDemoScene::BuildUi() {
   // 按钮
   auto make_button = [this](const char* text,
                             const std::function<void(Ref*)>& on_click) {
-    auto label = Label::createWithSystemFont(text, kCjkFont, 22);
+    auto label = ui_theme::CreateLabel(text, kCjkFont, 22);
     auto item = MenuItemLabel::create(label, on_click);
     return item;
   };

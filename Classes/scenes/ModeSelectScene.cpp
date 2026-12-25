@@ -51,7 +51,7 @@ cocos2d::MenuItemImage* MakeImageButton(
             }
         }
 
-        auto* title = cocos2d::Label::createWithSystemFont(
+        auto* title = ui_theme::CreateLabel(
             "模 式 选 择", ui_theme::kFont, 40
         );
         title->setColor(cocos2d::Color3B(230, 180, 80));

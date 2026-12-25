@@ -31,7 +31,7 @@ bool ShopScene::init() {
   bg->setPosition(origin);
   addChild(bg, -2);
 
-  auto* title = Label::createWithSystemFont("商店 SHOP", ui_theme::kFont, 40);
+  auto* title = ui_theme::CreateLabel("商店 SHOP", ui_theme::kFont, 40);
   title->setColor(Color3B(230, 180, 80));
   title->setPosition(center_x, origin.y + size.height - 45.0f);
   addChild(title, 1);

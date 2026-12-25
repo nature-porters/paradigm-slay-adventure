@@ -44,7 +44,7 @@ namespace ccg {
         }
 
         // 地图标题
-        auto* title = cocos2d::Label::createWithSystemFont(
+        auto* title = ui_theme::CreateLabel(
             "ADVENTURE MAP", ui_theme::kFont, ui_theme::kTitleSize
         );
 
@@ -60,7 +60,7 @@ namespace ccg {
         addChild(title);
 
         // 当前冒险状态
-        status_label_ = cocos2d::Label::createWithSystemFont(
+        status_label_ = ui_theme::CreateLabel(
             "", ui_theme::kFont, 22
         );
 
@@ -97,7 +97,7 @@ namespace ccg {
             }
         );
         if (backItem != nullptr) {
-            backItem->setScale(0.18f);
+            backItem->setScale(0.28f);
         }
 
         auto* menu = cocos2d::Menu::create(
@@ -394,7 +394,7 @@ namespace ccg {
         addChild(overlay, 20);
         overlay_ = overlay;
 
-        auto* title_label = cocos2d::Label::createWithSystemFont(
+        auto* title_label = ui_theme::CreateLabel(
             title, ui_theme::kFont, 30);
         title_label->setColor(cocos2d::Color3B(230, 180, 80));
         title_label->setPosition(
@@ -403,7 +403,7 @@ namespace ccg {
 
         auto* menu = cocos2d::Menu::create();
         for (const auto& entry : choices) {
-            auto* label = cocos2d::Label::createWithSystemFont(
+            auto* label = ui_theme::CreateLabel(
                 entry.first, ui_theme::kFont, 22);
             auto* item = cocos2d::MenuItemLabel::create(
                 label,
