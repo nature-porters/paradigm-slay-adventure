@@ -158,24 +158,13 @@ class VolumeSlider : public cocos2d::Node {
 
         // 游戏 logo。
         if (auto* logo = cocos2d::Sprite::create("images/common/logo.png")) {
-            logo->setScale(0.32f);
+            logo->setScale(0.42f);
             logo->setPosition(
                 centerX,
                 origin.y + size.height * 0.76f
             );
             addChild(logo, 1);
         }
-
-        // 副标题。
-        auto* subtitle = cocos2d::Label::createWithSystemFont(
-            "PARADIGM PROJECT", ui_theme::kFont, ui_theme::kSmallSize
-        );
-        subtitle->setColor(ui_theme::kMuted);
-        subtitle->setPosition(
-            centerX,
-            origin.y + size.height * 0.60f
-        );
-        addChild(subtitle, 1);
 
         // 四个图片按钮。
         auto* newItem = MakeImageButton(
