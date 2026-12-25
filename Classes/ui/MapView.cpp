@@ -6,6 +6,7 @@
 // 没有对应图标的节点类型（如事件）退回 DrawNode 圆形 + 类型文字。
 // =============================================================================
 #include "ui/MapView.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 
@@ -150,7 +151,7 @@ void MapView::Rebuild() {
       dot->drawSolidCircle(Vec2::ZERO, node_radius_, 0.0f, 32, color);
       container->addChild(dot, 1);
 
-      auto label = Label::createWithSystemFont(LabelFor(n.type), "Microsoft YaHei", 18);
+      auto label = Label::createWithSystemFont(LabelFor(n.type), ui_theme::kFont, 18);
       label->setTextColor(Color4B::WHITE);
       container->addChild(label, 2);
     }

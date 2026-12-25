@@ -1,5 +1,6 @@
 ﻿#include "scenes/JoinScene.h"
 #include "scenes/SceneManager.h"
+#include "ui/UiTheme.h"
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
 
@@ -83,7 +84,7 @@ namespace ccg {
 
         // 2. 标题
         auto title = Label::createWithSystemFont(
-            "加 入 房 间", "Microsoft YaHei", 40
+            "加 入 房 间", ui_theme::kFont, 40
         );
 
         title->setColor(Color3B(230, 180, 80));
@@ -95,7 +96,7 @@ namespace ccg {
         // 3. 提示文字
         hint_label_ = Label::createWithSystemFont(
             "自动搜索局域网房间",
-            "Microsoft YaHei", 22
+            ui_theme::kFont, 22
         );
 
         hint_label_->setColor(Color3B(170, 178, 195));
@@ -117,7 +118,7 @@ namespace ccg {
                 addChild(group);
 
                 auto label = Label::createWithSystemFont(
-                    labelText, "Microsoft YaHei", 22
+                    labelText, ui_theme::kFont, 22
                 );
 
                 label->setAnchorPoint(Vec2(1.0f, 0.5f));
@@ -148,11 +149,11 @@ namespace ccg {
                 label->setColor(Color3B(230, 180, 80));
 
                 input->setPosition(Vec2(cx + 30, y));
-                input->setFontName("Microsoft YaHei");
+                input->setFontName(ui_theme::kFont);
                 input->setFontSize(24);
                 input->setFontColor(Color3B::WHITE);
 
-                input->setPlaceholderFontName("Microsoft YaHei");
+                input->setPlaceholderFontName(ui_theme::kFont);
                 input->setPlaceholderFontSize(22);
                 input->setPlaceholderFontColor(
                     Color3B(170, 178, 195)
@@ -214,7 +215,7 @@ namespace ccg {
 
         // 9. 状态提示
         status_label_ = Label::createWithSystemFont(
-            "请输入连接信息", "Microsoft YaHei", 22
+            "请输入连接信息", ui_theme::kFont, 22
         );
 
         status_label_->setColor(
@@ -230,7 +231,7 @@ namespace ccg {
         // 10. 连接模式切换按钮
         mode_label_ = Label::createWithSystemFont(
             "切换至 IP 直连模式",
-            "Microsoft YaHei", 22
+            ui_theme::kFont, 22
         );
 
         mode_label_->setColor(
@@ -284,13 +285,13 @@ namespace ccg {
         const float listWidth = size.width * 0.54f;
         const float listHeight = size.height * 0.22f;
         lan_count_label_ = Label::createWithSystemFont(
-            "可用房间（0）", "Microsoft YaHei", 22);
+            "可用房间（0）", ui_theme::kFont, 22);
         lan_count_label_->setColor(Color3B(230, 180, 80));
         lan_count_label_->setPosition(cx - listWidth * 0.30f,
             origin.y + size.height * 0.685f);
         lan_group_->addChild(lan_count_label_);
         auto refreshLabel = Label::createWithSystemFont(
-            "刷新列表", "Microsoft YaHei", 22);
+            "刷新列表", ui_theme::kFont, 22);
         refreshLabel->setColor(Color3B(230, 180, 80));
         refresh_item_ = MenuItemLabel::create(refreshLabel,
             [this](Ref*) { OnRefreshLan(); });
@@ -445,7 +446,7 @@ namespace ccg {
                 auto label = Label::createWithSystemFont(
                     name + "  |  " + room.room_code + "  |  " +
                     std::to_string(room.player_count) + "/" + std::to_string(room.max_players),
-                    "Microsoft YaHei", 22);
+                    ui_theme::kFont, 22);
                 label->setColor(Color3B(230, 180, 80));
                 label->setPosition(row->getContentSize().width / 2, 29);
                 row->addChild(label);

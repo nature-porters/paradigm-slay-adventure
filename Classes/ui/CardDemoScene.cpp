@@ -14,6 +14,7 @@
 //   5. 抽牌堆空了自动把弃牌堆洗回来（HUD 上的抽/弃/消耗数量会变）。
 // =============================================================================
 #include "ui/CardDemoScene.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <fstream>
@@ -28,7 +29,7 @@ namespace ccg {
 
 namespace {
 
-constexpr const char* kCjkFont = "Microsoft YaHei";
+constexpr const char* kCjkFont = ui_theme::kFont;
 
 // 手牌布局
 constexpr float kCardSpacing = 124.0f;

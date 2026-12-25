@@ -6,6 +6,7 @@
 // 图标缺失时退回同尺寸色块，不依赖真实素材也能跑。
 // =============================================================================
 #include "ui/RelicView.h"
+#include "ui/UiTheme.h"
 
 #include <new>
 
@@ -14,7 +15,7 @@ USING_NS_CC;
 namespace ccg {
 
 namespace {
-constexpr const char* kCjkFont = "Microsoft YaHei";
+constexpr const char* kCjkFont = ui_theme::kFont;
 // 图标原图 64×64，展示时放大到 128，方便看清。
 constexpr float kIconSize = 128.0f;
 }  // namespace

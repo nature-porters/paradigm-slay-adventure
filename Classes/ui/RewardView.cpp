@@ -6,6 +6,7 @@
 // 点牌回调 on_card_picked(def_id)，点跳过回调 on_skip。
 // =============================================================================
 #include "ui/RewardView.h"
+#include "ui/UiTheme.h"
 
 #include <cmath>
 #include <string>
@@ -20,7 +21,7 @@ USING_NS_CC;
 namespace ccg {
 
 namespace {
-constexpr const char* kCjkFont = "Microsoft YaHei";
+constexpr const char* kCjkFont = ui_theme::kFont;
 // 奖励卡牌比战斗手牌放大一些，方便看清卡面。
 constexpr float kRewardCardScale = 1.35f;
 constexpr float kRewardCardGap = 40.0f;

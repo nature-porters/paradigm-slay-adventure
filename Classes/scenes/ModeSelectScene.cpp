@@ -1,5 +1,6 @@
 ﻿#include "scenes/ModeSelectScene.h"
 #include "scenes/SceneManager.h"
+#include "ui/UiTheme.h"
 #include "audio/AudioManager.h"
 
 #include <algorithm>
@@ -51,7 +52,7 @@ cocos2d::MenuItemImage* MakeImageButton(
         }
 
         auto* title = cocos2d::Label::createWithSystemFont(
-            "模 式 选 择", "Microsoft YaHei", 40
+            "模 式 选 择", ui_theme::kFont, 40
         );
         title->setColor(cocos2d::Color3B(230, 180, 80));
         title->setPosition(centerX, origin.y + size.height * 0.72f);

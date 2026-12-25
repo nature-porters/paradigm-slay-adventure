@@ -1,5 +1,6 @@
 ﻿
 #include "ui/CoopBattleView.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <new>
@@ -27,7 +28,7 @@ namespace ccg {
             const Color4B& color)
         {
             auto* label = Label::createWithSystemFont(
-                text, "Microsoft YaHei", size);
+                text, ui_theme::kFont, size);
 
             label->setTextColor(color);
             return label;
