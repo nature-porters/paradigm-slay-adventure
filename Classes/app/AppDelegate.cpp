@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "ui/UiTheme.h"
 #include "scenes/SceneManager.h"
 #include "scenes/CoopAdventureScene.h"
 #include "scenes/CoopFlow.h"
@@ -31,7 +32,7 @@ namespace {
         const Color4B& color)
     {
         auto* label = Label::createWithSystemFont(
-            text, "Microsoft YaHei", font_size);
+            text, ccg::ui_theme::kFont, font_size);
 
         label->setTextColor(color);
 
@@ -126,7 +127,7 @@ namespace {
 
         // 英文副标题。
         auto* subtitle = Label::createWithSystemFont(
-            "CONNECTION LOST", "Microsoft YaHei", 22);
+            "CONNECTION LOST", ccg::ui_theme::kFont, 22);
 
         subtitle->setTextColor(
             Color4B(180, 157, 115, 255));

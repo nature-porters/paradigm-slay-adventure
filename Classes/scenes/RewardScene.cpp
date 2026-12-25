@@ -5,6 +5,7 @@
 // 战后奖励场景：抽 3 张候选牌展示，点牌写回牌组、点跳过直接回地图。
 // =============================================================================
 #include "scenes/RewardScene.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <string>
@@ -67,7 +68,7 @@ bool RewardScene::init() {
     title_bottom = title->getPositionY() - h * 0.5f;
     addChild(title, 1);
   } else {
-    auto* titleLabel = Label::createWithSystemFont("REWARD", "Microsoft YaHei", 40);
+    auto* titleLabel = Label::createWithSystemFont("REWARD", ui_theme::kFont, 40);
     titleLabel->setColor(Color3B(230, 180, 80));
     titleLabel->setPosition(centerX, origin.y + size.height - 50.0f);
     title_bottom = origin.y + size.height - 70.0f;
@@ -82,7 +83,7 @@ bool RewardScene::init() {
     addChild(hint, 1);
   } else {
     auto* hintLabel = Label::createWithSystemFont(
-        "选择一张卡牌加入牌组，或跳过", "Microsoft YaHei", 22);
+        "选择一张卡牌加入牌组，或跳过", ui_theme::kFont, 22);
     hintLabel->setPosition(centerX, title_bottom - 30.0f);
     addChild(hintLabel, 1);
   }

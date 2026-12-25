@@ -1,5 +1,6 @@
 
 #include "scenes/ResultScene.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +16,7 @@ namespace ccg {
 
         using namespace cocos2d;
 
-        constexpr const char* kChineseFont = "Microsoft YaHei";
+        constexpr const char* kChineseFont = ui_theme::kFont;
 
         std::string CurrentCharacterId(bool coop)
         {
@@ -157,7 +158,7 @@ namespace ccg {
 
             if (backItem == nullptr) {
                 auto* label = Label::createWithSystemFont(
-                    "BACK TO MENU", "Microsoft YaHei", 22);
+                    "BACK TO MENU", ui_theme::kFont, 22);
 
                 backItem = MenuItemLabel::create(
                     label,
@@ -245,7 +246,7 @@ namespace ccg {
 
         // 英文副标题。
         auto* subtitle = Label::createWithSystemFont(
-            "CO-OP RESULT", "Microsoft YaHei", 18);
+            "CO-OP RESULT", ui_theme::kFont, 18);
 
         subtitle->setTextColor(
             Color4B(180, 157, 115, 255));

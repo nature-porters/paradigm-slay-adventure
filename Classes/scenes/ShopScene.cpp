@@ -5,6 +5,7 @@
 // 商店场景：从休息节点进入，随机刷新 3 张卡 + 1 件遗物，金币购买后回地图。
 // =============================================================================
 #include "scenes/ShopScene.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <string>
@@ -30,7 +31,7 @@ bool ShopScene::init() {
   bg->setPosition(origin);
   addChild(bg, -2);
 
-  auto* title = Label::createWithSystemFont("商店 SHOP", "Microsoft YaHei", 40);
+  auto* title = Label::createWithSystemFont("商店 SHOP", ui_theme::kFont, 40);
   title->setColor(Color3B(230, 180, 80));
   title->setPosition(center_x, origin.y + size.height - 45.0f);
   addChild(title, 1);

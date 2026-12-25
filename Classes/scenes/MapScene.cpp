@@ -1,4 +1,5 @@
 #include "scenes/MapScene.h"
+#include "ui/UiTheme.h"
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
@@ -44,7 +45,7 @@ namespace ccg {
 
         // 地图标题
         auto* title = cocos2d::Label::createWithSystemFont(
-            "ADVENTURE MAP", "Microsoft YaHei", 30
+            "ADVENTURE MAP", ui_theme::kFont, ui_theme::kTitleSize
         );
 
         title->setColor(
@@ -53,14 +54,14 @@ namespace ccg {
 
         title->setPosition(
             origin.x + size.width / 2.0f,
-            origin.y + size.height - 35.0f
+            origin.y + size.height - 60.0f
         );
 
         addChild(title);
 
         // 当前冒险状态
         status_label_ = cocos2d::Label::createWithSystemFont(
-            "", "Microsoft YaHei", 22
+            "", ui_theme::kFont, 22
         );
 
         status_label_->setAnchorPoint(
@@ -87,17 +88,17 @@ namespace ccg {
 
         addChild(map_view_);
 
-        // 返回按钮
-        auto* backLabel = cocos2d::Label::createWithSystemFont(
-            "Back to Menu", "Microsoft YaHei", 22
-        );
-
-        auto* backItem = cocos2d::MenuItemLabel::create(
-            backLabel,
+        // 返回按钮：使用图片按钮。
+        auto* backItem = cocos2d::MenuItemImage::create(
+            "images/common/btn_back.png",
+            "images/common/btn_back.png",
             [this](cocos2d::Ref*) {
                 OnBack();
             }
         );
+        if (backItem != nullptr) {
+            backItem->setScale(0.18f);
+        }
 
         auto* menu = cocos2d::Menu::create(
             backItem, nullptr
@@ -394,7 +395,7 @@ namespace ccg {
         overlay_ = overlay;
 
         auto* title_label = cocos2d::Label::createWithSystemFont(
-            title, "Microsoft YaHei", 30);
+            title, ui_theme::kFont, 30);
         title_label->setColor(cocos2d::Color3B(230, 180, 80));
         title_label->setPosition(
             origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f));
@@ -403,7 +404,7 @@ namespace ccg {
         auto* menu = cocos2d::Menu::create();
         for (const auto& entry : choices) {
             auto* label = cocos2d::Label::createWithSystemFont(
-                entry.first, "Microsoft YaHei", 22);
+                entry.first, ui_theme::kFont, 22);
             auto* item = cocos2d::MenuItemLabel::create(
                 label,
                 [entry](cocos2d::Ref*) { entry.second(); }

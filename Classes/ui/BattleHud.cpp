@@ -3,6 +3,7 @@
 // 所有者：A
 // =============================================================================
 #include "ui/BattleHud.h"
+#include "ui/UiTheme.h"
 
 #include <algorithm>
 #include <string>
@@ -18,7 +19,7 @@ constexpr int kSmallSize = 16;
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
   auto* label = cocos2d::Label::createWithSystemFont(
-      text, "Microsoft YaHei", size);
+      text, ui_theme::kFont, size);
   label->setColor(color);
   return label;
 }

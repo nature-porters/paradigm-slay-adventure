@@ -6,6 +6,7 @@
 // 卡面复用 CardView，遗物图标用 MenuItemImage（缺失退回文字按钮）。
 // =============================================================================
 #include "ui/ShopView.h"
+#include "ui/UiTheme.h"
 
 #include <cmath>
 #include <string>
@@ -20,7 +21,7 @@ USING_NS_CC;
 namespace ccg {
 
 namespace {
-constexpr const char* kCjkFont = "Microsoft YaHei";
+constexpr const char* kCjkFont = ui_theme::kFont;
 // 商店卡牌比战斗手牌略大，方便看清卡面与价格。
 constexpr float kCardScale = 1.15f;
 constexpr float kCardGap = 40.0f;

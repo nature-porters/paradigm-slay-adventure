@@ -5,10 +5,11 @@
 // 卡面用 DrawNode 画色块占位：外框 + 费用圆 + 类型色条 + 名称 + 描述。
 // 换真素材时只需要调 SetFrameTexture / SetArtTexture，这里的分支已经留好。
 //
-// 中文显示：Windows 上没有中文 TTF 时用系统字体 "Microsoft YaHei"，
+// 中文显示：Windows 上没有中文 TTF 时用系统字体 ui_theme::kFont，
 // Label::createWithSystemFont 会走 GDI，不依赖 Resources/fonts。
 // =============================================================================
 #include "ui/CardView.h"
+#include "ui/UiTheme.h"
 
 #include <string>
 
@@ -21,8 +22,8 @@ namespace ccg {
 namespace {
 
 // 卡面统一用的系统字体。换成 Resources/fonts 里的 TTF 时只改这两行。
-constexpr const char* kCjkFont = "Microsoft YaHei";
-constexpr const char* kNumFont = "Microsoft YaHei";
+constexpr const char* kCjkFont = ui_theme::kFont;
+constexpr const char* kNumFont = ui_theme::kFont;
 
 }  // namespace
 

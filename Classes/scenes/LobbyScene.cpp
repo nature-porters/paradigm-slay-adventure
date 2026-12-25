@@ -1,5 +1,6 @@
 ﻿#include "scenes/LobbyScene.h"
 #include "scenes/SceneManager.h"
+#include "ui/UiTheme.h"
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
 
@@ -201,7 +202,7 @@ void RefreshCharacterCardVisual(
         // 2. 大厅标题
         auto title = Label::createWithSystemFont(
             "联 机 大 厅",
-            "Microsoft YaHei",
+            ui_theme::kFont,
             40
         );
 
@@ -221,7 +222,7 @@ void RefreshCharacterCardVisual(
 
         // 3. 房间信息
         room_label_ = Label::createWithSystemFont(
-            "尚未创建房间", "Microsoft YaHei", 22
+            "尚未创建房间", ui_theme::kFont, 22
         );
 
         room_label_->setColor(Color3B(230, 180, 80));
@@ -286,7 +287,7 @@ void RefreshCharacterCardVisual(
         createPlayerPanel(player2X, playerY);
 
         player1_label_ = Label::createWithSystemFont(
-            "Player 1: Empty", "Microsoft YaHei", 22
+            "Player 1: Empty", ui_theme::kFont, 22
         );
 
         player1_label_->setPosition(
@@ -300,7 +301,7 @@ void RefreshCharacterCardVisual(
         addChild(player1_label_);
 
         player2_label_ = Label::createWithSystemFont(
-            "Player 2: Empty", "Microsoft YaHei", 22
+            "Player 2: Empty", ui_theme::kFont, 22
         );
 
         player2_label_->setPosition(
@@ -315,7 +316,7 @@ void RefreshCharacterCardVisual(
 
         // 5. 状态提示
         status_label_ = Label::createWithSystemFont(
-            "Create or join a room", "Microsoft YaHei", 22
+            "Create or join a room", ui_theme::kFont, 22
         );
 
         status_label_->setColor(
@@ -370,13 +371,13 @@ void RefreshCharacterCardVisual(
         // 职业名称
         ironwall_name_ = Label::createWithSystemFont(
             "铁壁 · 防御",
-            "Microsoft YaHei",
+            ui_theme::kFont,
             22
         );
 
         poisonblade_name_ = Label::createWithSystemFont(
             "毒刃 · 中毒",
-            "Microsoft YaHei",
+            ui_theme::kFont,
             22
         );
 
@@ -429,7 +430,7 @@ void RefreshCharacterCardVisual(
         // 按钮文字
         ready_label_ = Label::createWithSystemFont(
             "准备",
-            "Microsoft YaHei",
+            ui_theme::kFont,
             22.0f / ready_item_->getScale()
         );
 
@@ -475,7 +476,7 @@ void RefreshCharacterCardVisual(
         // 联机模式切换按钮
         mode_label_ = Label::createWithSystemFont(
             "切换至 IP 直连模式",
-            "Microsoft YaHei",
+            ui_theme::kFont,
             22
         );
 
