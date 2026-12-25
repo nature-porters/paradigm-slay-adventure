@@ -1,5 +1,6 @@
 ﻿#include "network/CoopRunStateCodec.h"
 #include <vector>
+#include "scenes/CoopFlow.h"
 #include <algorithm>
 #include "network/BattleEventCodec.h"
 #include <chrono>
@@ -357,6 +358,8 @@ bool TestCoopNodes(CharacterDatabase& characters, CardManager& cards)
         const auto phase = event ? CoopRunPhase::kEvent :
             (id == 3 ? CoopRunPhase::kTreasure : CoopRunPhase::kRest);
         if (!host.SubmitSelectNode(id) || !synced(phase)) return false;
+        Check(CoopDestination(guest.room().phase, guest.coop_state(), guest.state()) ==
+              CoopScreen::Adventure, "UI shows pending noncombat node");
         const auto rev = host.coop_state().revision;
         Check(host.CanResolveNode() && !guest.CanResolveNode() &&
               !guest.SubmitResolveNode(rev, choice), "Only host can confirm a node");
@@ -407,8 +410,36 @@ bool TestCoopNodes(CharacterDatabase& characters, CardManager& cards)
 }
 } // namespace
 
+static CoopScreen ScreenOf(const RoomManager& room)
+{
+    return CoopDestination(room.room().phase, room.coop_state(), room.state());
+}
+
 int main()
 {
+    {
+        CoopRunState run;
+        run.active = true;
+        run.battle_epoch = 2;
+        run.phase = CoopRunPhase::kBattle;
+        GameState battle;
+        Check(CoopDestination(RoomPhase::kInBattle, run, battle) == CoopScreen::Wait,
+              "UI waits for new battle data");
+        run.phase = CoopRunPhase::kReward;
+        Check(CoopDestination(RoomPhase::kResult, run, battle) == CoopScreen::Wait,
+              "UI waits for final battle state");
+        Check(CoopDestination(RoomPhase::kClosed, run, battle) == CoopScreen::Disconnected,
+              "UI detects disconnect during rewards");
+        run.finished = true;
+        run.phase = CoopRunPhase::kFinished;
+        battle.result = BattleResult::kDefeat;
+        Check(CoopDestination(RoomPhase::kResult, run, battle) == CoopScreen::Result,
+              "UI shows defeat");
+        run.victory = true;
+        battle.result = BattleResult::kVictory;
+        Check(CoopDestination(RoomPhase::kClosed, run, battle) == CoopScreen::Result,
+              "Final victory survives peer closing");
+    }
     // 定位项目根目录，确保能够加载 Resources。
     namespace fs = std::filesystem;
 
@@ -1138,6 +1169,8 @@ int main()
             CoopRunPhase::kReward,
             "Opening victory enters reward phase"
         );
+        Check(ScreenOf(host) == CoopScreen::Adventure &&
+              ScreenOf(client) == CoopScreen::Adventure, "UI keeps room open for rewards");
 
         Check(
             !host.coop_state().finished,
@@ -1519,6 +1552,8 @@ int main()
     {
         const auto previous = host.coop_state();
         const int next_id = 2;  // chapter1: two slimes
+        Check(ScreenOf(host) == CoopScreen::Adventure &&
+              ScreenOf(client) == CoopScreen::Adventure, "UI shows shared map");
         Check(host.CanSelectNode() && !client.CanSelectNode(), "Host controls map");
         Check(!client.SubmitSelectNode(next_id), "Client cannot move the party");
         Check(!host.SubmitSelectNode(previous.map.current_node) &&
@@ -1548,6 +1583,8 @@ int main()
             std::cerr << client.LastError() << '\n';
             return 1;
         }
+        Check(ScreenOf(host) == CoopScreen::Battle &&
+              ScreenOf(client) == CoopScreen::Battle, "UI resumes battle on both peers");
         Check(host.coop_state().map.current_node == next_id &&
               host.coop_state().map.floor == previous.map.floor + 1 &&
               host.coop_state().revision == previous.revision + 1 &&

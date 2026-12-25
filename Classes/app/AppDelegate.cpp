@@ -1,6 +1,8 @@
 #include "AppDelegate.h"
 #include "ui/UiTheme.h"
 #include "scenes/SceneManager.h"
+#include "scenes/CoopAdventureScene.h"
+#include "scenes/CoopFlow.h"
 #include "audio/AudioManager.h"
 #include "scenes/MainMenuScene.h"
 #include "scenes/ModeSelectScene.h"
@@ -11,6 +13,7 @@
 #include "scenes/ShopScene.h"
 #include "scenes/ResultScene.h"
 #include "scenes/BattleScene.h"
+#include "scenes/PauseLayer.h"
 #include "scenes/LobbyScene.h"
 #include "scenes/JoinScene.h"
 
@@ -37,7 +40,7 @@ namespace {
     }
 
     // 显示游戏内联机断线弹窗。
-    void ShowCoopDisconnectDialog(Scene* scene)
+    void ShowCoopDisconnectDialog(Scene* scene, bool timeout)
     {
         if (scene == nullptr ||
             scene->getChildByTag(kDisconnectDialogTag) != nullptr) {
@@ -136,7 +139,7 @@ namespace {
 
         // 中文标题。
         auto* title = CreateDialogText(
-            "联机连接已断开",
+            timeout ? "战后同步超时" : "联机连接已断开",
             38.0f,
             Color4B(230, 198, 139, 255));
 
@@ -159,7 +162,7 @@ namespace {
 
         // 断线说明。
         auto* description = CreateDialogText(
-            "队友已离开或网络连接中断",
+            timeout ? "未收到完整的冒险结算数据" : "队友已离开或网络连接中断",
             25.0f,
             Color4B(220, 213, 198, 255));
 
@@ -411,7 +414,15 @@ bool AppDelegate::applicationDidFinishLaunching()
             });
 
             scene->addChild(battle);
+            ccg::PauseLayer::Attach(scene, battle, false);
             return scene;
+        }
+    );
+
+    sceneManager.Register(
+        ccg::SceneId::kCoopAdventure,
+        []() -> cocos2d::Scene* {
+            return ccg::CoopAdventureScene::create();
         }
     );
 
@@ -440,51 +451,32 @@ bool AppDelegate::applicationDidFinishLaunching()
 
                     manager.Tick();
 
-                    const auto result = manager.state().result;
-
-                    // 优先处理正常战斗结算
-                    if (result != ccg::BattleResult::kNone)
-                    {
-                        // Allow final combat animations to finish
-                        // while keeping network synchronization active.
+                    const auto& run = manager.coop_state();
+                    const auto destination = ccg::CoopDestination(
+                        manager.room().phase, run, manager.state());
+                    if (manager.state().result != ccg::BattleResult::kNone ||
+                        run.phase != ccg::CoopRunPhase::kBattle) {
                         result_elapsed += dt;
-
-                        if (result_elapsed < 1.2f) {
+                    }
+                    if (destination == ccg::CoopScreen::Adventure ||
+                        destination == ccg::CoopScreen::Result) {
+                        if (result_elapsed < 1.2f) return;
+                        scene->unschedule("coop_network_tick");
+                        if (destination == ccg::CoopScreen::Adventure) {
+                            ccg::SceneManager::Get().GoTo(ccg::SceneId::kCoopAdventure);
                             return;
                         }
-
-                        scene->unschedule("coop_network_tick");
-
-                        // 玩家确认结算后关闭房间，再进结算场景。
-                        // 关闭房间会清空状态，先记录本地玩家角色。
-                        const auto& coop_state = manager.state();
-                        const int local_player = manager.LocalPlayer();
-                        for (const auto& player : coop_state.players) {
-                            if (player.player_id == local_player) {
-                                ccg::ResultScene::SetCharacter(player.character);
-                                break;
-                            }
-                        }
+                        // ResultScene handles the final disconnect handshake.
+                        ccg::ResultScene::SetCharacter(
+                            run.players[manager.LocalPlayer()].character);
                         ccg::ResultScene::SetCoop(true);
-                        ccg::ResultScene::SetVictory(
-                            result == ccg::BattleResult::kVictory);
-
-                        // 客机收到最终战斗结果后才关闭连接。
-                        // 房主保留网络线程，确保最终消息能够送达。
-                        if (!manager.IsHost()) {
-                            manager.CloseRoom();
-                        }
-
-                        ccg::SceneManager::Get().GoTo(
-                            ccg::SceneId::kResult
-                        );
-
+                        ccg::ResultScene::SetVictory(run.victory);
+                        ccg::SceneManager::Get().GoTo(ccg::SceneId::kResult);
                         return;
                     }
 
-                    // 战斗尚未结束时，才判定为异常断线
-                    if (manager.room().phase ==
-                        ccg::RoomPhase::kClosed)
+                    if (destination == ccg::CoopScreen::Disconnected ||
+                        result_elapsed >= 10.0f)
                     {
                         // 停止网络轮询，防止重复弹窗。
                         scene->unschedule("coop_network_tick");
@@ -498,7 +490,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                         }
 
                         // 显示游戏内断线弹窗。
-                        ShowCoopDisconnectDialog(scene);
+                        ShowCoopDisconnectDialog(scene, destination != ccg::CoopScreen::Disconnected);
 
                         return;
                     }
@@ -520,6 +512,7 @@ bool AppDelegate::applicationDidFinishLaunching()
                 });
 
             scene->addChild(battle);
+            ccg::PauseLayer::Attach(scene, battle, true);
 
             return scene;
         }

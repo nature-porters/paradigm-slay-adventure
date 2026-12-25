@@ -256,7 +256,7 @@ namespace ccg {
 
         // 中文结算标题。
         auto* title = CreateText(
-            victory_ ? "联 机 胜 利" : "联 机 失 败",
+            victory_ ? "双 人 通 关" : "联 机 失 败",
             42.0f,
             result_color);
 
@@ -273,7 +273,7 @@ namespace ccg {
         addChild(line, 3);
 
         auto* description = CreateText(
-            victory_ ? "成功击败敌人" : "本次挑战结束",
+            victory_ ? "已击败最终首领" : "本次挑战结束",
             26.0f,
             light);
 

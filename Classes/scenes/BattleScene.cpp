@@ -564,14 +564,17 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
         hit ? enemy_hit_prev_ratio_[enemy.enemy_id] : -1.0f;
 
     // 敌人横向居中排布在屏幕右侧，与玩家立绘同一水平基线。
-    // 立绘较宽时允许轻微重叠（类似 StS）；当前遭遇最多 2 名敌人。
-    const float x = (count == 1)
-                        ? visible.width * 0.78f
-                        : visible.width * (0.56f + 0.28f * i / (count - 1));
+    const bool is_coop = data.players.size() > 1;
+    const bool pair_layout = is_coop && count == 2;
+    float x = visible.width * 0.78f;
+    if (pair_layout) {
+      // 队友最右侧在 0.42 * 1280 + 160。为双方立绘及受击晃动留空。
+      x = visible.width * (i == 0 ? 0.665f : 0.885f);
+    } else if (count > 1) {
+      x = visible.width * (0.56f + 0.28f * i / (count - 1));
+    }
 
     auto* unit = cocos2d::Node::create();
-    const bool is_coop = data.players.size() > 1;
-
     unit->setPosition(
         cocos2d::Vec2(
             x,
@@ -596,8 +599,16 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     }
     portrait->setAnchorPoint(cocos2d::Vec2(0.5f, 0.0f));
     const cocos2d::Size isize = portrait->getContentSize();
-    portrait->setScale(isize.height > 0.0f ? kPortraitHeight / isize.height
-                                           : 1.0f);
+    float portrait_scale = isize.height > 0.0f ? kPortraitHeight / isize.height : 1.0f;
+    float header_offset = 0.0f;
+    if (pair_layout && isize.width > 0.0f && isize.height > 0.0f) {
+      // 只缩放立绘，血条、名称和意图整体跟随头顶，保持字号。
+      const float slot_width = visible.width * 0.196f;
+      portrait_scale = std::min(portrait_scale,
+          slot_width / (unit->getScale() * isize.width));
+      header_offset = isize.height * portrait_scale - kPortraitHeight;
+    }
+    portrait->setScale(portrait_scale);
     unit->addChild(portrait);
     enemy_hits_.emplace_back(enemy.enemy_id, portrait);
     fprintf(stderr, "[BattleScene] enemy id=%d x=%.1f\n", enemy.enemy_id, x);
@@ -605,7 +616,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     // 血条：背景槽 + 按比例缩放的填充（复用玩家血条的底槽，填充用敌人蓝条）。
     if (auto* bar_bg = cocos2d::Sprite::create("images/battle/blood_bg.png")) {
       bar_bg->setAnchorPoint(cocos2d::Vec2(0.5f, 0.0f));  // 底部中心
-      bar_bg->setPosition(cocos2d::Vec2(0.0f, kEnemyBarBottom));
+      bar_bg->setPosition(cocos2d::Vec2(0.0f, kEnemyBarBottom + header_offset));
       unit->addChild(bar_bg);
 
       if (auto* bar_fill =
@@ -633,7 +644,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
       hp_text += "  护盾 " + std::to_string(enemy.block);
     }
     auto* hp_label = MakeLabel(hp_text, kSmallSize, kTextColor);
-    hp_label->setPosition(cocos2d::Vec2(0.0f, kEnemyNameY));
+    hp_label->setPosition(cocos2d::Vec2(0.0f, kEnemyNameY + header_offset));
     unit->addChild(hp_label);
 
     // 意图图标 + 数值文字，放在名字上方。
@@ -654,7 +665,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
       if (auto* icon = cocos2d::Sprite::create(intent_icon_path)) {
         icon->setScale(0.55f);
         icon->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-        icon->setPosition(cocos2d::Vec2(-46.0f, kEnemyIntentY));
+        icon->setPosition(cocos2d::Vec2(-46.0f, kEnemyIntentY + header_offset));
         unit->addChild(icon);
         intent_x = -46.0f + 26.0f;
       }
@@ -662,7 +673,7 @@ void BattleScene::RebuildEnemies(const BattleViewData& data) {
     auto* intent_label =
         MakeLabel(FormatIntent(enemy.intent), kSmallSize, kTextColor);
     intent_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    intent_label->setPosition(cocos2d::Vec2(intent_x, kEnemyIntentY));
+    intent_label->setPosition(cocos2d::Vec2(intent_x, kEnemyIntentY + header_offset));
     unit->addChild(intent_label);
 
     // 受击动画：立绘红色闪一下 + 左右晃动（和玩家 PlayHit 一致）。
