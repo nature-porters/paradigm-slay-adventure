@@ -418,6 +418,34 @@ static CoopScreen ScreenOf(const RoomManager& room)
 int main()
 {
     {
+        RoomManager host, guest;
+        std::string error;
+        Check(!guest.BeginDirectJoin("invalid", 1234, "Guest", &error) &&
+              !guest.IsConnecting() && !error.empty(), "Reject invalid IPv4");
+        if (!host.CreateRoom("Host", &error)) return 1;
+        const auto port = host.LocalPort();
+        Check(guest.BeginDirectJoin("127.0.0.1", port, "Guest", &error) &&
+              guest.IsConnecting(), "Direct join awaits Tick");
+        Check(!guest.BeginDirectJoin("127.0.0.1", port, "Guest", &error),
+              "Ignore duplicate direct join");
+        guest.CloseRoom();
+        host.CloseRoom();
+        guest.Tick();
+        Check(!guest.IsConnecting() && !guest.IsConnected() &&
+              guest.room().phase == RoomPhase::kClosed, "Cancel pending join");
+        const bool started = guest.BeginDirectJoin("127.0.0.1", port, "Guest", &error);
+        Check((!started && !error.empty()) ||
+              (started && WaitUntil(host, guest, [&] {
+                  return !guest.IsConnecting() && !guest.LastError().empty();
+              })), "Closed port reports failure");
+        Check(host.CreateRoom("Host", &error) &&
+              guest.BeginDirectJoin("127.0.0.1", host.LocalPort(), "Guest", &error) &&
+              WaitUntil(host, guest, [&] {
+                  return !guest.IsConnecting() && guest.LastError().empty() &&
+                         host.room().players.size() == 2 && SameRoom(host, guest);
+              }), "Retry after failure and receive room state");
+    }
+    {
         CoopRunState run;
         run.active = true;
         run.battle_epoch = 2;

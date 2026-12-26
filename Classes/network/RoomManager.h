@@ -56,6 +56,10 @@ namespace ccg
         );
 
 
+        bool BeginDirectJoin(const std::string& ip, uint16_t port,
+                             const std::string& nickname, std::string* error);
+        bool IsConnecting() const { return !pending_nickname_.empty(); }
+
         // ---- 局域网自动发现接口 ----
 
         bool CreateLanRoom(
@@ -351,6 +355,8 @@ namespace ccg
 
         // ---- 网络与房间数据 ----
 
+        void SendJoinRequest(const std::string& nickname);
+        std::string pending_nickname_;
         NetworkManager network_;
 
         // 局域网房间发现与搜索。

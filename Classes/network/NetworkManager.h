@@ -28,6 +28,11 @@ namespace ccg
     bool Join(const std::string &ip, uint16_t port,
               std::string *error);
 
+    // UI 线程发起连接，之后每帧检查一次。Close 可取消。
+    enum class JoinState { Pending, Ready, Failed };
+    bool BeginJoin(const std::string &ip, uint16_t port, std::string *error);
+    JoinState PollJoin(std::string *error);
+
     // 关闭连接并释放网络资源
     void Close();
 
@@ -54,6 +59,7 @@ namespace ccg
     uint16_t local_port() const;
 
   private:
+    bool StartClient(std::string *error);
     class Impl;
     std::unique_ptr<Impl> impl_;
 
