@@ -1,4 +1,4 @@
-﻿
+
 #include "ui/CoopBattleView.h"
 #include "ui/UiTheme.h"
 
@@ -27,7 +27,7 @@ namespace ccg {
             float size,
             const Color4B& color)
         {
-            auto* label = ui_theme::CreateLabel(
+            auto* label = ui_theme::CreateBattleLabel(
                 text, ui_theme::kFont, size);
 
             label->setTextColor(color);

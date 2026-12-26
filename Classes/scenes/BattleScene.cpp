@@ -50,7 +50,7 @@ constexpr float kEnemyIntentY = 486.0f;    // 意图图标 + 数值
 
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
-  auto* label = ui_theme::CreateLabel(
+  auto* label = ui_theme::CreateBattleLabel(
       text, ui_theme::kFont, size);
   label->setColor(color);
   return label;

@@ -90,7 +90,7 @@ private:
         const auto origin = director->getVisibleOrigin();
         setPosition(origin);
         auto text = [](const char* s, float font) {
-            auto* label = ui_theme::CreateLabel(s, ui_theme::kFont, font);
+            auto* label = ui_theme::CreateBattleLabel(s, ui_theme::kFont, font);
             label->setTextColor(Color4B(245, 215, 159, 255));
             return label;
         };

@@ -6,7 +6,7 @@
 // 换真素材时只需要调 SetFrameTexture / SetArtTexture，这里的分支已经留好。
 //
 // 中文显示：Windows 上没有中文 TTF 时用系统字体 ui_theme::kFont，
-// ui_theme::CreateLabel 会走 GDI，不依赖 Resources/fonts。
+// ui_theme::CreateBattleLabel 会走 GDI，不依赖 Resources/fonts。
 // =============================================================================
 #include "ui/CardView.h"
 #include "ui/UiTheme.h"
@@ -265,14 +265,14 @@ void CardView::Rebuild() {
   content_->addChild(bg_, 1);
 
   // 5. 费用数字
-  cost_label_ = ui_theme::CreateLabel(std::to_string(cost_), kNumFont, 22);
+  cost_label_ = ui_theme::CreateBattleLabel(std::to_string(cost_), kNumFont, 22);
   cost_label_->setPosition(cost_center);
   cost_label_->setTextColor(playable_ ? Color4B::WHITE
                                       : Color4B(160, 160, 160, 255));
   content_->addChild(cost_label_, 2);
 
   // 6. 名称（费用圆右侧）
-  name_label_ = ui_theme::CreateLabel(name_, kCjkFont, 18);
+  name_label_ = ui_theme::CreateBattleLabel(name_, kCjkFont, 18);
   name_label_->setAnchorPoint(Vec2(0.0f, 0.5f));
   name_label_->setPosition(Vec2(-w / 2 + 36.0f, h / 2 - 19.0f));
   name_label_->setTextColor(playable_ ? Color4B::WHITE
@@ -284,7 +284,7 @@ void CardView::Rebuild() {
   content_->addChild(name_label_, 2);
 
   // 7. 描述（自动换行）
-  desc_label_ = ui_theme::CreateLabel(
+  desc_label_ = ui_theme::CreateBattleLabel(
       desc_, kCjkFont, 14, Size(w - 14.0f, h * 0.5f),
       TextHAlignment::CENTER, TextVAlignment::TOP);
   desc_label_->setPosition(Vec2(0, -14.0f));
@@ -293,14 +293,14 @@ void CardView::Rebuild() {
   content_->addChild(desc_label_, 2);
 
   // 8. 左下角类型、右下角"消耗"
-  type_label_ = ui_theme::CreateLabel(TypeName(), kCjkFont, 12);
+  type_label_ = ui_theme::CreateBattleLabel(TypeName(), kCjkFont, 12);
   type_label_->setAnchorPoint(Vec2(0.0f, 0.5f));
   type_label_->setPosition(Vec2(-w / 2 + 7.0f, -h / 2 + 12.0f));
   type_label_->setTextColor(Color4B(150, 150, 160, 255));
   content_->addChild(type_label_, 2);
 
   if (exhaust_) {
-    tag_label_ = ui_theme::CreateLabel("消耗", kCjkFont, 12);
+    tag_label_ = ui_theme::CreateBattleLabel("消耗", kCjkFont, 12);
     tag_label_->setAnchorPoint(Vec2(1.0f, 0.5f));
     tag_label_->setPosition(Vec2(w / 2 - 7.0f, -h / 2 + 12.0f));
     tag_label_->setTextColor(Color4B(220, 160, 90, 255));
