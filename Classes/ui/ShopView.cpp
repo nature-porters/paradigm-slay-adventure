@@ -151,7 +151,8 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
   // 遗物：使用遗物卡牌素材图，点击购买；价格放在货架下方价签木板。
   if (has_relic) {
     const float relic_x = relic_center;
-    const float relic_card_w = CardView::kWidth * kCardScale;
+    // 遗物卡牌比普通商品卡略大一点，仍保持在货架格内。
+    const float relic_card_h = 240.0f;
     auto* rnode = Node::create();
     rnode->setPosition(Vec2(relic_x, kRowY));
     root_->addChild(rnode);
@@ -167,8 +168,8 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     });
     if (item != nullptr) {
       const Size isize = item->getContentSize();
-      if (isize.width > 0.0f) {
-        item->setScale(relic_card_w / isize.width);
+      if (isize.height > 0.0f) {
+        item->setScale(relic_card_h / isize.height);
       }
     } else {
       auto* lbl = Label::createWithSystemFont("遗物", kCjkFont, 22);
