@@ -769,7 +769,16 @@ namespace ccg {
         const float card_h = 160.0f;
         const float gap = 18.0f;
         const int cols = 4;
-        const int count = static_cast<int>(state.deck.size());
+
+        // 背包只展示当前拥有的卡牌种类，每种卡牌显示一张素材图。
+        std::vector<std::string> unique_cards;
+        for (const auto& card_id : state.deck) {
+            if (std::find(unique_cards.begin(), unique_cards.end(), card_id) ==
+                unique_cards.end()) {
+                unique_cards.push_back(card_id);
+            }
+        }
+        const int count = static_cast<int>(unique_cards.size());
         const int rows = std::max(1, (count + cols - 1) / cols);
         const float content_h = std::max(
             cards_h, 60.0f + rows * card_h + (rows - 1) * gap);
@@ -793,7 +802,7 @@ namespace ccg {
                 const float x = start_x + col * (card_w + gap);
                 const float y = content_h - 30.0f - row * (card_h + gap)
                                 - card_h * 0.5f;
-                const std::string& def_id = state.deck[i];
+                const std::string& def_id = unique_cards[i];
                 auto* card = cocos2d::Sprite::create(
                     "cards/art/" + def_id + ".png");
                 if (card != nullptr) {
