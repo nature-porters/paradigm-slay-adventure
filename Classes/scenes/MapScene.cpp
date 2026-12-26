@@ -3,6 +3,7 @@
 #include "scenes/SceneManager.h"
 #include "app/GameContext.h"
 #include "audio/AudioManager.h"
+#include "ui/CocosGUI.h"
 #include "ui/MapView.h"
 #include "ui/RelicView.h"
 
@@ -76,8 +77,27 @@ namespace ccg {
             cocos2d::Color4B(70, 70, 70, 220),
             status_panel_w, status_panel_h);
         status_panel->setPosition(status_panel_x, status_panel_y);
-        addChild(status_panel, 1);
+        addChild(status_panel, 2);
         status_panel_ = status_panel;
+
+        // 侧栏打开且触摸落在侧栏范围内时拦截，避免点穿到背包按钮或地图节点；
+        // 侧栏收起时不能吞掉整屏触摸，否则下方按钮会全部失效。
+        auto* panel_swallow = cocos2d::EventListenerTouchOneByOne::create();
+        panel_swallow->setSwallowTouches(true);
+        panel_swallow->onTouchBegan =
+            [this](cocos2d::Touch* touch, cocos2d::Event*) {
+                if (!status_panel_open_ || status_panel_ == nullptr) {
+                    return false;
+                }
+                const cocos2d::Vec2 p =
+                    status_panel_->convertTouchToNodeSpace(touch);
+                const cocos2d::Size panel_size =
+                    status_panel_->getContentSize();
+                return p.x >= 0.0f && p.x <= panel_size.width &&
+                       p.y >= 0.0f && p.y <= panel_size.height;
+            };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            panel_swallow, status_panel);
 
         // 细金边，和整体暗黑奇幻风格统一。
         auto* right_edge = cocos2d::LayerColor::create(
@@ -156,6 +176,24 @@ namespace ccg {
             };
 
         addChild(map_view_);
+
+        // 背包按钮：位于角色状态按钮下方，层级低于状态侧栏。
+        auto* bag_item = cocos2d::MenuItemImage::create(
+            "maps/btn_bag.png",
+            "maps/btn_bag.png",
+            [this](cocos2d::Ref*) {
+                ShowBag();
+            }
+        );
+        if (bag_item != nullptr) {
+            bag_item->setScale(0.7f);
+        }
+        auto* bag_menu = cocos2d::Menu::create(bag_item, nullptr);
+        bag_menu->setPosition(
+            origin.x + 130.0f,
+            origin.y + 570.0f
+        );
+        addChild(bag_menu, 1);
 
         // 返回按钮：使用地图专用图片按钮。
         auto* backItem = cocos2d::MenuItemImage::create(
@@ -585,6 +623,230 @@ namespace ccg {
             overlay_->removeFromParent();
             overlay_ = nullptr;
         }
+    }
+
+    void MapScene::ShowBag()
+    {
+        CloseBag();
+
+        auto* director = cocos2d::Director::getInstance();
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        // 全屏灰色蒙版。
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(70, 70, 70, 230), size.width, size.height);
+        overlay->setPosition(origin);
+        addChild(overlay, 50);
+        bag_overlay_ = overlay;
+
+        auto* title = cocos2d::Label::createWithSystemFont(
+            "背包", ui_theme::kFont, 34);
+        title->setColor(cocos2d::Color3B(230, 180, 80));
+        title->setPosition(
+            origin.x + size.width * 0.5f,
+            origin.y + size.height - 45.0f);
+        overlay->addChild(title, 2);
+
+        auto* close_label = cocos2d::Label::createWithSystemFont(
+            "关闭", ui_theme::kFont, 22);
+        close_label->setColor(cocos2d::Color3B(235, 235, 245));
+        auto* close_item = cocos2d::MenuItemLabel::create(
+            close_label, [this](cocos2d::Ref*) { CloseBag(); });
+        auto* close_menu = cocos2d::Menu::create(close_item, nullptr);
+        close_menu->setPosition(
+            origin.x + size.width - 80.0f,
+            origin.y + size.height - 45.0f);
+        overlay->addChild(close_menu, 2);
+
+        auto* relic_header = cocos2d::Label::createWithSystemFont(
+            "遗物", ui_theme::kFont, 28);
+        relic_header->setColor(cocos2d::Color3B(230, 180, 80));
+        relic_header->setPosition(
+            origin.x + 340.0f,
+            origin.y + size.height - 95.0f);
+        overlay->addChild(relic_header, 2);
+
+        auto* card_header = cocos2d::Label::createWithSystemFont(
+            "已解锁卡牌", ui_theme::kFont, 28);
+        card_header->setColor(cocos2d::Color3B(230, 180, 80));
+        card_header->setPosition(
+            origin.x + 960.0f,
+            origin.y + size.height - 95.0f);
+        overlay->addChild(card_header, 2);
+
+        auto* divider = cocos2d::LayerColor::create(
+            cocos2d::Color4B(211, 174, 107, 180),
+            2.0f, size.height - 180.0f);
+        divider->setPosition(
+            origin.x + size.width * 0.5f, origin.y + 80.0f);
+        overlay->addChild(divider, 1);
+
+        const auto& state = GameContext::Get().run().run();
+
+        // 左栏：当前遗物。
+        const float relic_left = origin.x + 80.0f;
+        const float relic_right = origin.x + size.width * 0.5f - 40.0f;
+        const float relic_cell_w = (relic_right - relic_left) / 3.0f;
+        const float relic_icon_size = 96.0f;
+        const float relic_start_y = origin.y + size.height - 160.0f;
+        const float relic_row_gap = 140.0f;
+
+        if (state.relics.empty()) {
+            auto* empty = cocos2d::Label::createWithSystemFont(
+                "暂无遗物", ui_theme::kFont, 20);
+            empty->setPosition(origin.x + 340.0f, origin.y + 300.0f);
+            overlay->addChild(empty, 2);
+        }
+
+        for (size_t i = 0; i < state.relics.size(); ++i) {
+            const int row = static_cast<int>(i) / 3;
+            const int col = static_cast<int>(i) % 3;
+            const float x = relic_left + relic_cell_w * (col + 0.5f);
+            const float y = relic_start_y - row * relic_row_gap;
+
+            const std::string& relic_id = state.relics[i];
+            const RelicDef* def = GameContext::Get().relics().Get(relic_id);
+            const std::string name =
+                (def != nullptr) ? def->name : relic_id;
+            const std::string icon_path =
+                "images/icons/icon_relic_" + relic_id + ".png";
+
+            auto* icon = cocos2d::MenuItemImage::create(
+                icon_path, icon_path,
+                [this, i](cocos2d::Ref*) {
+                    for (size_t j = 0;
+                         j < bag_relic_status_labels_.size(); ++j) {
+                        if (bag_relic_status_labels_[j] != nullptr) {
+                            bag_relic_status_labels_[j]->setString(
+                                j == i ? "已装备" : "");
+                        }
+                    }
+                });
+            if (icon != nullptr) {
+                const auto icon_size = icon->getContentSize();
+                if (icon_size.width > 0.0f) {
+                    icon->setScale(relic_icon_size / icon_size.width);
+                }
+                icon->setPosition(cocos2d::Vec2(x, y));
+            }
+            auto* menu = cocos2d::Menu::create(icon, nullptr);
+            menu->setPosition(cocos2d::Vec2::ZERO);
+            overlay->addChild(menu, 2);
+
+            auto* name_label = cocos2d::Label::createWithSystemFont(
+                name, ui_theme::kFont, 18);
+            name_label->setColor(cocos2d::Color3B(235, 235, 245));
+            name_label->setPosition(cocos2d::Vec2(x, y - 82.0f));
+            overlay->addChild(name_label, 2);
+
+            auto* status_label = cocos2d::Label::createWithSystemFont(
+                "", ui_theme::kFont, 16);
+            status_label->setColor(cocos2d::Color3B(230, 180, 80));
+            status_label->setPosition(cocos2d::Vec2(x, y - 60.0f));
+            overlay->addChild(status_label, 2);
+            bag_relic_status_labels_.push_back(status_label);
+        }
+
+        // 右栏：已解锁卡牌，支持滚动。
+        const float cards_x = origin.x + size.width * 0.5f + 30.0f;
+        const float cards_y = origin.y + 80.0f;
+        const float cards_w = size.width * 0.5f - 60.0f;
+        const float cards_h = size.height - 190.0f;
+
+        auto* scroll = cocos2d::ui::ScrollView::create();
+        scroll->setContentSize(cocos2d::Size(cards_w, cards_h));
+        scroll->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+        scroll->setPosition(cocos2d::Vec2(cards_x, cards_y));
+        scroll->setDirection(cocos2d::ui::ScrollView::Direction::VERTICAL);
+        scroll->setBounceEnabled(true);
+        scroll->setScrollBarEnabled(true);
+        scroll->setScrollBarAutoHideEnabled(false);
+        overlay->addChild(scroll, 1);
+
+        const float card_w = 120.0f;
+        const float card_h = 160.0f;
+        const float gap = 18.0f;
+        const int cols = 4;
+        const int count = static_cast<int>(state.deck.size());
+        const int rows = std::max(1, (count + cols - 1) / cols);
+        const float content_h = std::max(
+            cards_h, 60.0f + rows * card_h + (rows - 1) * gap);
+        scroll->setInnerContainerSize(cocos2d::Size(cards_w, content_h));
+        auto* inner = scroll->getInnerContainer();
+
+        if (count == 0) {
+            auto* empty = cocos2d::Label::createWithSystemFont(
+                "暂无卡牌", ui_theme::kFont, 20);
+            empty->setPosition(cocos2d::Vec2(
+                cards_w * 0.5f, cards_h * 0.5f));
+            inner->addChild(empty);
+        } else {
+            const float row_width =
+                cols * card_w + (cols - 1) * gap;
+            const float start_x =
+                (cards_w - row_width) * 0.5f + card_w * 0.5f;
+            for (int i = 0; i < count; ++i) {
+                const int row = i / cols;
+                const int col = i % cols;
+                const float x = start_x + col * (card_w + gap);
+                const float y = content_h - 30.0f - row * (card_h + gap)
+                                - card_h * 0.5f;
+                const std::string& def_id = state.deck[i];
+                auto* card = cocos2d::Sprite::create(
+                    "cards/art/" + def_id + ".png");
+                if (card != nullptr) {
+                    const auto card_size = card->getContentSize();
+                    if (card_size.width > 0.0f) {
+                        card->setScale(card_w / card_size.width);
+                    }
+                    card->setPosition(cocos2d::Vec2(x, y));
+                    inner->addChild(card);
+                } else {
+                    auto* placeholder = cocos2d::LayerColor::create(
+                        cocos2d::Color4B(60, 60, 60, 255),
+                        card_w, card_h);
+                    placeholder->setPosition(cocos2d::Vec2(x, y));
+                    inner->addChild(placeholder);
+                }
+            }
+        }
+
+        // 鼠标滚轮滚动卡牌栏。
+        auto* wheel_listener = cocos2d::EventListenerMouse::create();
+        wheel_listener->onMouseScroll = [scroll](cocos2d::Event* event) {
+            auto* mouse_event = static_cast<cocos2d::EventMouse*>(event);
+            auto* inner_container = scroll->getInnerContainer();
+            const float min_y = scroll->getContentSize().height -
+                                inner_container->getContentSize().height;
+            if (min_y >= 0.0f) {
+                return;
+            }
+            float y = inner_container->getPositionY() +
+                      mouse_event->getScrollY() * 40.0f;
+            y = std::max(min_y, std::min(0.0f, y));
+            inner_container->setPositionY(y);
+        };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            wheel_listener, scroll);
+
+        // 拦截下层地图和按钮点击。
+        auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+        swallow->setSwallowTouches(true);
+        swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            swallow, overlay);
+    }
+
+    void MapScene::CloseBag()
+    {
+        if (bag_overlay_ != nullptr) {
+            bag_overlay_->removeFromParent();
+            bag_overlay_ = nullptr;
+        }
+        bag_relic_status_labels_.clear();
     }
 
     void MapScene::OnBack()

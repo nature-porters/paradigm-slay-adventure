@@ -51,11 +51,17 @@ namespace ccg {
             const std::vector<std::pair<std::string, std::function<void()>>>& choices);
         void CloseOverlay();
 
+        // 背包：展示当前遗物和已解锁卡牌，点击遗物显示“已装备”。
+        void ShowBag();
+        void CloseBag();
+
         MapView* map_view_ = nullptr;
         cocos2d::Label* status_label_ = nullptr;
         cocos2d::Node* status_panel_ = nullptr;
         bool status_panel_open_ = false;
         cocos2d::Node* overlay_ = nullptr;  // 非战斗节点弹层
+        cocos2d::Node* bag_overlay_ = nullptr;
+        std::vector<cocos2d::Label*> bag_relic_status_labels_;
     };
 
 } // namespace ccg
