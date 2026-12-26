@@ -201,7 +201,8 @@ namespace ccg {
             view.id = node.id;
             view.row = node.row;
             view.type = node.type;
-            view.visited = node.visited;
+            // 起始节点本身就是走过的节点：离开后要和其它已访问节点一样置灰。
+            view.visited = node.visited || node.id == map.start_node();
 
             graph.nodes.push_back(view);
 

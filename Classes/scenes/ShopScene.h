@@ -30,6 +30,7 @@ class ShopScene : public cocos2d::Scene {
   void OnBuyRelic();
   void OnLeave();
   void Refresh();
+  void ShowGoldReminder();
 
   ShopView* view_ = nullptr;
   ShopStock stock_;

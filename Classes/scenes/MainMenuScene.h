@@ -15,6 +15,7 @@ namespace ccg {
         void OnContinue();
         void OnSettings();
         void OnQuit();
+        void ShowRestartReminder();
     };
 
 } // namespace ccg
