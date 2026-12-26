@@ -689,9 +689,9 @@ namespace ccg {
         const float relic_left = origin.x + 80.0f;
         const float relic_right = origin.x + size.width * 0.5f - 40.0f;
         const float relic_cell_w = (relic_right - relic_left) / 3.0f;
-        const float relic_icon_size = 96.0f;
-        const float relic_start_y = origin.y + size.height - 160.0f;
-        const float relic_row_gap = 140.0f;
+        const float relic_card_width = 140.0f;
+        const float relic_start_y = origin.y + size.height - 205.0f;
+        const float relic_row_gap = 230.0f;
 
         if (state.relics.empty()) {
             auto* empty = cocos2d::Label::createWithSystemFont(
@@ -707,14 +707,11 @@ namespace ccg {
             const float y = relic_start_y - row * relic_row_gap;
 
             const std::string& relic_id = state.relics[i];
-            const RelicDef* def = GameContext::Get().relics().Get(relic_id);
-            const std::string name =
-                (def != nullptr) ? def->name : relic_id;
-            const std::string icon_path =
-                "images/icons/icon_relic_" + relic_id + ".png";
+            const std::string card_path =
+                "cards/art/relic_" + relic_id + ".png";
 
-            auto* icon = cocos2d::MenuItemImage::create(
-                icon_path, icon_path,
+            auto* card_item = cocos2d::MenuItemImage::create(
+                card_path, card_path,
                 [this, i](cocos2d::Ref*) {
                     for (size_t j = 0;
                          j < bag_relic_status_labels_.size(); ++j) {
@@ -724,27 +721,21 @@ namespace ccg {
                         }
                     }
                 });
-            if (icon != nullptr) {
-                const auto icon_size = icon->getContentSize();
-                if (icon_size.width > 0.0f) {
-                    icon->setScale(relic_icon_size / icon_size.width);
+            if (card_item != nullptr) {
+                const auto card_size = card_item->getContentSize();
+                if (card_size.width > 0.0f) {
+                    card_item->setScale(relic_card_width / card_size.width);
                 }
-                icon->setPosition(cocos2d::Vec2(x, y));
+                card_item->setPosition(cocos2d::Vec2(x, y));
             }
-            auto* menu = cocos2d::Menu::create(icon, nullptr);
+            auto* menu = cocos2d::Menu::create(card_item, nullptr);
             menu->setPosition(cocos2d::Vec2::ZERO);
             overlay->addChild(menu, 2);
-
-            auto* name_label = cocos2d::Label::createWithSystemFont(
-                name, ui_theme::kFont, 18);
-            name_label->setColor(cocos2d::Color3B(235, 235, 245));
-            name_label->setPosition(cocos2d::Vec2(x, y - 82.0f));
-            overlay->addChild(name_label, 2);
 
             auto* status_label = cocos2d::Label::createWithSystemFont(
                 "", ui_theme::kFont, 16);
             status_label->setColor(cocos2d::Color3B(230, 180, 80));
-            status_label->setPosition(cocos2d::Vec2(x, y - 60.0f));
+            status_label->setPosition(cocos2d::Vec2(x, y - 111.0f));
             overlay->addChild(status_label, 2);
             bag_relic_status_labels_.push_back(status_label);
         }

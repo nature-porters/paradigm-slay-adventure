@@ -31,7 +31,6 @@ constexpr float kLeaveY = -245.0f;
 
 // 金币颜色：偏金黄，与描述文字区分。
 const Color4B kGoldColor(255, 210, 90, 255);
-const Color4B kNameColor(231, 213, 173, 255);
 }  // namespace
 
 ShopView* ShopView::create() {
@@ -149,26 +148,27 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
     add_price(node, cards[i].price, kPriceY);
   }
 
-  // 遗物：图标可点，下方标名称与价格。
+  // 遗物：使用遗物卡牌素材图，点击购买；价格放在货架下方价签木板。
   if (has_relic) {
     const float relic_x = relic_center;
+    const float relic_card_w = CardView::kWidth * kCardScale;
     auto* rnode = Node::create();
     rnode->setPosition(Vec2(relic_x, kRowY));
     root_->addChild(rnode);
 
-    const std::string icon_path =
-        "images/icons/icon_relic_" + relic->id + ".png";
+    const std::string card_path =
+        "cards/art/relic_" + relic->id + ".png";
 
     auto* menu = Menu::create();
     menu->setPosition(Vec2::ZERO);
 
-    MenuItem* item = MenuItemImage::create(icon_path, icon_path, [this](Ref*) {
+    MenuItem* item = MenuItemImage::create(card_path, card_path, [this](Ref*) {
       if (on_buy_relic) on_buy_relic();
     });
     if (item != nullptr) {
       const Size isize = item->getContentSize();
       if (isize.width > 0.0f) {
-        item->setScale(128.0f / isize.width);
+        item->setScale(relic_card_w / isize.width);
       }
     } else {
       auto* lbl = Label::createWithSystemFont("遗物", kCjkFont, 22);
@@ -176,35 +176,20 @@ void ShopView::Show(int gold, const std::vector<ShopCardEntry>& cards,
         if (on_buy_relic) on_buy_relic();
       });
     }
-    item->setPosition(Vec2(0.0f, 40.0f));
+    item->setPosition(Vec2(0.0f, 0.0f));
     menu->addChild(item);
     rnode->addChild(menu);
 
-    // 遗物图标悬停放大：命中区按缩放后的实际尺寸算。
+    // 遗物卡牌悬停放大：命中区按缩放后的实际尺寸算。
     const Size item_size = item->getContentSize();
     const float item_scale = item->getScale();
     HoverItem hover;
     hover.node = item;
-    hover.center = Vec2(relic_x, kRowY + 40.0f);
+    hover.center = Vec2(relic_x, kRowY);
     hover.base_scale = item_scale;
     hover.half_w = item_size.width * item_scale * 0.5f;
     hover.half_h = item_size.height * item_scale * 0.5f;
     hover_items_.push_back(hover);
-
-    auto* name = Label::createWithSystemFont(relic->name, kCjkFont, 22);
-    name->setTextColor(kNameColor);
-    name->setPosition(Vec2(0.0f, -48.0f));
-    rnode->addChild(name);
-
-    // 遗物效果注释。
-    if (!relic->text.empty()) {
-      auto* desc = Label::createWithSystemFont(relic->text, kCjkFont, 18);
-      desc->setTextColor(Color4B(210, 215, 230, 255));
-      desc->setWidth(200.0f);
-      desc->setAlignment(TextHAlignment::CENTER);
-      desc->setPosition(Vec2(0.0f, -80.0f));
-      rnode->addChild(desc);
-    }
 
     add_price(rnode, relic->price, kPriceY);
   }
