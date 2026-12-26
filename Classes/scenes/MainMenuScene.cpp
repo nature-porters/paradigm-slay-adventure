@@ -37,7 +37,7 @@ cocos2d::MenuItemImage* MakeImageButton(const std::string& path,
                                         const cocos2d::ccMenuCallback& callback) {
   auto* item = cocos2d::MenuItemImage::create(path, path, callback);
   if (item != nullptr) {
-    item->setScale(0.34f);
+    item->setScale(0.5f);
   }
   return item;
 }
@@ -162,10 +162,10 @@ class VolumeSlider : public cocos2d::Node {
 
         // 游戏 logo。
         if (auto* logo = cocos2d::Sprite::create("images/common/logo.png")) {
-            logo->setScale(0.42f);
+            logo->setScale(0.55f);
             logo->setPosition(
                 centerX,
-                origin.y + size.height * 0.76f
+                origin.y + size.height * 0.78f
             );
             addChild(logo, 1);
         }
@@ -195,11 +195,11 @@ class VolumeSlider : public cocos2d::Node {
             newItem, continueItem, settingsItem, quitItem, nullptr
         );
 
-        menu->alignItemsVerticallyWithPadding(6.0f);
+        menu->alignItemsVerticallyWithPadding(12.0f);
 
         menu->setPosition(
             centerX,
-            origin.y + size.height * 0.30f
+            origin.y + size.height * 0.293f
         );
 
         addChild(menu, 2);
