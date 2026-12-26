@@ -67,7 +67,7 @@ namespace ccg {
 
         // 角色状态侧边蒙版：初始收起，点击按钮后从左侧滑出。
         const float status_panel_w = 300.0f;
-        const float status_panel_h = 480.0f;
+        const float status_panel_h = 660.0f;
         const float status_panel_x = origin.x - status_panel_w;
         const float status_panel_y =
             origin.y + size.height - status_panel_h - 10.0f;
@@ -88,19 +88,23 @@ namespace ccg {
             cocos2d::Color4B(211, 174, 107, 255), status_panel_w, 2.0f);
         top_edge->setPosition(0.0f, status_panel_h - 2.0f);
         status_panel->addChild(top_edge);
+        auto* bottom_edge = cocos2d::LayerColor::create(
+            cocos2d::Color4B(211, 174, 107, 255), status_panel_w, 2.0f);
+        bottom_edge->setPosition(0.0f, 0.0f);
+        status_panel->addChild(bottom_edge);
 
-        // 角色立绘位于蒙版中上部，文字信息在下方。
+        // 角色立绘：裁剪后的完整立绘，宽度与角色状态按钮一致。
+        // 顶部放在按钮下方，避免头部和按钮重叠。
         const auto& run_state = GameContext::Get().run().run();
         if (auto* portrait = cocos2d::Sprite::create(
-                "characters/portrait_" + run_state.character + ".png")) {
+                "characters/portrait_" + run_state.character + "_status.png")) {
             const auto portrait_size = portrait->getContentSize();
-            if (portrait_size.width > 0.0f && portrait_size.height > 0.0f) {
-                portrait->setScale(std::min(
-                    200.0f / portrait_size.width,
-                    200.0f / portrait_size.height));
+            if (portrait_size.width > 0.0f) {
+                portrait->setScale(216.0f / portrait_size.width);
             }
+            portrait->setAnchorPoint(cocos2d::Vec2(0.5f, 1.0f));
             portrait->setPosition(
-                cocos2d::Vec2(status_panel_w * 0.5f, 320.0f));
+                cocos2d::Vec2(status_panel_w * 0.5f, 571.5f));
             status_panel->addChild(portrait);
         }
 
@@ -111,7 +115,7 @@ namespace ccg {
         status_label_->setAlignment(cocos2d::TextHAlignment::CENTER);
         status_label_->setColor(cocos2d::Color3B(235, 235, 245));
         status_label_->setPosition(
-            cocos2d::Vec2(status_panel_w * 0.5f, 200.0f));
+            cocos2d::Vec2(status_panel_w * 0.5f, 220.0f));
         status_panel->addChild(status_label_);
 
         // “角色状态”按钮：保持在蒙版之上，点击滑出/收起。
@@ -375,12 +379,6 @@ namespace ccg {
                 origin.y + size.height * 0.5f);
             overlay->addChild(bg, -2);
         }
-
-        // 背景压暗，保证标题和按钮清晰。
-        auto* dim = cocos2d::LayerColor::create(
-            cocos2d::Color4B(0, 0, 0, 80), size.width, size.height);
-        dim->setPosition(origin);
-        overlay->addChild(dim, -1);
 
         if (auto* title = cocos2d::Sprite::create(
                 "images/rest/title_rest.png")) {

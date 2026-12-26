@@ -38,7 +38,7 @@ constexpr float kPortraitHeight = 410.0f;    // 约 512×0.8
 constexpr float kPortraitBaseline = 150.0f;  // 立绘底部 y 坐标
 
 // 手牌区水平范围：左侧留出牌堆按钮空间，右侧给结束回合按钮留出距离。
-constexpr float kHandLeft = 60.0f;
+constexpr float kHandLeft = 180.0f;
 constexpr float kHandRight = 1040.0f;
 constexpr float kHandCenterX = (kHandLeft + kHandRight) * 0.5f;
 
