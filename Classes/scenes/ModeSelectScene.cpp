@@ -70,11 +70,17 @@ cocos2d::MenuItemImage* MakeImageButton(
             "images/menu/btn_single.png",
             [this](cocos2d::Ref*) { OnSingle(); }
         );
+        if (singleItem != nullptr) {
+            singleItem->setScale(0.5f);
+        }
 
         auto* coopItem = MakeImageButton(
             "images/menu/btn_coop.png",
             [this](cocos2d::Ref*) { OnCoop(); }
         );
+        if (coopItem != nullptr) {
+            coopItem->setScale(0.5f);
+        }
 
         auto* backItem = MakeImageButton(
             "images/common/btn_back.png",

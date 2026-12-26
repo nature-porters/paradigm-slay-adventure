@@ -339,8 +339,9 @@ void RefreshCharacterCardVisual(
             [this](Ref*) { OnCreateRoom(); }
         );
 
+        create_item_->setScale(0.5f);
         create_item_->setPosition(
-            cx, cy - 95
+            cx - 101.0f, origin.y + 220.0f
         );
 
         // 7. 加入房间按钮
@@ -349,8 +350,9 @@ void RefreshCharacterCardVisual(
             [this](Ref*) { OnJoinRoom(); }
         );
 
+        join_item_->setScale(0.5f);
         join_item_->setPosition(
-            cx, cy - 155
+            cx + 101.0f, origin.y + 220.0f
         );
 
         // 8. 铁壁职业卡片
