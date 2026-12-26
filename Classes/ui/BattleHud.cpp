@@ -18,7 +18,7 @@ constexpr int kSmallSize = 16;
 
 cocos2d::Label* MakeLabel(const std::string& text, int size,
                           const cocos2d::Color3B& color) {
-  auto* label = ui_theme::CreateLabel(
+  auto* label = ui_theme::CreateBattleLabel(
       text, ui_theme::kFont, size);
   label->setColor(color);
   return label;

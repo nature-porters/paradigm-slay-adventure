@@ -59,8 +59,8 @@ class VolumeSlider : public cocos2d::Node {
   // 设置页统一触摸监听会用这两个方法判断点中了哪条滑杆。
   bool ContainsTouch(cocos2d::Touch* touch) const {
     const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
-    return p.x >= -kWidth * 0.5f && p.x <= kWidth * 0.5f &&
-           p.y >= -20.0f && p.y <= 20.0f;
+    return p.x >= 0.0f && p.x <= kWidth &&
+           p.y >= 0.0f && p.y <= 40.0f;
   }
 
   void SetFromTouch(cocos2d::Touch* touch) { UpdateFromTouch(touch); }
@@ -79,12 +79,16 @@ class VolumeSlider : public cocos2d::Node {
 
     track_ = cocos2d::LayerColor::create(
         cocos2d::Color4B(80, 90, 105, 255), kWidth, 8.0f);
-    track_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    track_->setIgnoreAnchorPointForPosition(false);
+    track_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    track_->setPosition(cocos2d::Vec2(0.0f, 16.0f));
     addChild(track_);
 
     fill_ = cocos2d::LayerColor::create(
         cocos2d::Color4B(230, 180, 80, 255), kWidth * value, 8.0f);
-    fill_->setPosition(cocos2d::Vec2(-kWidth * 0.5f, -4.0f));
+    fill_->setIgnoreAnchorPointForPosition(false);
+    fill_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    fill_->setPosition(cocos2d::Vec2(0.0f, 16.0f));
     addChild(fill_);
 
     thumb_ = cocos2d::Sprite::create("images/battle/energy_orb.png");
@@ -107,13 +111,13 @@ class VolumeSlider : public cocos2d::Node {
     }
     if (thumb_ != nullptr) {
       thumb_->setPosition(
-          cocos2d::Vec2(-kWidth * 0.5f + kWidth * value_, 0.0f));
+          cocos2d::Vec2(kWidth * value_, 20.0f));
     }
   }
 
   void UpdateFromTouch(cocos2d::Touch* touch) {
     const cocos2d::Vec2 p = convertTouchToNodeSpace(touch);
-    const float value = (p.x + kWidth * 0.5f) / kWidth;
+    const float value = p.x / kWidth;
     SetValue(value);
     if (on_change_) {
       on_change_(value_);
@@ -286,7 +290,7 @@ class VolumeSlider : public cocos2d::Node {
         musicTitle->setColor(ui_theme::kText);
         musicTitle->setAnchorPoint(cocos2d::Vec2(1.0f, 0.5f));
         musicTitle->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f - 200.0f, size.height * 0.64f));
+            size.width * 0.5f - 200.0f, size.height * 0.61f));
         layer->addChild(musicTitle);
 
         auto* musicPercent = ui_theme::CreateLabel(
@@ -297,7 +301,7 @@ class VolumeSlider : public cocos2d::Node {
         musicPercent->setColor(ui_theme::kAccent);
         musicPercent->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
         musicPercent->setPosition(origin + cocos2d::Vec2(
-            size.width * 0.5f + 200.0f, size.height * 0.64f));
+            size.width * 0.5f + 200.0f, size.height * 0.61f));
         layer->addChild(musicPercent);
 
         VolumeSlider* musicSlider = VolumeSlider::Create(
@@ -308,8 +312,13 @@ class VolumeSlider : public cocos2d::Node {
                     std::to_string(static_cast<int>(value * 100.0f)) + "%");
             });
         if (musicSlider != nullptr) {
-            musicSlider->setPosition(origin + cocos2d::Vec2(
-                size.width * 0.5f, size.height * 0.57f));
+            const float y = origin.y + size.height * 0.62f;
+            musicTitle->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f - 200.0f, y));
+            musicPercent->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f + 200.0f, y));
+            musicSlider->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f, y));
             layer->addChild(musicSlider, 30);
         }
 
@@ -341,8 +350,13 @@ class VolumeSlider : public cocos2d::Node {
                     std::to_string(static_cast<int>(value * 100.0f)) + "%");
             });
         if (sfxSlider != nullptr) {
-            sfxSlider->setPosition(origin + cocos2d::Vec2(
-                size.width * 0.5f, size.height * 0.41f));
+            const float y = origin.y + size.height * 0.49f;
+            sfxTitle->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f - 200.0f, y));
+            sfxPercent->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f + 200.0f, y));
+            sfxSlider->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f, y));
             layer->addChild(sfxSlider, 30);
         }
 

@@ -8,7 +8,8 @@ namespace ui_theme {
 // 全局界面字体与字号：所有场景/控件统一用同一套字体。
 // 当前使用 Resources/fonts 里的霞鹜文楷；换字体时只改这里。
 inline constexpr const char* kFont = "LXGW WenKai";
-inline constexpr const char* kFontFile = "fonts/LXGWWenKai-Regular.ttf";
+inline constexpr const char* kFontFile = "fonts/LXGWWenKai-Medium.ttf";
+inline constexpr const char* kBattleFontFile = "fonts/LXGWWenKai-Medium.ttf";
 
 // 用 TTF 字体创建标签，保留 createWithSystemFont 的调用方式，
 // 这样各场景只需要替换函数名，不用改文字和字号。
@@ -46,6 +47,28 @@ inline constexpr int kHeadingSize = 30;
 inline constexpr int kBodySize = 22;
 inline constexpr int kSmallSize = 18;
 inline constexpr int kTinySize = 14;
+
+inline cocos2d::Label* CreateBattleLabel(const std::string& text,
+                                         const std::string& /*font*/,
+                                         float font_size) {
+  return cocos2d::Label::createWithTTF(text, kBattleFontFile, font_size);
+}
+
+inline cocos2d::Label* CreateBattleLabel(const std::string& text,
+                                         const std::string& /*font*/,
+                                         float font_size,
+                                         const cocos2d::Size& dimensions,
+                                         cocos2d::TextHAlignment h_alignment,
+                                         cocos2d::TextVAlignment v_alignment) {
+  auto* label =
+      cocos2d::Label::createWithTTF(text, kBattleFontFile, font_size);
+  if (label != nullptr) {
+    label->setDimensions(dimensions.width, dimensions.height);
+    label->setHorizontalAlignment(h_alignment);
+    label->setVerticalAlignment(v_alignment);
+  }
+  return label;
+}
 
 }  // namespace ui_theme
 }  // namespace ccg
