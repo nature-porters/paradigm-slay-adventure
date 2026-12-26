@@ -21,6 +21,7 @@
 #include <arpa/inet.h>
 #include <cerrno>
 #include <fcntl.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -114,6 +115,9 @@ namespace ccg
     public:
         Socket listener = kInvalidSocket;
         Socket peer = kInvalidSocket;
+        // Only the calling thread owns this socket until StartClient.
+        Socket dialing = kInvalidSocket;
+        std::chrono::steady_clock::time_point deadline{};
 
         std::atomic<bool> running{false};
         std::atomic<bool> connected{false};
@@ -179,6 +183,8 @@ namespace ccg
 
             connected = false;
 
+            CloseSocket(dialing);
+            dialing = kInvalidSocket;
             CloseSocket(peer);
             CloseSocket(listener);
 
@@ -503,6 +509,89 @@ namespace ccg
         }
 
         impl_->peer = s;
+        return StartClient(error);
+    }
+
+    bool NetworkManager::BeginJoin(const std::string &ip, uint16_t port,
+                                   std::string *error)
+    {
+        Close();
+        if (error) error->clear();
+        if (!impl_->initialized) return Fail(error, "网络初始化失败");
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(port);
+        if (!port || inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1)
+            return Fail(error, "请检查 IPv4 地址和端口");
+
+        Socket s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (s == kInvalidSocket) return Fail(error, "创建客户端 Socket 失败");
+        if (!ConfigureSocket(s))
+        {
+            CloseSocket(s);
+            return Fail(error, "配置客户端 Socket 失败");
+        }
+        if (connect(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0)
+        {
+#ifdef _WIN32
+            const bool pending = WouldBlock();
+#else
+            const bool pending = errno == EINPROGRESS || errno == EINTR;
+#endif
+            if (!pending)
+            {
+                CloseSocket(s);
+                return Fail(error, "无法连接，请检查房主 IP 和端口");
+            }
+        }
+        impl_->dialing = s;
+        impl_->deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        return true;
+    }
+
+    NetworkManager::JoinState NetworkManager::PollJoin(std::string *error)
+    {
+        const Socket s = impl_->dialing;
+        auto reject = [&](const char *reason) {
+            CloseSocket(s);
+            impl_->dialing = kInvalidSocket;
+            Fail(error, reason);
+            return JoinState::Failed;
+        };
+        if (s == kInvalidSocket) return reject("连接已取消");
+#ifdef _WIN32
+        fd_set writes, exceptions;
+        FD_ZERO(&writes);
+        FD_ZERO(&exceptions);
+        FD_SET(s, &writes);
+        FD_SET(s, &exceptions);
+        timeval zero{};
+        const int ready = select(0, nullptr, &writes, &exceptions, &zero);
+        int len = sizeof(int);
+#else
+        pollfd fd{s, POLLOUT, 0};
+        int ready = poll(&fd, 1, 0);
+        if (ready < 0 && errno == EINTR) ready = 0;
+        socklen_t len = sizeof(int);
+#endif
+        if (ready < 0) return reject("检查连接失败，请重试");
+        if (!ready)
+        {
+            if (std::chrono::steady_clock::now() >= impl_->deadline)
+                return reject("连接超时，请检查房主 IP 和端口");
+            return JoinState::Pending;
+        }
+        int status = 0;
+        if (getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&status),
+                       &len) != 0 || status != 0)
+            return reject("连接失败，请检查房主 IP 和端口");
+        impl_->dialing = kInvalidSocket;
+        impl_->peer = s;
+        return StartClient(error) ? JoinState::Ready : JoinState::Failed;
+    }
+
+    bool NetworkManager::StartClient(std::string *error)
+    {
         impl_->connected = true;
         local_player_ = 1;
 

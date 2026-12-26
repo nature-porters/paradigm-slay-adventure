@@ -489,6 +489,7 @@ namespace ccg {
 
     void JoinScene::onExit()
     {
+        if (joining_) GameContext::Get().room().CloseRoom();
         GameContext::Get().room().StopLanSearch();
         Scene::onExit();
     }
@@ -577,7 +578,7 @@ namespace ccg {
 
         std::string error;
 
-        const bool started = manager.JoinRoom(
+        const bool started = manager.BeginDirectJoin(
             ip,
             static_cast<uint16_t>(port),
             nickname,
@@ -601,7 +602,7 @@ namespace ccg {
         SetJoining(true);
 
         status_label_->setString(
-            "连接成功，正在等待房间信息……"
+            "正在连接房主，可点击返回取消……"
         );
     }
 
@@ -663,6 +664,8 @@ namespace ccg {
             failJoin(LocalizeError(error));
             return;
         }
+
+        if (manager.IsConnecting()) return;
 
         // 3. 检查房间是否关闭
         if (manager.room().phase ==

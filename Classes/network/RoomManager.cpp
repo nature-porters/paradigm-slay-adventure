@@ -229,6 +229,7 @@ namespace ccg
 
     void RoomManager::ResetRoom()
     {
+        pending_nickname_.clear();
         ClearBattleEventHandler();
         last_event_seq_ = 0;
 
@@ -365,6 +366,27 @@ namespace ccg
             return false;
         }
 
+        SendJoinRequest(nickname);
+        if (error) error->clear();
+        return true;
+    }
+
+    bool RoomManager::BeginDirectJoin(const std::string& ip, uint16_t port,
+                                      const std::string& nickname, std::string* error)
+    {
+        if (!ValidNickname(nickname) || IsConnecting())
+        {
+            if (error) *error = "昵称无效或正在连接";
+            return false;
+        }
+        CloseRoom();
+        if (!network_.BeginJoin(ip, port, error)) return false;
+        pending_nickname_ = nickname;
+        return true;
+    }
+
+    void RoomManager::SendJoinRequest(const std::string& nickname)
+    {
         is_host_ = false;
         local_player_ = 1;
         was_connected_ = true;
@@ -374,13 +396,6 @@ namespace ccg
         network_.Send(MakeMessage(
             MessageType::kJoinRoom,
             {{"nickname", nickname}}));
-
-        if (error)
-        {
-            error->clear();
-        }
-
-        return true;
     }
 
 
@@ -514,6 +529,15 @@ namespace ccg
 
     void RoomManager::Tick()
     {
+        if (IsConnecting())
+        {
+            const auto state = network_.PollJoin(&last_error_);
+            if (state == NetworkManager::JoinState::Pending) return;
+            if (state == NetworkManager::JoinState::Ready)
+                SendJoinRequest(pending_nickname_);
+            pending_nickname_.clear();
+            return;
+        }
         // 在主线程处理收到的网络消息。
         network_.Poll();
 

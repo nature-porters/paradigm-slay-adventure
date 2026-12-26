@@ -209,7 +209,100 @@ class VolumeSlider : public cocos2d::Node {
 
     void MainMenuScene::OnSingle()
     {
+        auto& context = GameContext::Get();
+
+        // 有“进行中”的存档（已推进至少一层、且未通关）时，先确认是否重新开始。
+        if (context.LoadRun()) {
+            const auto& state = context.run().run();
+            if (!state.finished && state.floor > 0) {
+                ShowRestartReminder();
+                return;
+            }
+        }
+
         SceneManager::Get().GoTo(SceneId::kModeSelect);
+    }
+
+    void MainMenuScene::ShowRestartReminder()
+    {
+        auto* director = cocos2d::Director::getInstance();
+
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        const float centerX = origin.x + size.width / 2.0f;
+        const float centerY = origin.y + size.height / 2.0f;
+
+        // 全屏半透明遮罩，拦截下层点击。
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 160), size.width, size.height);
+        overlay->setPosition(origin);
+        addChild(overlay, 100);
+
+        auto* blocker = cocos2d::EventListenerTouchOneByOne::create();
+        blocker->setSwallowTouches(true);
+        blocker->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        overlay->getEventDispatcher()
+            ->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+        // 重新开始提示贴图。
+        float reminderBottom = centerY;
+        if (auto* reminder = cocos2d::Sprite::create(
+                "images/common/restart_reminder.png")) {
+            const auto img = reminder->getContentSize();
+            const float scale = 480.0f / img.width;
+            reminder->setScale(scale);
+            const float h = img.height * scale;
+            reminder->setPosition(centerX, centerY + 35.0f);
+            reminderBottom = reminder->getPositionY() - h * 0.5f;
+            overlay->addChild(reminder, 1);
+        }
+
+        // 确定 / 取消按钮。
+        const auto on_confirm = [this, overlay](cocos2d::Ref*) {
+            overlay->removeFromParent();
+            SceneManager::Get().GoTo(SceneId::kModeSelect);
+        };
+        const auto on_cancel = [overlay](cocos2d::Ref*) {
+            overlay->removeFromParent();
+        };
+
+        cocos2d::MenuItem* confirmItem = cocos2d::MenuItemImage::create(
+            "images/common/comfirm.png",
+            "images/common/comfirm.png",
+            on_confirm);
+        cocos2d::MenuItem* cancelItem = cocos2d::MenuItemImage::create(
+            "images/common/cancle.png",
+            "images/common/cancle.png",
+            on_cancel);
+
+        constexpr float kButtonScale = 0.125f;
+        if (confirmItem != nullptr) {
+            confirmItem->setScale(kButtonScale);
+        }
+        if (cancelItem != nullptr) {
+            cancelItem->setScale(kButtonScale);
+        }
+
+        // 素材缺失时退回文字按钮。
+        if (confirmItem == nullptr) {
+            auto* label = ui_theme::CreateLabel(
+                "确定", ui_theme::kFont, ui_theme::kBodySize);
+            confirmItem = cocos2d::MenuItemLabel::create(label, on_confirm);
+        }
+        if (cancelItem == nullptr) {
+            auto* label = ui_theme::CreateLabel(
+                "取消", ui_theme::kFont, ui_theme::kBodySize);
+            cancelItem = cocos2d::MenuItemLabel::create(label, on_cancel);
+        }
+
+        auto* menu = cocos2d::Menu::create(
+            confirmItem, cancelItem, nullptr);
+        menu->alignItemsHorizontallyWithPadding(24.0f);
+        menu->setPosition(centerX, reminderBottom - 55.0f);
+        overlay->addChild(menu, 2);
     }
 
     void MainMenuScene::OnContinue()

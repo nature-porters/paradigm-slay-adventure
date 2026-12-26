@@ -81,7 +81,7 @@ void ShopScene::OnBuyCard(const CardDefId& card) {
   auto& run = ctx.run();
 
   if (!run.BuyShopCard(card)) {
-    MessageBox("金币不足，无法购买。", "商店");
+    ShowGoldReminder();
     return;
   }
 
@@ -101,7 +101,7 @@ void ShopScene::OnBuyRelic() {
 
   const RelicDefId relic = stock_.relic;
   if (!run.BuyShopRelic(relic)) {
-    MessageBox("金币不足，无法购买。", "商店");
+    ShowGoldReminder();
     return;
   }
 
@@ -113,6 +113,64 @@ void ShopScene::OnBuyRelic() {
 void ShopScene::OnLeave() {
   GameContext::Get().SaveRun();
   SceneManager::Get().GoTo(SceneId::kMap);
+}
+
+void ShopScene::ShowGoldReminder() {
+  const Size size = Director::getInstance()->getVisibleSize();
+  const Vec2 origin = Director::getInstance()->getVisibleOrigin();
+  const float center_x = origin.x + size.width / 2.0f;
+  const float center_y = origin.y + size.height / 2.0f;
+
+  // 全屏半透明遮罩，拦截下层点击。
+  auto* overlay = LayerColor::create(
+      Color4B(0, 0, 0, 160), size.width, size.height);
+  overlay->setPosition(origin);
+  addChild(overlay, 100);
+
+  auto* blocker = EventListenerTouchOneByOne::create();
+  blocker->setSwallowTouches(true);
+  blocker->onTouchBegan = [](Touch*, Event*) { return true; };
+  overlay->getEventDispatcher()
+      ->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+  // 金币不足提示贴图。
+  float reminder_bottom = center_y;
+  if (auto* reminder = Sprite::create(
+          "images/shop/short_of_gold_reminder.png")) {
+    const auto img = reminder->getContentSize();
+    const float scale = 500.0f / img.width;
+    reminder->setScale(scale);
+    const float h = img.height * scale;
+    reminder->setPosition(center_x, center_y + 30.0f);
+    reminder_bottom = reminder->getPositionY() - h * 0.5f;
+    overlay->addChild(reminder, 1);
+  }
+
+  // 返回按钮：关闭弹窗，回到商店。
+  const auto on_back = [overlay](Ref*) {
+    overlay->removeFromParent();
+  };
+
+  MenuItem* back_item = nullptr;
+  if (FileUtils::getInstance()->isFileExist(
+          "images/shop/btn_back.png")) {
+    back_item = MenuItemImage::create(
+        "images/shop/btn_back.png",
+        "images/shop/btn_back.png",
+        on_back);
+    if (back_item != nullptr) {
+      back_item->setScale(0.44f);
+    }
+  }
+  if (back_item == nullptr) {
+    auto* back_label = Label::createWithSystemFont(
+        "返回", ui_theme::kFont, 22);
+    back_item = MenuItemLabel::create(back_label, on_back);
+  }
+
+  auto* menu = Menu::create(back_item, nullptr);
+  menu->setPosition(center_x, reminder_bottom - 45.0f);
+  overlay->addChild(menu, 2);
 }
 
 void ShopScene::Refresh() {
