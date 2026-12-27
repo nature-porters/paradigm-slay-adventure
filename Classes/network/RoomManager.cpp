@@ -748,6 +748,12 @@ namespace ccg
             {{"ready", ready}}));
     }
 
+    void RoomManager::SetRandomMap(bool random_map)
+    {
+        // 只在房主端生效；开局时据此选择随机/固定地图。
+        random_map_ = random_map;
+    }
+
     // ============================================================
     // 开战条件
     // ============================================================
@@ -972,7 +978,8 @@ namespace ccg
             host->character,
             guest->character,
             seed,
-            &error
+            &error,
+            random_map_
         )) {
             last_error_ = "初始化双人冒险失败: " + error;
             return;
@@ -1055,7 +1062,14 @@ namespace ccg
             return false;
         }
         const auto phase = coop_state_.phase;
-        if (phase == CoopRunPhase::kEvent ? (choice != 0 && choice != 1) : choice != -1) {
+        if (phase == CoopRunPhase::kEvent) {
+            const EventDef* ev = coop_run_->CurrentEvent();
+            if (ev == nullptr || choice < 0 ||
+                choice >= static_cast<int>(ev->options.size())) {
+                last_error_ = "节点选项无效";
+                return false;
+            }
+        } else if (choice != -1) {
             last_error_ = "节点选项无效";
             return false;
         }
@@ -1080,8 +1094,7 @@ namespace ccg
             ok = staged->ResolveTreasure(&last_error_);
             break;
         case CoopRunPhase::kEvent:
-            // Same shared miner encounter as MapScene::ShowEventChoice.
-            ok = staged->ResolveEvent(0, choice, &last_error_);
+            ok = staged->ResolveEvent(choice, &last_error_);
             break;
         default:
             return false;
@@ -1268,6 +1281,17 @@ namespace ccg
         snapshot.map.nodes = map->nodes();
         snapshot.map.visited = host->visited;
         snapshot.map.reachable = run.ReachableNodes();
+
+        // 4. 当前事件节点内容（房主从事件池随机抽出，随快照下发给客户端）。
+        const EventDef* current_event = run.CurrentEvent();
+        if (current_event != nullptr) {
+            snapshot.event.id = current_event->id;
+            snapshot.event.title = current_event->title;
+            snapshot.event.body = current_event->body;
+            for (const auto& opt : current_event->options) {
+                snapshot.event.options.push_back(opt.text);
+            }
+        }
 
         // 3. 两名玩家各自的冒险数据
         for (int i = 0; i < 2; ++i)

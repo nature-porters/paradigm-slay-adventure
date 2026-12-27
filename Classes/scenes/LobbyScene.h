@@ -20,6 +20,9 @@ namespace ccg {
         void OnSwitchMode();
         void RefreshMode();
 
+        // 切换随机/固定地图
+        void OnToggleRandomMap();
+
         // 角色选择
         void OnSelectIronwall();
         void OnSelectPoisonblade();
@@ -58,6 +61,11 @@ namespace ccg {
         // 联机模式切换
         cocos2d::MenuItemLabel* mode_item_ = nullptr;
         cocos2d::Label* mode_label_ = nullptr;
+
+        // 地图模式切换
+        cocos2d::MenuItemLabel* map_item_ = nullptr;
+        cocos2d::Label* map_label_ = nullptr;
+        bool random_map_ = false;
 
         // 联机模式
         enum class ConnectionMode

@@ -36,11 +36,13 @@ namespace ccg {
         CoopRunManager& operator=(const CoopRunManager&) = delete;
 
         // Start a new cooperative adventure.
+        // random_map = true 时用 seed 生成随机地图（而非 chapter1.json）。
         bool StartNewRun(
             const CharacterId& host_character,
             const CharacterId& guest_character,
             uint64_t seed,
-            std::string* error
+            std::string* error,
+            bool random_map = false
         );
 
         // Clear all cooperative adventure data.
@@ -94,8 +96,9 @@ namespace ccg {
             std::string* error
         );
 
+        // 结算当前事件节点的第 choice 个选项（对两名玩家同时生效）。
+        // 事件由当前节点决定（种子 + 层数确定性随机），两名玩家共享同一事件。
         bool ResolveEvent(
-            int event_id,
             int choice,
             std::string* error
         );
@@ -129,6 +132,9 @@ namespace ccg {
         int current_node() const;
 
         int floor() const;
+
+        // 当前节点的事件定义（非事件节点返回 nullptr）。
+        const EventDef* CurrentEvent() const;
 
     private:
         // Only the room may cancel a move before publishing its first snapshot.

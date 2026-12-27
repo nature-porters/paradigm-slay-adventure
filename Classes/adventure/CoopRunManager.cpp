@@ -63,7 +63,8 @@ namespace ccg {
         const CharacterId& host_character,
         const CharacterId& guest_character,
         uint64_t seed,
-        std::string* error
+        std::string* error,
+        bool random_map
     )
     {
         if (error != nullptr) {
@@ -77,11 +78,11 @@ namespace ccg {
         auto host = std::make_unique<RunManager>(characters_);
         auto guest = std::make_unique<RunManager>(characters_);
 
-        if (!host->StartNewRun(host_character, seed, error)) {
+        if (!host->StartNewRun(host_character, seed, error, random_map)) {
             return false;
         }
 
-        if (!guest->StartNewRun(guest_character, seed, error)) {
+        if (!guest->StartNewRun(guest_character, seed, error, random_map)) {
             return false;
         }
 
@@ -183,6 +184,14 @@ namespace ccg {
         }
 
         return runs_[0]->run().floor;
+    }
+
+    const EventDef* CoopRunManager::CurrentEvent() const
+    {
+        if (!active()) {
+            return nullptr;
+        }
+        return runs_[0]->CurrentEvent();
     }
 
     // =============================================================================
@@ -603,7 +612,6 @@ namespace ccg {
     }
 
     bool CoopRunManager::ResolveEvent(
-        int event_id,
         int choice,
         std::string* error
     )
@@ -616,12 +624,18 @@ namespace ccg {
             return Fail(error, "Current node is not an event node.");
         }
 
-        if (event_id < 0 || (choice != 0 && choice != 1)) {
+        const EventDef* event = CurrentEvent();
+        if (event == nullptr) {
+            return Fail(error, "当前节点没有事件。");
+        }
+
+        if (choice < 0 ||
+            choice >= static_cast<int>(event->options.size())) {
             return Fail(error, "Invalid event choice.");
         }
 
         for (auto& run : runs_) {
-            run->ResolveEvent(event_id, choice);
+            run->ApplyCurrentEvent(choice);
         }
 
         phase_ = CoopRunPhase::kMap;

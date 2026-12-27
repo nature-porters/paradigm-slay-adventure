@@ -103,6 +103,7 @@ namespace ccg
 
         void SetCharacter(const CharacterId& id);
         void SetReady(bool ready);
+        void SetRandomMap(bool random_map);
         void StartGame();
 
         const RoomInfo& room() const
@@ -383,6 +384,9 @@ namespace ccg
         uint32_t last_event_seq_ = 0;
 
         std::string last_error_;
+
+        // 房主选择的随机地图开关（联机开局用）。
+        bool random_map_ = false;
 
         // ---- 外部数据库（非拥有） ----
 

@@ -49,6 +49,15 @@ namespace ccg {
         std::vector<int> reachable;
     };
 
+    // Current event-node content, serialized by the host so both clients
+    // render the same random event without re-deriving it.
+    struct CoopEventState {
+        std::string id;
+        std::string title;
+        std::string body;
+        std::vector<std::string> options;  // 选项按钮文字（联机展示全部选项）
+    };
+
     // Authoritative cooperative adventure snapshot.
     struct CoopRunState {
         bool active = false;
@@ -66,7 +75,10 @@ namespace ccg {
         bool finished = false;
         bool victory = false;
 
-        // Resolved miner event on this map node: 0 trade, 1 leave, -1 otherwise.
+        // 当前事件节点的内容（房主从事件池随机抽出并下发）。
+        CoopEventState event;
+
+        // 已结算的事件选项下标；-1 表示尚未结算。
         int event_choice = -1;
 
         CoopMapState map;

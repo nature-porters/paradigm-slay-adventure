@@ -25,6 +25,7 @@ namespace ccg {
         constexpr int kMaxDeckSize = 512;
         constexpr int kMaxRelics = 256;
         constexpr int kMaxRewardChoices = 16;
+        constexpr int kMaxEventOptions = 16;
 
         bool Fail(
             std::string* error,
@@ -329,6 +330,29 @@ namespace ccg {
             return map;
         }
 
+        // -----------------------------------------------------------------------------
+        // Event serialization
+        // -----------------------------------------------------------------------------
+
+        Json EncodeEvent(const CoopEventState& event) {
+            return Json{
+                {"id", event.id},
+                {"title", event.title},
+                {"body", event.body},
+                {"options", event.options}
+            };
+        }
+
+        CoopEventState DecodeEvent(const Json& value) {
+            CoopEventState event;
+            event.id = value.at("id").get<std::string>();
+            event.title = value.at("title").get<std::string>();
+            event.body = value.at("body").get<std::string>();
+            event.options = ReadStringArray<std::string>(
+                value.at("options"), kMaxEventOptions);
+            return event;
+        }
+
     }  // namespace
 
     // -----------------------------------------------------------------------------
@@ -353,6 +377,7 @@ namespace ccg {
             {"finished", state.finished},
             {"victory", state.victory},
             {"map", EncodeMap(state.map)},
+            {"event", EncodeEvent(state.event)},
             {"players", players}
         };
 
@@ -419,6 +444,10 @@ namespace ccg {
             state.map =
                 DecodeMap(value.at("map"));
 
+            if (value.contains("event")) {
+                state.event = DecodeEvent(value.at("event"));
+            }
+
             const auto& players =
                 value.at("players");
 
@@ -474,9 +503,9 @@ namespace ccg {
         }
 
         if (state.event_choice != -1 &&
-            (state.phase != CoopRunPhase::kMap ||
-             (state.event_choice != 0 && state.event_choice != 1))) {
-            return Fail(error, "Unexpected event choice");
+            (state.event_choice < 0 ||
+             state.event_choice >= static_cast<int>(state.event.options.size()))) {
+            return Fail(error, "Invalid event choice");
         }
 
         // Inactive snapshots must represent a reset run.

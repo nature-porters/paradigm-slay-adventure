@@ -103,7 +103,6 @@ void PlayerPanel(Node* root, const CoopPlayerRunState& p, float x) {
 }
 
 std::string Outcome(const CoopRunState& before, const CoopRunState& after) {
-    if (after.event_choice == 1) return "两人离开了矿工的营地";
     std::string note;
     for (int i = 0; i < 2; ++i) {
         const auto& p = after.players[i];
@@ -286,12 +285,37 @@ void CoopAdventureScene::ShowNode(const CoopRunState& run) {
     const bool event = run.phase == CoopRunPhase::kEvent;
     RectFill(page_, 640, 360, 546, 320, ink);
     RectFill(page_, 640, 519, 546, 2, gold);
-    Text(page_, rest ? "篝火休整" : event ? "矿工的交易" : "遗物宝箱", 640, 454, 34, gold);
+
+    if (event) {
+        // 数据驱动事件：标题/正文/选项都来自房主下发的快照。
+        Text(page_, run.event.title.empty() ? "随机事件" : run.event.title,
+             640, 454, 34, gold);
+        Text(page_, run.event.body, 640, 380, 22, ivory, 510);
+        if (Room().CanResolveNode()) {
+            auto submit = [this, rev = run.revision](int choice) {
+                if (!Room().CanResolveNode() || Room().coop_state().revision != rev) return;
+                if (!Room().SubmitResolveNode(rev, choice)) feedback_ = Room().LastError();
+                dirty_ = true;
+            };
+            const size_t n = run.event.options.size();
+            const float start_y = 300.0f;
+            const float gap = 48.0f;
+            for (size_t i = 0; i < n && i < 4; ++i) {
+                Button(page_, run.event.options[i], 640,
+                       start_y - static_cast<float>(i) * gap,
+                       [submit, choice = static_cast<int>(i)] { submit(choice); });
+            }
+        } else {
+            Text(page_, "等待房主确认", 640, 261, 22, jade);
+        }
+        Text(page_, "房主的选择对两名玩家同时生效", 640, 36, 20);
+        return;
+    }
+
+    Text(page_, rest ? "篝火休整" : "遗物宝箱", 640, 454, 34, gold);
     Text(page_, rest ? "两人各恢复最大生命的 30%" :
-         event ? "两人各付出 10 点生命，尝试换取遗物" :
                  "两人各尝试获得一件未拥有的遗物", 640, 382, 22, ivory, 510);
     Text(page_, rest ? "恢复后不会超过生命上限" :
-         event ? "至少保留 1 点生命，遗物耗尽仍扣血" :
                  "已收集全部遗物的玩家不会重复获得", 640, 336, 18, gold);
     if (Room().CanResolveNode()) {
         auto submit = [this, rev = run.revision](int choice) {
@@ -299,12 +323,7 @@ void CoopAdventureScene::ShowNode(const CoopRunState& run) {
             if (!Room().SubmitResolveNode(rev, choice)) feedback_ = Room().LastError();
             dirty_ = true;
         };
-        if (event) {
-            Button(page_, "接受交易", 520, 261, [submit] { submit(0); }, 198);
-            Button(page_, "绕路离开", 760, 261, [submit] { submit(1); }, 198);
-        } else {
-            Button(page_, rest ? "一起休息" : "打开宝箱", 640, 261, [submit] { submit(-1); });
-        }
+        Button(page_, rest ? "一起休息" : "打开宝箱", 640, 261, [submit] { submit(-1); });
     } else {
         Text(page_, "等待房主确认", 640, 261, 22, jade);
     }

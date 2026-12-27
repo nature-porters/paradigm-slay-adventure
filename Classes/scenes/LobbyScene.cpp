@@ -500,6 +500,23 @@ void RefreshCharacterCardVisual(
             cx, cy - 215
         );
 
+        // 地图模式切换按钮（固定/随机，房主生效）
+        map_label_ = Label::createWithSystemFont(
+            "地图：固定",
+            ui_theme::kFont,
+            22
+        );
+        map_label_->setColor(
+            Color3B(230, 180, 80)
+        );
+        map_item_ = MenuItemLabel::create(
+            map_label_,
+            [this](Ref*) { OnToggleRandomMap(); }
+        );
+        map_item_->setPosition(
+            cx, cy - 250
+        );
+
         // 13. 添加所有按钮
         auto menu = Menu::create(
             create_item_,
@@ -509,6 +526,7 @@ void RefreshCharacterCardVisual(
             ready_item_,
             start_item_,
             mode_item_,
+            map_item_,
             backItem,
             nullptr
         );
@@ -589,6 +607,16 @@ void RefreshCharacterCardVisual(
 
         RefreshRoomInfo();
         RefreshButtons();
+    }
+
+    void LobbyScene::OnToggleRandomMap()
+    {
+        random_map_ = !random_map_;
+        if (map_label_ != nullptr) {
+            map_label_->setString(
+                random_map_ ? "地图：随机" : "地图：固定"
+            );
+        }
     }
 
     void LobbyScene::RefreshMode()
@@ -700,7 +728,8 @@ void RefreshCharacterCardVisual(
             return;
         }
 
-        // 调用房间管理器的开始游戏接口
+        // 房主把地图模式告知房间管理器，再开始游戏。
+        manager.SetRandomMap(random_map_);
         manager.StartGame();
 
         RefreshRoomInfo();
