@@ -57,20 +57,24 @@
 - nlohmann/json 3.11.3（已随仓库提供）
 - LXGW WenKai 字体（已随 `Resources/fonts/` 提供）
 
+### 路径约定
+
+- 以下路径除特别说明外，均相对于仓库根目录；
+- `<仓库目录>`、`<Cocos2d-x 根目录>` 请替换成本机实际路径；
+- 不要假设工程在固定盘符或固定路径；
+
 ### 构建 Cocos
 
 ```powershell
-cd D:\paradigm-slay-adventure
+# 先进入仓库根目录（路径按本机修改）
+cd <仓库目录>
+$env:COCOS2DX_ROOT = "C:/path/to/cocos2d-x-3.17.2"
 cmake -S . -B build_cocos -G "Visual Studio 17 2022" -A Win32 ^
-  -DCOCOS2DX_ROOT=D:/cocos2d-x-3.17.2
+  -DCOCOS2DX_ROOT="$env:COCOS2DX_ROOT"
 cmake --build build_cocos --config Debug --target paradigm-slay-adventure
 ```
 
-可执行文件：
-
-```text
-D:\paradigm-slay-adventure\build_cocos\bin\paradigm-slay-adventure\Debug\paradigm-slay-adventure.exe
-```
+构建完成后运行生成的 `paradigm-slay-adventure.exe`；具体输出目录由 CMake/Visual Studio 生成器决定，本文不写死路径。
 
 > 注意：Cocos 3.17.2 的 Win32 构建必须用 `-A Win32`，不要用 x64。
 
@@ -80,13 +84,32 @@ D:\paradigm-slay-adventure\build_cocos\bin\paradigm-slay-adventure\Debug\paradig
 cmake --build build_cocos --config Release --target paradigm-slay-adventure
 ```
 
-Release 可执行文件：
-
-```text
-D:\paradigm-slay-adventure\build_cocos\bin\paradigm-slay-adventure\Release\paradigm-slay-adventure.exe
-```
+构建完成后运行生成的 Release 版 `paradigm-slay-adventure.exe`；输出目录同样由生成器决定，本文不写死路径。
 
 > 可执行文件旁的 `Resources/` 和 DLL 是运行必需文件，提交或换机时需要一起复制。
+
+### 使用 Release 提交包
+
+如果使用 GitHub Release 附件：
+
+```text
+ParadigmSlayAdventure_Win32_Release.zip
+```
+
+解压后直接运行根目录的：
+
+```text
+paradigm-slay-adventure.exe
+```
+
+运行时必须保留同目录的 `Resources/` 和 DLL；具体输出目录由构建环境决定，不在 README 中写死。
+
+注意：
+
+- 源码仓库不包含 `build_cocos/`，它已被 `.gitignore` 忽略；
+- 构建产物目录由 CMake/Visual Studio 生成器决定，不需要提交到源码仓库；
+- GitHub Release 里的 zip 已经包含 `Resources/` 和运行 DLL，不能只复制 exe；
+- `Source code (zip)` 是 GitHub 自动生成的源码包，不是可执行程序包。
 
 ### 只跑逻辑层
 
