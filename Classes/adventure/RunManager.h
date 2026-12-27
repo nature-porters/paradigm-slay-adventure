@@ -40,7 +40,8 @@ struct RunState {
   int gold = 0;  // 金币：商店购买卡牌/遗物用
 
   std::vector<CardDefId> deck;     // 战后选牌会追加到这里
-  std::vector<RelicDefId> relics;  // 已获得的遗物
+  std::vector<RelicDefId> relics;  // 已获得的遗物（背包，含已装备与未装备）
+  std::vector<RelicDefId> equipped_relics;  // 已装备的遗物（战斗生效，relics 的子集）
 
   std::string map_id;
   int current_node = 0;
@@ -86,6 +87,12 @@ class RunManager {
   // 战后奖励
   void ApplyCardReward(const CardDefId& card);   // 加入牌组
   void ApplyRelicReward(const RelicDefId& relic);  // 加入遗物
+
+  // 遗物装备 / 卸下（背包界面用）。
+  // 只能装备「已拥有」的遗物；卸下后该遗物不再在战斗里触发。
+  bool EquipRelic(const RelicDefId& relic);
+  bool UnequipRelic(const RelicDefId& relic);
+  bool IsRelicEquipped(const RelicDefId& relic) const;
 
   // 抽战后奖励候选（供 RewardScene 展示三选一）：
   //   count 张候选牌 / 件候选遗物。只抽取、不改状态；玩家选定后再调

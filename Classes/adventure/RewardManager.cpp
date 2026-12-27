@@ -97,6 +97,7 @@ bool RewardManager::ApplyRelicChoice(RunState* run, const RelicDefId& relic) {
     return false;
   }
   run->relics.push_back(relic);
+  run->equipped_relics.push_back(relic);  // 新获得的遗物默认装备
   return true;
 }
 

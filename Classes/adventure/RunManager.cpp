@@ -182,6 +182,7 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   run_.gold = kStartingGold;
   run_.deck = def->starting_deck;
   run_.relics = def->starting_relics;
+  run_.equipped_relics = def->starting_relics;  // 开局初始遗物默认装备
   run_.map_id = random_map ? "random" : kChapterId;
   run_.current_node = map_.start_node();
   run_.floor = 0;
@@ -274,7 +275,7 @@ BattleConfig RunManager::MakeBattleConfig() const {
   player.hp = run_.hp;
   player.max_energy = run_.max_energy;
   player.deck = run_.deck;
-  player.relics = run_.relics;
+  player.relics = run_.equipped_relics;  // 只有已装备的遗物进战斗
   const CharacterDef* char_def = characters_.Get(run_.character);
   player.retain_block = (char_def != nullptr) ? char_def->retain_block : false;
   config.players.push_back(player);
@@ -425,6 +426,30 @@ void RunManager::ApplyRelicReward(const RelicDefId& relic) {
   rewards_.ApplyRelicChoice(&run_, relic);
 }
 
+bool RunManager::EquipRelic(const RelicDefId& relic) {
+  // 只能装备「已拥有」的遗物。
+  if (std::find(run_.relics.begin(), run_.relics.end(), relic) ==
+      run_.relics.end()) {
+    return false;
+  }
+  if (IsRelicEquipped(relic)) return false;
+  run_.equipped_relics.push_back(relic);
+  return true;
+}
+
+bool RunManager::UnequipRelic(const RelicDefId& relic) {
+  auto it = std::find(run_.equipped_relics.begin(), run_.equipped_relics.end(),
+                      relic);
+  if (it == run_.equipped_relics.end()) return false;
+  run_.equipped_relics.erase(it);
+  return true;
+}
+
+bool RunManager::IsRelicEquipped(const RelicDefId& relic) const {
+  return std::find(run_.equipped_relics.begin(), run_.equipped_relics.end(),
+                   relic) != run_.equipped_relics.end();
+}
+
 std::vector<CardDefId> RunManager::RollCardChoices(int count) {
   return rewards_.RollCardChoices(run_, count);
 }
@@ -506,6 +531,7 @@ bool RunManager::Save(const std::string& path) const {
   j["gold"] = run_.gold;
   j["deck"] = run_.deck;
   j["relics"] = run_.relics;
+  j["equipped_relics"] = run_.equipped_relics;
   j["map_id"] = run_.map_id;
   j["current_node"] = run_.current_node;
   j["visited"] = run_.visited;
@@ -539,6 +565,8 @@ bool RunManager::Load(const std::string& path) {
   run_.gold = j.value("gold", kStartingGold);
   run_.deck = j.value("deck", std::vector<CardDefId>{});
   run_.relics = j.value("relics", std::vector<RelicDefId>{});
+  // 旧存档没有 equipped_relics 字段，默认全部装备。
+  run_.equipped_relics = j.value("equipped_relics", run_.relics);
   run_.map_id = j.value("map_id", std::string{});
   run_.current_node = j.value("current_node", 0);
   run_.visited = j.value("visited", std::vector<int>{});

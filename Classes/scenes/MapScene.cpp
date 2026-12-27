@@ -756,19 +756,26 @@ namespace ccg {
             const float x = relic_left + relic_cell_w * (col + 0.5f);
             const float y = relic_start_y - row * relic_row_gap;
 
-            const std::string& relic_id = state.relics[i];
+            const std::string relic_id = state.relics[i];
             const std::string card_path =
                 "cards/art/relic_" + relic_id + ".png";
 
             auto* card_item = cocos2d::MenuItemImage::create(
                 card_path, card_path,
-                [this, i](cocos2d::Ref*) {
-                    for (size_t j = 0;
-                         j < bag_relic_status_labels_.size(); ++j) {
-                        if (bag_relic_status_labels_[j] != nullptr) {
-                            bag_relic_status_labels_[j]->setString(
-                                j == i ? "已装备" : "");
-                        }
+                [this, i, relic_id](cocos2d::Ref*) {
+                    // 点击：装备/卸下切换，并刷新“已装备”标签。
+                    auto& ctx = GameContext::Get();
+                    const bool was_equipped = ctx.run().IsRelicEquipped(relic_id);
+                    if (was_equipped) {
+                        ctx.run().UnequipRelic(relic_id);
+                    } else {
+                        ctx.run().EquipRelic(relic_id);
+                    }
+                    ctx.SaveRun();
+                    if (i < bag_relic_status_labels_.size() &&
+                        bag_relic_status_labels_[i] != nullptr) {
+                        bag_relic_status_labels_[i]->setString(
+                            was_equipped ? "" : "已装备");
                     }
                 });
             if (card_item != nullptr) {
@@ -782,13 +789,34 @@ namespace ccg {
             menu->setPosition(cocos2d::Vec2::ZERO);
             overlay->addChild(menu, 2);
 
+            // 记录卡牌位置与基础缩放，供悬停放大。
+            BagRelicEntry entry;
+            entry.node = card_item;
+            entry.center = cocos2d::Vec2(x, y);
+            entry.base_scale =
+                (card_item != nullptr) ? card_item->getScale() : 1.0f;
+            bag_relic_entries_.push_back(entry);
+
             auto* status_label = cocos2d::Label::createWithSystemFont(
-                "", ui_theme::kFont, 16);
+                GameContext::Get().run().IsRelicEquipped(relic_id)
+                    ? "已装备" : "",
+                ui_theme::kFont, 16);
             status_label->setColor(cocos2d::Color3B(230, 180, 80));
             status_label->setPosition(cocos2d::Vec2(x, y - 111.0f));
             overlay->addChild(status_label, 2);
             bag_relic_status_labels_.push_back(status_label);
         }
+
+        // 鼠标移动：悬停遗物卡牌时略微放大。
+        auto* bag_mouse = cocos2d::EventListenerMouse::create();
+        bag_mouse->onMouseMove = [this, overlay](cocos2d::Event* event) {
+            auto* mouse = static_cast<cocos2d::EventMouse*>(event);
+            const cocos2d::Vec2 p =
+                overlay->convertToNodeSpace(mouse->getLocationInView());
+            OnBagMouseMove(p);
+        };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            bag_mouse, overlay);
 
         // 右栏：已解锁卡牌，支持滚动。
         const float cards_x = origin.x + size.width * 0.5f + 30.0f;
@@ -898,6 +926,27 @@ namespace ccg {
             bag_overlay_ = nullptr;
         }
         bag_relic_status_labels_.clear();
+        bag_relic_entries_.clear();
+    }
+
+    void MapScene::OnBagMouseMove(const cocos2d::Vec2& position)
+    {
+        for (auto& e : bag_relic_entries_) {
+            if (e.node == nullptr) {
+                continue;
+            }
+            const float dx = position.x - e.center.x;
+            const float dy = position.y - e.center.y;
+            const bool inside = dx >= -75.0f && dx <= 75.0f &&
+                                dy >= -110.0f && dy <= 110.0f;
+            if (inside == e.hovered) {
+                continue;
+            }
+            e.hovered = inside;
+            e.node->stopAllActions();
+            const float target = inside ? e.base_scale * 1.12f : e.base_scale;
+            e.node->runAction(cocos2d::ScaleTo::create(0.1f, target));
+        }
     }
 
     void MapScene::OnBack()

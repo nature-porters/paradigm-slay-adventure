@@ -53,9 +53,19 @@ namespace ccg {
             const std::string& image_path = "");
         void CloseOverlay();
 
-        // 背包：展示当前遗物和已解锁卡牌，点击遗物显示“已装备”。
+        // 背包：展示当前遗物和已解锁卡牌，点击遗物装备/卸下，悬停放大。
         void ShowBag();
         void CloseBag();
+        // 背包遗物悬停判定（鼠标移动时调用）。
+        void OnBagMouseMove(const cocos2d::Vec2& position);
+
+        // 背包遗物卡（悬停放大用）
+        struct BagRelicEntry {
+            cocos2d::Node* node = nullptr;  // 卡牌节点
+            cocos2d::Vec2 center;
+            float base_scale = 1.0f;
+            bool hovered = false;
+        };
 
         MapView* map_view_ = nullptr;
         cocos2d::Label* status_label_ = nullptr;
@@ -64,6 +74,7 @@ namespace ccg {
         cocos2d::Node* overlay_ = nullptr;  // 非战斗节点弹层
         cocos2d::Node* bag_overlay_ = nullptr;
         std::vector<cocos2d::Label*> bag_relic_status_labels_;
+        std::vector<BagRelicEntry> bag_relic_entries_;
     };
 
 } // namespace ccg
