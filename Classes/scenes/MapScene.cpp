@@ -547,10 +547,10 @@ namespace ccg {
                     CloseOverlay();
                     RefreshMap();
                     RefreshStatus();
-                    if (!res.relic_id.empty()) {
+                    if (!res.text.empty()) {
+                        ShowEventResult(res.text, res.relic_id);
+                    } else if (!res.relic_id.empty()) {
                         ShowRelicObtained(res.relic_id);
-                    } else if (!res.text.empty()) {
-                        cocos2d::MessageBox(res.text.c_str(), "事件");
                     }
                 }
             });
@@ -563,7 +563,77 @@ namespace ccg {
             image_path = "maps/random_node.png";
         }
 
-        ShowChoiceOverlay(ev->title, ev->body, choices, image_path);
+        ShowChoiceOverlay(ev->title, ev->body, choices, image_path, ev->id);
+    }
+
+    void MapScene::ShowEventResult(
+        const std::string& text,
+        const std::string& relic_id)
+    {
+        CloseOverlay();
+        pending_relic_id_ = relic_id;
+
+        auto* director = cocos2d::Director::getInstance();
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+
+        // 结算时蒙版上只有一张卷轴。
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(70, 70, 70, 230), size.width, size.height);
+        overlay->setPosition(origin);
+        addChild(overlay, 30);
+        overlay_ = overlay;
+
+        if (auto* scroll = cocos2d::Sprite::create(
+                "images/events/panel_result_scroll.png")) {
+            const float max_width = size.width * 0.66f;
+            const float max_height = size.height * 0.82f;
+            const float scale = std::min(
+                max_width / scroll->getContentSize().width,
+                max_height / scroll->getContentSize().height);
+            scroll->setScale(scale);
+            // 压低卷轴整体明度，避免在灰色蒙版上过亮。
+            scroll->setColor(cocos2d::Color3B(190, 180, 165));
+            scroll->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * 0.5f));
+            overlay->addChild(scroll);
+        }
+
+        auto* result_label = cocos2d::Label::createWithSystemFont(
+            text, ui_theme::kFont, 28);
+        result_label->setColor(cocos2d::Color3B(55, 38, 24));
+        result_label->setWidth(size.width * 0.5f);
+        result_label->setAlignment(cocos2d::TextHAlignment::CENTER);
+        result_label->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f, size.height * 0.53f));
+        overlay->addChild(result_label);
+
+        auto* cont_label = cocos2d::Label::createWithSystemFont(
+            "继续", ui_theme::kFont, 26);
+        cont_label->setColor(cocos2d::Color3B(70, 45, 25));
+        auto* cont_item = cocos2d::MenuItemLabel::create(
+            cont_label,
+            [this](cocos2d::Ref*) {
+                const std::string pending = pending_relic_id_;
+                pending_relic_id_.clear();
+                CloseOverlay();
+                if (!pending.empty()) {
+                    ShowRelicObtained(pending);
+                }
+            });
+        auto* menu = cocos2d::Menu::create(cont_item, nullptr);
+        menu->setPosition(origin + cocos2d::Vec2(
+            size.width * 0.5f, size.height * 0.30f));
+        overlay->addChild(menu);
+
+        // 拦截下层地图点击。
+        auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+        swallow->setSwallowTouches(true);
+        swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            swallow, overlay);
     }
 
     void MapScene::ShowRelicObtained(const std::string& relic_id)
@@ -600,43 +670,77 @@ namespace ccg {
         const std::string& title,
         const std::string& body,
         const std::vector<std::pair<std::string, std::function<void()>>>& choices,
-        const std::string& image_path)
+        const std::string& image_path,
+        const std::string& event_id)
     {
         CloseOverlay();
 
         auto* director = cocos2d::Director::getInstance();
         const auto size = director->getVisibleSize();
         const auto origin = director->getVisibleOrigin();
+        const bool is_event = !event_id.empty();
 
         auto* overlay = cocos2d::LayerColor::create(
-            cocos2d::Color4B(0, 0, 0, 170), size.width, size.height);
+            is_event
+                ? cocos2d::Color4B(70, 70, 70, 230)
+                : cocos2d::Color4B(0, 0, 0, 170),
+            size.width, size.height);
         overlay->setPosition(origin);
         addChild(overlay, 20);
         overlay_ = overlay;
 
+        // 事件标题：优先使用 title_<event_id>.png，找不到时退回文字。
+        bool has_title_image = false;
+        if (is_event) {
+            const std::string title_path =
+                "images/events/title_" + event_id + ".png";
+            if (cocos2d::FileUtils::getInstance()->isFileExist(title_path)) {
+                if (auto* title_sprite = cocos2d::Sprite::create(title_path)) {
+                    const float max_width = size.width * 0.46f;
+                    const float max_height = size.height * 0.22f;
+                    const float scale = std::min(
+                        max_width / title_sprite->getContentSize().width,
+                        max_height / title_sprite->getContentSize().height);
+                    title_sprite->setScale(scale);
+                    title_sprite->setPosition(origin + cocos2d::Vec2(
+                        size.width * 0.5f, size.height * 0.885f));
+                    overlay->addChild(title_sprite);
+                    has_title_image = true;
+                }
+            }
+        }
+
         bool has_image = false;
         if (!image_path.empty()) {
             if (auto* image = cocos2d::Sprite::create(image_path)) {
-                const float max_width = size.width * 0.35f;
-                const float max_height = size.height * 0.35f;
+                const float max_width =
+                    size.width * (is_event ? 0.36f : 0.35f);
+                const float max_height =
+                    size.height * (is_event ? 0.36f : 0.35f);
                 const float scale = std::min(
                     max_width / image->getContentSize().width,
                     max_height / image->getContentSize().height);
                 image->setScale(scale);
                 image->setPosition(origin + cocos2d::Vec2(
-                    size.width * 0.5f, size.height * 0.58f));
+                    size.width * 0.5f,
+                    size.height * (is_event ? 0.592f : 0.58f)));
                 overlay->addChild(image);
                 has_image = true;
             }
         }
 
-        auto* title_label = cocos2d::Label::createWithSystemFont(
-            title, ui_theme::kFont, 32);
-        title_label->setColor(cocos2d::Color3B(230, 180, 80));
-        title_label->setPosition(
-            origin + cocos2d::Vec2(
-                size.width * 0.5f, size.height * (has_image ? 0.82f : 0.74f)));
-        overlay->addChild(title_label);
+        if (!has_title_image) {
+            auto* title_label = cocos2d::Label::createWithSystemFont(
+                title, ui_theme::kFont, 32);
+            title_label->setColor(cocos2d::Color3B(230, 180, 80));
+            title_label->setPosition(
+                origin + cocos2d::Vec2(
+                    size.width * 0.5f,
+                    size.height * (is_event
+                        ? 0.885f
+                        : (has_image ? 0.82f : 0.74f))));
+            overlay->addChild(title_label);
+        }
 
         // 事件弹窗用图片代替正文；非事件弹层仍显示正文。
         if (!has_image && !body.empty()) {
@@ -650,22 +754,93 @@ namespace ccg {
             overlay->addChild(body_label);
         }
 
-        auto* menu = cocos2d::Menu::create();
-        for (const auto& entry : choices) {
-            auto* label = cocos2d::Label::createWithSystemFont(
-                entry.first, ui_theme::kFont, 22);
-            auto* item = cocos2d::MenuItemLabel::create(
-                label,
-                [entry](cocos2d::Ref*) { entry.second(); }
-            );
-            menu->addChild(item);
+        // 事件选项使用图片按钮；非事件弹层继续使用文字按钮。
+        bool use_event_buttons = false;
+        if (is_event) {
+            const auto* file_utils = cocos2d::FileUtils::getInstance();
+            use_event_buttons =
+                file_utils->isFileExist("images/events/btn_option.png") &&
+                file_utils->isFileExist("images/events/btn_leave.png");
         }
 
-        menu->alignItemsVerticallyWithPadding(16.0f);
-        menu->setPosition(
-            origin + cocos2d::Vec2(
-                size.width * 0.5f, size.height * (has_image ? 0.30f : 0.34f)));
-        overlay->addChild(menu);
+        if (use_event_buttons) {
+            const float button_h = 84.0f;
+            const float padding = 10.0f;
+            const int count = static_cast<int>(choices.size());
+            const float total_h = count > 0
+                ? count * button_h + (count - 1) * padding
+                : 0.0f;
+            const float options_center_y = origin.y + size.height * 0.212f;
+            const float first_y =
+                options_center_y + total_h * 0.5f - button_h * 0.5f;
+
+            auto* menu = cocos2d::Menu::create();
+            menu->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, options_center_y));
+
+            for (size_t i = 0; i < choices.size(); ++i) {
+                const auto& entry = choices[i];
+                const bool is_leave = (entry.first == "离开");
+                const std::string normal_path = is_leave
+                    ? "images/events/btn_leave.png"
+                    : "images/events/btn_option.png";
+                const std::string selected_path = is_leave
+                    ? "images/events/btn_leave.png"
+                    : "images/events/btn_option_hanging.png";
+                auto* item = cocos2d::MenuItemImage::create(
+                    normal_path, selected_path,
+                    [entry](cocos2d::Ref*) { entry.second(); });
+                if (item == nullptr) {
+                    continue;
+                }
+                const auto item_size = item->getContentSize();
+                if (item_size.height > 0.0f) {
+                    item->setScale(button_h / item_size.height);
+                }
+                const float y = first_y - i * (button_h + padding);
+                item->setPosition(cocos2d::Vec2(
+                    0.0f, y - options_center_y));
+                menu->addChild(item);
+
+                auto* label = cocos2d::Label::createWithSystemFont(
+                    entry.first, ui_theme::kFont, 22);
+                label->setColor(is_leave
+                    ? cocos2d::Color3B(230, 180, 80)
+                    : cocos2d::Color3B(235, 235, 245));
+                label->setWidth(
+                    item_size.width * item->getScale() * 0.88f);
+                label->setAlignment(cocos2d::TextHAlignment::CENTER);
+                label->setPosition(origin + cocos2d::Vec2(
+                    size.width * 0.5f, y));
+                overlay->addChild(label, 2);
+            }
+            overlay->addChild(menu);
+        } else {
+            auto* menu = cocos2d::Menu::create();
+            for (const auto& entry : choices) {
+                auto* label = cocos2d::Label::createWithSystemFont(
+                    entry.first, ui_theme::kFont, 22);
+                auto* item = cocos2d::MenuItemLabel::create(
+                    label,
+                    [entry](cocos2d::Ref*) { entry.second(); });
+                menu->addChild(item);
+            }
+            menu->alignItemsVerticallyWithPadding(16.0f);
+            menu->setPosition(
+                origin + cocos2d::Vec2(
+                    size.width * 0.5f,
+                    size.height * (has_image ? 0.30f : 0.34f)));
+            overlay->addChild(menu);
+        }
+
+        // 拦截下层地图点击。
+        auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+        swallow->setSwallowTouches(true);
+        swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        _eventDispatcher->addEventListenerWithSceneGraphPriority(
+            swallow, overlay);
     }
 
     void MapScene::CloseOverlay()
@@ -674,6 +849,7 @@ namespace ccg {
             overlay_->removeFromParent();
             overlay_ = nullptr;
         }
+        pending_relic_id_.clear();
     }
 
     void MapScene::ShowBag()
