@@ -295,6 +295,12 @@ namespace ccg {
         auto& context = GameContext::Get();
         auto& runManager = context.run();
 
+        // 本局已结束：点击地图节点时用结算背景图 + 文字图片提示。
+        if (runManager.finished()) {
+            ShowRunFinishedOverlay();
+            return;
+        }
+
         // 1. 检查节点是否可达
         const auto reachable = runManager.ReachableNodes();
 
@@ -634,6 +640,69 @@ namespace ccg {
         };
         _eventDispatcher->addEventListenerWithSceneGraphPriority(
             swallow, overlay);
+    }
+
+    void MapScene::ShowRunFinishedOverlay()
+    {
+        CloseOverlay();
+
+        auto& context = GameContext::Get();
+        const auto& state = context.run().run();
+
+        auto* director = cocos2d::Director::getInstance();
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+        const float centerX = origin.x + size.width * 0.5f;
+        const float centerY = origin.y + size.height * 0.5f;
+
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 220), size.width, size.height);
+        overlay->setPosition(origin);
+        addChild(overlay, 20);
+        overlay_ = overlay;
+
+        const std::string background =
+            std::string("images/result/result_") +
+            (state.victory ? "victory_" : "defeat_") +
+            (state.character.empty() ? "ironwall" : state.character) + ".png";
+        if (auto* bg = cocos2d::Sprite::create(background)) {
+            const auto img = bg->getContentSize();
+            bg->setScale(std::max(size.width / img.width,
+                                  size.height / img.height));
+            bg->setPosition(centerX, centerY);
+            overlay->addChild(bg, 0);
+        }
+
+        if (auto* text = cocos2d::Sprite::create(
+                "images/common/run_finished_text.png")) {
+            const auto img = text->getContentSize();
+            const float scale = std::min(
+                size.width * 0.62f / img.width,
+                size.height * 0.40f / img.height);
+            text->setScale(scale);
+            text->setPosition(centerX, centerY + 30.0f);
+            overlay->addChild(text, 1);
+        }
+
+        auto* back_label = ui_theme::CreateLabel(
+            "返回主菜单", ui_theme::kFont, 30);
+        back_label->setColor(ui_theme::kAccent);
+        auto* back_item = cocos2d::MenuItemLabel::create(
+            back_label,
+            [](cocos2d::Ref*) {
+                SceneManager::Get().GoTo(SceneId::kMainMenu);
+            });
+        auto* menu = cocos2d::Menu::create(back_item, nullptr);
+        menu->setPosition(centerX, origin.y + 80.0f);
+        overlay->addChild(menu, 2);
+
+        auto* blocker = cocos2d::EventListenerTouchOneByOne::create();
+        blocker->setSwallowTouches(true);
+        blocker->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        overlay->getEventDispatcher()
+            ->addEventListenerWithSceneGraphPriority(blocker, overlay);
     }
 
     void MapScene::ShowRelicObtained(const std::string& relic_id)

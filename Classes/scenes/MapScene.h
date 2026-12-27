@@ -43,6 +43,8 @@ namespace ccg {
         void ResolveTreasureNode();
         // 文本事件：展示选项，点选后结算
         void ShowEventChoice();
+        // 本局已结束：用结算背景图 + 文字图片提示
+        void ShowRunFinishedOverlay();
         // 事件选择后的结算卷轴；relic_id 非空时关闭卷轴后继续展示遗物。
         void ShowEventResult(const std::string& text, const std::string& relic_id);
         // 获得遗物：展示遗物图标 + 名称 + 描述（代替 MessageBox）

@@ -317,7 +317,81 @@ class VolumeSlider : public cocos2d::Node {
             return;
         }
 
+        // 已通关/已失败的存档不能再继续；用文字图片弹窗。
+        if (context.run().finished()) {
+            ShowRunFinishedPopup();
+            return;
+        }
+
         SceneManager::Get().GoTo(SceneId::kMap);
+    }
+
+    void MainMenuScene::ShowRunFinishedPopup()
+    {
+        if (getChildByName("run_finished_layer") != nullptr) {
+            return;
+        }
+
+        auto* director = cocos2d::Director::getInstance();
+        const auto size = director->getVisibleSize();
+        const auto origin = director->getVisibleOrigin();
+        const float centerX = origin.x + size.width / 2.0f;
+        const float centerY = origin.y + size.height / 2.0f;
+
+        auto* overlay = cocos2d::LayerColor::create(
+            cocos2d::Color4B(0, 0, 0, 190), size.width, size.height);
+        overlay->setPosition(origin);
+        overlay->setName("run_finished_layer");
+        addChild(overlay, 100);
+
+        auto* blocker = cocos2d::EventListenerTouchOneByOne::create();
+        blocker->setSwallowTouches(true);
+        blocker->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+            return true;
+        };
+        overlay->getEventDispatcher()
+            ->addEventListenerWithSceneGraphPriority(blocker, overlay);
+
+        auto* picture = cocos2d::Sprite::create(
+            "images/common/run_finished_text.png");
+        if (picture == nullptr) {
+            picture = cocos2d::Sprite::create(
+                "images/events/panel_result_scroll.png");
+        }
+        if (picture != nullptr) {
+            const auto img = picture->getContentSize();
+            const float scale = std::min(
+                size.width * 0.60f / img.width,
+                size.height * 0.40f / img.height);
+            picture->setScale(scale);
+            picture->setPosition(centerX, centerY + 80.0f);
+            overlay->addChild(picture, 1);
+        }
+
+        const auto on_new_game = [this, overlay](cocos2d::Ref*) {
+            overlay->removeFromParent();
+            SceneManager::Get().GoTo(SceneId::kModeSelect);
+        };
+        const auto on_close = [overlay](cocos2d::Ref*) {
+            overlay->removeFromParent();
+        };
+
+        auto* new_game_label = ui_theme::CreateLabel(
+            "开始新游戏", ui_theme::kFont, 32);
+        new_game_label->setColor(ui_theme::kAccent);
+        auto* new_game_item = cocos2d::MenuItemLabel::create(
+            new_game_label, on_new_game);
+        auto* close_label = ui_theme::CreateLabel(
+            "返回", ui_theme::kFont, 32);
+        close_label->setColor(ui_theme::kText);
+        auto* close_item = cocos2d::MenuItemLabel::create(
+            close_label, on_close);
+
+        auto* menu = cocos2d::Menu::create(
+            new_game_item, close_item, nullptr);
+        menu->alignItemsHorizontallyWithPadding(48.0f);
+        menu->setPosition(centerX, centerY - 70.0f);
+        overlay->addChild(menu, 2);
     }
 
     void MainMenuScene::OnSettings()

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "cocos2d.h"
 
 namespace ccg {
@@ -16,6 +18,7 @@ namespace ccg {
         void OnSettings();
         void OnQuit();
         void ShowRestartReminder();
+        void ShowRunFinishedPopup();
     };
 
 } // namespace ccg
