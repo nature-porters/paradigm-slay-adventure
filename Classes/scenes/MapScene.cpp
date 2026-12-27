@@ -579,7 +579,7 @@ namespace ccg {
 
         // 结算时蒙版上只有一张卷轴。
         auto* overlay = cocos2d::LayerColor::create(
-            cocos2d::Color4B(70, 70, 70, 230), size.width, size.height);
+            cocos2d::Color4B(45, 45, 45, 235), size.width, size.height);
         overlay->setPosition(origin);
         addChild(overlay, 30);
         overlay_ = overlay;
@@ -682,7 +682,7 @@ namespace ccg {
 
         auto* overlay = cocos2d::LayerColor::create(
             is_event
-                ? cocos2d::Color4B(70, 70, 70, 230)
+                ? cocos2d::Color4B(45, 45, 45, 235)
                 : cocos2d::Color4B(0, 0, 0, 170),
             size.width, size.height);
         overlay->setPosition(origin);
@@ -696,14 +696,14 @@ namespace ccg {
                 "images/events/title_" + event_id + ".png";
             if (cocos2d::FileUtils::getInstance()->isFileExist(title_path)) {
                 if (auto* title_sprite = cocos2d::Sprite::create(title_path)) {
-                    const float max_width = size.width * 0.46f;
-                    const float max_height = size.height * 0.22f;
+                    const float max_width = size.width * 0.34f;
+                    const float max_height = size.height * 0.16f;
                     const float scale = std::min(
                         max_width / title_sprite->getContentSize().width,
                         max_height / title_sprite->getContentSize().height);
                     title_sprite->setScale(scale);
                     title_sprite->setPosition(origin + cocos2d::Vec2(
-                        size.width * 0.5f, size.height * 0.885f));
+                        size.width * 0.5f, size.height * 0.90f));
                     overlay->addChild(title_sprite);
                     has_title_image = true;
                 }
@@ -714,16 +714,16 @@ namespace ccg {
         if (!image_path.empty()) {
             if (auto* image = cocos2d::Sprite::create(image_path)) {
                 const float max_width =
-                    size.width * (is_event ? 0.36f : 0.35f);
+                    size.width * (is_event ? 0.34f : 0.35f);
                 const float max_height =
-                    size.height * (is_event ? 0.36f : 0.35f);
+                    size.height * (is_event ? 0.34f : 0.35f);
                 const float scale = std::min(
                     max_width / image->getContentSize().width,
                     max_height / image->getContentSize().height);
                 image->setScale(scale);
                 image->setPosition(origin + cocos2d::Vec2(
                     size.width * 0.5f,
-                    size.height * (is_event ? 0.592f : 0.58f)));
+                    size.height * (is_event ? 0.60f : 0.58f)));
                 overlay->addChild(image);
                 has_image = true;
             }
@@ -737,7 +737,7 @@ namespace ccg {
                 origin + cocos2d::Vec2(
                     size.width * 0.5f,
                     size.height * (is_event
-                        ? 0.885f
+                        ? 0.90f
                         : (has_image ? 0.82f : 0.74f))));
             overlay->addChild(title_label);
         }
@@ -764,13 +764,13 @@ namespace ccg {
         }
 
         if (use_event_buttons) {
-            const float button_h = 84.0f;
+            const float button_h = 72.0f;
             const float padding = 10.0f;
             const int count = static_cast<int>(choices.size());
             const float total_h = count > 0
                 ? count * button_h + (count - 1) * padding
                 : 0.0f;
-            const float options_center_y = origin.y + size.height * 0.212f;
+            const float options_center_y = origin.y + size.height * 0.225f;
             const float first_y =
                 options_center_y + total_h * 0.5f - button_h * 0.5f;
 
@@ -803,12 +803,12 @@ namespace ccg {
                 menu->addChild(item);
 
                 auto* label = cocos2d::Label::createWithSystemFont(
-                    entry.first, ui_theme::kFont, 22);
+                    entry.first, ui_theme::kFont, 19);
                 label->setColor(is_leave
                     ? cocos2d::Color3B(230, 180, 80)
                     : cocos2d::Color3B(235, 235, 245));
                 label->setWidth(
-                    item_size.width * item->getScale() * 0.88f);
+                    item_size.width * item->getScale() * 0.95f);
                 label->setAlignment(cocos2d::TextHAlignment::CENTER);
                 label->setPosition(origin + cocos2d::Vec2(
                     size.width * 0.5f, y));
