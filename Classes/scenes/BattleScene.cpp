@@ -113,6 +113,8 @@ bool BattleScene::init() {
           {
               OnEvent(event);
           });
+      // 进入战斗时忽略大厅阶段遗留的错误文本。
+      last_action_error_ = room->LastError();
   }
 
   scheduleUpdate();  // 不调用这句，update() 永远不会执行
@@ -146,6 +148,8 @@ void BattleScene::update(float dt) {
   if (driver_->state().result != BattleResult::kNone && !battle_end_handled_) {
     OnBattleEnd(driver_->state().result);
   }
+  // 联机客机的拒绝原因是异步到达的，轮询显示；相同错误只提示一次。
+  ShowActionError();
 }
 
 void BattleScene::BuildLayout() {
@@ -389,6 +393,15 @@ void BattleScene::BuildLayout() {
   back_menu->setPosition(cocos2d::Vec2(visible.width - 45.0f,
                                        visible.height - 40.0f));
   addChild(back_menu, 10);
+
+  // 战斗日志按钮：打开当前战斗的关键事件记录。
+  auto* log_label = MakeLabel("日志", kBodySize, kAccentColor);
+  auto* log_item = cocos2d::MenuItemLabel::create(
+      log_label, [this](cocos2d::Ref*) { ShowLogOverlay(); });
+  auto* log_menu = cocos2d::Menu::create(log_item, nullptr);
+  log_menu->setPosition(cocos2d::Vec2(visible.width - 130.0f,
+                                      visible.height - 40.0f));
+  addChild(log_menu, 10);
 }
 
 void BattleScene::Refresh() {
@@ -777,6 +790,7 @@ void BattleScene::OnSelfClicked() {
   const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
   driver_->SubmitPlayCard(card_instance_id, kNoEnemy, local_player_);
+  ShowActionError();
 }
 
 void BattleScene::OnEnemyClicked(int enemy_id) {
@@ -798,12 +812,37 @@ void BattleScene::OnEnemyClicked(int enemy_id) {
   const int card_instance_id = selected_card_;
   selected_card_ = kNoCard;
   driver_->SubmitPlayCard(card_instance_id, enemy_id, kNoPlayer);
+  ShowActionError();
 }
 
 void BattleScene::OnEndTurnClicked() {
   if (driver_ != nullptr && driver_->CanAct()) {
     driver_->SubmitEndTurn();
+    ShowActionError();
   }
+}
+
+void BattleScene::ShowActionError() {
+  std::string message;
+  if (auto* local = dynamic_cast<LocalBattleDriver*>(driver_)) {
+    message = local->last_error();
+  } else if (auto* room = dynamic_cast<RoomManager*>(driver_)) {
+    message = room->LastError();
+  }
+  if (message.empty()) {
+    last_action_error_.clear();
+    return;
+  }
+  if (message == last_action_error_) {
+    return;
+  }
+  last_action_error_ = message;
+  const cocos2d::Size visible =
+      cocos2d::Director::getInstance()->getVisibleSize();
+  SpawnFloatingText(message,
+                    cocos2d::Vec2(visible.width * 0.5f,
+                                  visible.height * 0.58f),
+                    cocos2d::Color3B(255, 110, 110));
 }
 
 void BattleScene::OnBack() {
@@ -829,6 +868,82 @@ void BattleScene::ClosePileOverlay() {
     pile_overlay_->removeFromParent();
     pile_overlay_ = nullptr;
   }
+}
+
+void BattleScene::ShowLogOverlay() {
+  ClosePileOverlay();
+
+  auto* director = cocos2d::Director::getInstance();
+  const auto size = director->getVisibleSize();
+  const auto origin = director->getVisibleOrigin();
+
+  auto* overlay = cocos2d::LayerColor::create(
+      cocos2d::Color4B(0, 0, 0, 210), size.width, size.height);
+  overlay->setPosition(origin);
+  addChild(overlay, 20);
+  pile_overlay_ = overlay;
+
+  auto* title = MakeLabel("战斗日志", 30, kAccentColor);
+  title->setPosition(origin + cocos2d::Vec2(
+      size.width * 0.5f, size.height * 0.90f));
+  overlay->addChild(title);
+
+  std::string text;
+  if (auto* local = dynamic_cast<LocalBattleDriver*>(driver_)) {
+    text = local->log().ToText();
+  } else {
+    for (const auto& line : log_lines_) {
+      text += line;
+      text += '\n';
+    }
+  }
+
+  // 只显示最后 18 行，避免长战斗把整个屏幕撑满。
+  std::vector<std::string> lines;
+  std::size_t start = 0;
+  while (start < text.size()) {
+    const std::size_t end = text.find('\n', start);
+    if (end == std::string::npos) {
+      if (start < text.size()) {
+        lines.push_back(text.substr(start));
+      }
+      break;
+    }
+    lines.push_back(text.substr(start, end - start));
+    start = end + 1;
+  }
+  constexpr std::size_t kMaxLines = 18;
+  if (lines.size() > kMaxLines) {
+    lines.erase(lines.begin(), lines.end() - kMaxLines);
+  }
+  std::string tail;
+  for (const auto& line : lines) {
+    tail += line;
+    tail += '\n';
+  }
+
+  auto* body = MakeLabel(tail, kSmallSize, kTextColor);
+  body->setWidth(size.width * 0.78f);
+  body->setAlignment(cocos2d::TextHAlignment::LEFT);
+  body->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
+  body->setPosition(origin + cocos2d::Vec2(
+      size.width * 0.11f, size.height * 0.82f));
+  overlay->addChild(body);
+
+  auto* close_label = MakeLabel("关闭", kBodySize, kAccentColor);
+  auto* close_item = cocos2d::MenuItemLabel::create(
+      close_label, [this](cocos2d::Ref*) { ClosePileOverlay(); });
+  auto* close_menu = cocos2d::Menu::create(close_item, nullptr);
+  close_menu->setPosition(origin + cocos2d::Vec2(
+      size.width * 0.5f, size.height * 0.12f));
+  overlay->addChild(close_menu);
+
+  auto* swallow = cocos2d::EventListenerTouchOneByOne::create();
+  swallow->setSwallowTouches(true);
+  swallow->onTouchBegan = [](cocos2d::Touch*, cocos2d::Event*) {
+    return true;
+  };
+  _eventDispatcher->addEventListenerWithSceneGraphPriority(swallow, overlay);
 }
 
 void BattleScene::ShowPileOverlay(bool draw_pile) {
@@ -1144,6 +1259,10 @@ void BattleScene::AppendLog(const std::string& text) {
   // 只写到调试输出，排错时仍可在 VS 的输出窗口看到。
   if (!text.empty()) {
     CCLOG("[BattleScene] %s", text.c_str());
+    log_lines_.push_back(text);
+    if (log_lines_.size() > 200) {
+      log_lines_.erase(log_lines_.begin());
+    }
   }
 }
 
