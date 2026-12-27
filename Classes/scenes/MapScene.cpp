@@ -765,14 +765,14 @@ namespace ccg {
                 "images/events/title_" + event_id + ".png";
             if (cocos2d::FileUtils::getInstance()->isFileExist(title_path)) {
                 if (auto* title_sprite = cocos2d::Sprite::create(title_path)) {
-                    const float max_width = size.width * 0.25f;
-                    const float max_height = size.height * 0.11f;
+                    const float max_width = size.width * 0.22f;
+                    const float max_height = size.height * 0.09f;
                     const float scale = std::min(
                         max_width / title_sprite->getContentSize().width,
                         max_height / title_sprite->getContentSize().height);
                     title_sprite->setScale(scale);
                     title_sprite->setPosition(origin + cocos2d::Vec2(
-                        size.width * 0.5f, size.height * 0.92f));
+                        size.width * 0.5f, size.height * 0.935f));
                     overlay->addChild(title_sprite);
                     has_title_image = true;
                 }
@@ -783,16 +783,16 @@ namespace ccg {
         if (!image_path.empty()) {
             if (auto* image = cocos2d::Sprite::create(image_path)) {
                 const float max_width =
-                    size.width * (is_event ? 0.42f : 0.35f);
+                    size.width * (is_event ? 0.32f : 0.35f);
                 const float max_height =
-                    size.height * (is_event ? 0.42f : 0.35f);
+                    size.height * (is_event ? 0.32f : 0.35f);
                 const float scale = std::min(
                     max_width / image->getContentSize().width,
                     max_height / image->getContentSize().height);
                 image->setScale(scale);
                 image->setPosition(origin + cocos2d::Vec2(
                     size.width * 0.5f,
-                    size.height * (is_event ? 0.60f : 0.58f)));
+                    size.height * (is_event ? 0.68f : 0.58f)));
                 overlay->addChild(image);
                 has_image = true;
             }
@@ -806,13 +806,13 @@ namespace ccg {
                 origin + cocos2d::Vec2(
                     size.width * 0.5f,
                     size.height * (is_event
-                        ? 0.92f
+                        ? 0.935f
                         : (has_image ? 0.82f : 0.74f))));
             overlay->addChild(title_label);
         }
 
         // 事件弹窗用图片代替正文；非事件弹层仍显示正文。
-        if (!has_image && !body.empty()) {
+        if (!is_event && !has_image && !body.empty()) {
             auto* body_label = cocos2d::Label::createWithSystemFont(
                 body, ui_theme::kFont, 20);
             body_label->setColor(cocos2d::Color3B(235, 235, 245));
@@ -821,6 +821,33 @@ namespace ccg {
             body_label->setPosition(
                 origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.58f));
             overlay->addChild(body_label);
+        }
+
+        // 事件正文卷轴：放在事件图画和第一个选项之间，略微遮住图画底部。
+        if (is_event && !body.empty()) {
+            const float body_y = origin.y + size.height * 0.464f;
+            if (auto* scroll = cocos2d::Sprite::create(
+                    "images/events/panel_event_body_scroll.png")) {
+                const float max_width = 350.0f;
+                const float max_height = 140.0f;
+                const float scale = std::min(
+                    max_width / scroll->getContentSize().width,
+                    max_height / scroll->getContentSize().height);
+                scroll->setScale(scale);
+                scroll->setColor(cocos2d::Color3B(190, 180, 165));
+                scroll->setPosition(origin + cocos2d::Vec2(
+                    size.width * 0.5f, body_y));
+                overlay->addChild(scroll, 2);
+            }
+
+            auto* body_label = cocos2d::Label::createWithSystemFont(
+                body, ui_theme::kFont, 19);
+            body_label->setColor(cocos2d::Color3B(55, 38, 24));
+            body_label->setWidth(280.0f);
+            body_label->setAlignment(cocos2d::TextHAlignment::CENTER);
+            body_label->setPosition(origin + cocos2d::Vec2(
+                size.width * 0.5f, body_y));
+            overlay->addChild(body_label, 3);
         }
 
         // 事件选项使用图片按钮；非事件弹层继续使用文字按钮。
@@ -839,7 +866,7 @@ namespace ccg {
             const float total_h = count > 0
                 ? count * button_h + (count - 1) * padding
                 : 0.0f;
-            const float options_center_y = origin.y + size.height * 0.195f;
+            const float options_center_y = origin.y + size.height * 0.178f;
             const float first_y =
                 options_center_y + total_h * 0.5f - button_h * 0.5f;
 
