@@ -1,0 +1,58 @@
+[
+  {
+    "id": "encounter_slime",
+    "name": "酸液史莱姆",
+    "enemies": ["slime"],
+    "boss": false,
+    "tier": "battle"
+  },
+  {
+    "id": "encounter_cultist",
+    "name": "邪教徒",
+    "enemies": ["cultist"],
+    "boss": false,
+    "tier": "battle"
+  },
+  {
+    "id": "encounter_slimes",
+    "name": "史莱姆群",
+    "enemies": ["slime", "slime"],
+    "boss": false,
+    "tier": "battle"
+  },
+  {
+    "id": "encounter_mixed",
+    "name": "史莱姆与邪教徒",
+    "enemies": ["slime", "cultist"],
+    "boss": false,
+    "tier": "battle"
+  },
+  {
+    "id": "encounter_cultist_pair",
+    "name": "邪教徒双人组",
+    "enemies": ["cultist", "cultist"],
+    "boss": false,
+    "tier": "battle"
+  },
+  {
+    "id": "encounter_nob",
+    "name": "大块头地精",
+    "enemies": ["gremlin_nob"],
+    "boss": false,
+    "tier": "elite"
+  },
+  {
+    "id": "encounter_jaw_worm",
+    "name": "颚虫",
+    "enemies": ["jaw_worm"],
+    "boss": false,
+    "tier": "elite"
+  },
+  {
+    "id": "encounter_slime_boss",
+    "name": "史莱姆首领",
+    "enemies": ["slime_boss"],
+    "boss": true,
+    "tier": "boss"
+  }
+]

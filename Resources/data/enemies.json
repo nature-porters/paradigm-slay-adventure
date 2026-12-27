@@ -1,0 +1,86 @@
+[
+  {
+    "id": "slime",
+    "name": "酸液史莱姆",
+    "max_hp": 28,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 50 },
+        "intent": {
+          "kind": "attack_defend", "damage": 5, "hits": 1, "block": 5,
+          "label": "硬化撞击"
+        }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 7, "hits": 1, "label": "酸液喷射" }
+      }
+    ]
+  },
+  {
+    "id": "cultist",
+    "name": "邪教徒",
+    "max_hp": 32,
+    "rules": [
+      {
+        "when": { "kind": "round_at_least", "value": 2 },
+        "intent": { "kind": "attack", "damage": 6, "hits": 1, "label": "暗影打击" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": {
+          "kind": "debuff", "status": "poison", "stacks": 2,
+          "label": "诅咒低语"
+        }
+      }
+    ]
+  },
+  {
+    "id": "jaw_worm",
+    "name": "颚虫",
+    "max_hp": 45,
+    "rules": [
+      {
+        "when": { "kind": "round_at_least", "value": 3 },
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "撕咬" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 8, "hits": 1, "label": "撞击" }
+      }
+    ]
+  },
+  {
+    "id": "gremlin_nob",
+    "name": "大块头地精",
+    "max_hp": 55,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 40 },
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "狂暴猛击" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": { "kind": "attack", "damage": 9, "hits": 1, "label": "重锤" }
+      }
+    ]
+  },
+  {
+    "id": "slime_boss",
+    "name": "史莱姆首领",
+    "max_hp": 90,
+    "rules": [
+      {
+        "when": { "kind": "hp_below_pct", "value": 50 },
+        "intent": { "kind": "attack", "damage": 12, "hits": 1, "label": "重压" }
+      },
+      {
+        "when": { "kind": "always" },
+        "intent": {
+          "kind": "attack_defend", "damage": 8, "hits": 1, "block": 6,
+          "label": "黏液护体"
+        }
+      }
+    ]
+  }
+]

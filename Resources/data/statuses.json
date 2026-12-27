@@ -1,0 +1,34 @@
+[
+  {
+    "id": "poison",
+    "name": "中毒",
+    "debuff": true,
+    "bypass_block": true,
+    "decays_at_turn_end": true,
+    "max_stacks": -1
+  },
+  {
+    "id": "strength",
+    "name": "力量",
+    "debuff": false,
+    "bypass_block": false,
+    "decays_at_turn_end": false,
+    "max_stacks": -1
+  },
+  {
+    "id": "weak",
+    "name": "虚弱",
+    "debuff": true,
+    "bypass_block": false,
+    "decays_at_turn_end": true,
+    "max_stacks": -1
+  },
+  {
+    "id": "barricade",
+    "name": "壁垒",
+    "debuff": false,
+    "bypass_block": false,
+    "decays_at_turn_end": false,
+    "max_stacks": 1
+  }
+]

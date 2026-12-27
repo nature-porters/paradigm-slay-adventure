@@ -1,0 +1,20 @@
+{
+  "id": "chapter1",
+  "name": "余烬回廊",
+  "rows": 7,
+  "start_node": 0,
+  "nodes": [
+    { "id": 0, "row": 0, "type": "battle", "encounter": "encounter_slime", "next": [1, 2] },
+    { "id": 1, "row": 1, "type": "battle", "encounter": "", "next": [3, 4] },
+    { "id": 2, "row": 1, "type": "battle", "encounter": "", "next": [4] },
+    { "id": 3, "row": 2, "type": "event", "event": "", "encounter": "", "next": [5] },
+    { "id": 4, "row": 2, "type": "battle", "encounter": "", "next": [5, 6] },
+    { "id": 5, "row": 3, "type": "elite", "encounter": "encounter_nob", "next": [7] },
+    { "id": 6, "row": 3, "type": "rest", "encounter": "", "next": [8] },
+    { "id": 7, "row": 4, "type": "treasure", "encounter": "", "next": [9] },
+    { "id": 8, "row": 4, "type": "elite", "encounter": "encounter_jaw_worm", "next": [9, 10] },
+    { "id": 9, "row": 5, "type": "rest", "encounter": "", "next": [11] },
+    { "id": 10, "row": 5, "type": "event", "event": "", "encounter": "", "next": [11] },
+    { "id": 11, "row": 6, "type": "boss", "encounter": "encounter_slime_boss", "next": [] }
+  ]
+}
