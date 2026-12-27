@@ -394,10 +394,14 @@ void BattleScene::BuildLayout() {
                                        visible.height - 40.0f));
   addChild(back_menu, 10);
 
-  // 战斗日志按钮：打开当前战斗的关键事件记录。
-  auto* log_label = MakeLabel("日志", kBodySize, kAccentColor);
-  auto* log_item = cocos2d::MenuItemLabel::create(
-      log_label, [this](cocos2d::Ref*) { ShowLogOverlay(); });
+  // 战斗日志按钮：使用图片按钮，打开当前战斗的关键事件记录。
+  auto* log_item = cocos2d::MenuItemImage::create(
+      "images/battle/icon_log.png",
+      "images/battle/icon_log.png",
+      [this](cocos2d::Ref*) { ShowLogOverlay(); });
+  if (log_item != nullptr) {
+    log_item->setScale(0.4f);
+  }
   auto* log_menu = cocos2d::Menu::create(log_item, nullptr);
   log_menu->setPosition(cocos2d::Vec2(visible.width - 160.0f,
                                       visible.height - 40.0f));
