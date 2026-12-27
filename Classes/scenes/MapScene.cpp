@@ -386,6 +386,7 @@ namespace ccg {
             !file_utils->isFileExist("images/rest/btn_rest_shop.png")) {
             ShowChoiceOverlay(
                 "休息：选择一项",
+                "",
                 {
                     {"回血（回复 30% 最大生命）", heal},
                     {"进入商店", shop},
@@ -509,43 +510,53 @@ namespace ccg {
 
     void MapScene::ShowEventChoice()
     {
-        ShowChoiceOverlay(
-            "矿工拦住了你：付出 10 点生命，换一件遗物？",
-            {
+        auto& ctx = GameContext::Get();
+        const EventDef* ev = ctx.run().CurrentEvent();
+
+        // 事件定义缺失/未知：兜底给一个“继续前进”。
+        if (ev == nullptr) {
+            ShowChoiceOverlay(
+                "……",
+                "",
                 {
-                    "换取遗物（-10 生命）",
-                    [this]() {
-                        auto& ctx = GameContext::Get();
-                        // 记录结算前的遗物数：结算后变多说明真拿到了遗物，
-                        // 用素材图展示；否则退回文字提示。
-                        const size_t before = ctx.run().run().relics.size();
-                        const std::string result = ctx.run().ResolveEvent(0, 0);
-                        const bool gained = ctx.run().run().relics.size() > before;
-                        ctx.SaveRun();
-                        RefreshMap();
-                        RefreshStatus();
-                        if (gained) {
-                            ShowRelicObtained(ctx.run().run().relics.back());
-                        } else {
+                    {
+                        "继续前进",
+                        [this]() {
+                            auto& c = GameContext::Get();
+                            c.SaveRun();
                             CloseOverlay();
-                            cocos2d::MessageBox(result.c_str(), "事件");
+                            RefreshMap();
+                            RefreshStatus();
                         }
+                    },
+                }
+            );
+            return;
+        }
+
+        // 按条件筛出可选选项，每个选项对应一个结算回调。
+        std::vector<std::pair<std::string, std::function<void()>>> choices;
+        for (int i : ctx.run().CurrentEventOptions()) {
+            const auto& opt = ev->options[static_cast<size_t>(i)];
+            choices.push_back({
+                opt.text,
+                [this, i]() {
+                    auto& c = GameContext::Get();
+                    const EventResult res = c.run().ApplyCurrentEvent(i);
+                    c.SaveRun();
+                    CloseOverlay();
+                    RefreshMap();
+                    RefreshStatus();
+                    if (!res.relic_id.empty()) {
+                        ShowRelicObtained(res.relic_id);
+                    } else if (!res.text.empty()) {
+                        cocos2d::MessageBox(res.text.c_str(), "事件");
                     }
-                },
-                {
-                    "离开",
-                    [this]() {
-                        auto& ctx = GameContext::Get();
-                        const std::string result = ctx.run().ResolveEvent(0, 1);
-                        ctx.SaveRun();
-                        CloseOverlay();
-                        RefreshMap();
-                        RefreshStatus();
-                        cocos2d::MessageBox(result.c_str(), "事件");
-                    }
-                },
-            }
-        );
+                }
+            });
+        }
+
+        ShowChoiceOverlay(ev->title, ev->body, choices);
     }
 
     void MapScene::ShowRelicObtained(const std::string& relic_id)
@@ -580,6 +591,7 @@ namespace ccg {
 
     void MapScene::ShowChoiceOverlay(
         const std::string& title,
+        const std::string& body,
         const std::vector<std::pair<std::string, std::function<void()>>>& choices)
     {
         CloseOverlay();
@@ -595,11 +607,23 @@ namespace ccg {
         overlay_ = overlay;
 
         auto* title_label = cocos2d::Label::createWithSystemFont(
-            title, ui_theme::kFont, 30);
+            title, ui_theme::kFont, 32);
         title_label->setColor(cocos2d::Color3B(230, 180, 80));
         title_label->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.62f));
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.74f));
         overlay->addChild(title_label);
+
+        // 可选正文：事件描述，放在标题下方，支持换行。
+        if (!body.empty()) {
+            auto* body_label = cocos2d::Label::createWithSystemFont(
+                body, ui_theme::kFont, 20);
+            body_label->setColor(cocos2d::Color3B(235, 235, 245));
+            body_label->setWidth(size.width * 0.62f);
+            body_label->setAlignment(cocos2d::TextHAlignment::CENTER);
+            body_label->setPosition(
+                origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.58f));
+            overlay->addChild(body_label);
+        }
 
         auto* menu = cocos2d::Menu::create();
         for (const auto& entry : choices) {
@@ -614,7 +638,7 @@ namespace ccg {
 
         menu->alignItemsVerticallyWithPadding(16.0f);
         menu->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.42f));
+            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.34f));
         overlay->addChild(menu);
     }
 

@@ -103,10 +103,20 @@ class RunManager {
 
   // 非战斗节点（委托给 EventManager）：休息 / 宝箱 / 文本事件。
   //   ResolveRest: choice 0=回血(30%最大生命)，1=选择删牌（返回后再调 RestRemoveCard）；
-  //   ResolveTreasure: 随机获得一件未拥有的遗物；
-  //   ResolveEvent: event_id 对应固定小事件，choice 0/1 是玩家选项，返回展示文本。
+  //   ResolveTreasure: 随机获得一件未拥有的遗物。
   EventOutcome ResolveRest(int choice);
   EventOutcome ResolveTreasure();
+
+  // ---- 数据驱动事件（当前节点是 kEvent 时用）----
+  //   当前节点的 EventDef（按节点 event 字段查 events.json）。非事件节点返回 nullptr。
+  const EventDef* CurrentEvent() const;
+  //   当前事件里满足显示条件的选项下标（升序）。
+  std::vector<int> CurrentEventOptions() const;
+  //   结算当前事件的第 option_index 个选项，写回 RunState，返回结果（含文本/遗物/卡牌）。
+  EventResult ApplyCurrentEvent(int option_index);
+
+  // 旧接口（兼容联机 CoopRunManager）：event_id 当作 events.json 数组下标，
+  // choice 当作选项下标。返回结算文本，越界返回空串。
   std::string ResolveEvent(int event_id, int choice);
 
   bool finished() const { return run_.finished; }

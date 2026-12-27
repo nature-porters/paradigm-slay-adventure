@@ -28,6 +28,7 @@ struct EncounterDef {
   std::string name;                     // "酸液史莱姆"
   std::vector<std::string> enemies;     // 敌人 def_id 列表，如 ["slime"]
   bool boss = false;                    // 是否首领战
+  std::string tier = "battle";          // "battle" / "elite" / "boss"，随机抽遭遇用
 };
 
 class ContentDatabase {
@@ -41,6 +42,9 @@ class ContentDatabase {
 
   // 按 id 查遭遇。查不到返回 nullptr。
   const EncounterDef* Encounter(const EncounterId& id) const;
+
+  // 返回指定难度（tier）下所有遭遇的 id，用于"节点没写死遭遇时随机抽"。
+  std::vector<std::string> EncounterIds(const std::string& tier) const;
 
  private:
   std::map<std::string, EnemyDef> enemies_;

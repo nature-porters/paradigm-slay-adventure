@@ -95,6 +95,7 @@ bool ContentDatabase::Load(const std::string& enemies_path,
       enc.name = item.value("name", "");
       enc.enemies = item.value("enemies", std::vector<std::string>{});
       enc.boss = item.value("boss", false);
+      enc.tier = item.value("tier", "battle");
       encounters_[enc.id] = std::move(enc);
     }
   }
@@ -110,6 +111,17 @@ const EnemyDef* ContentDatabase::Enemy(const std::string& id) const {
 const EncounterDef* ContentDatabase::Encounter(const EncounterId& id) const {
   auto it = encounters_.find(id);
   return it == encounters_.end() ? nullptr : &it->second;
+}
+
+std::vector<std::string> ContentDatabase::EncounterIds(
+    const std::string& tier) const {
+  std::vector<std::string> ids;
+  for (const auto& kv : encounters_) {
+    if (kv.second.tier == tier) {
+      ids.push_back(kv.first);
+    }
+  }
+  return ids;
 }
 
 }  // namespace ccg

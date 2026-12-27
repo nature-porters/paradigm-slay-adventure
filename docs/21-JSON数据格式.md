@@ -15,7 +15,8 @@
 | `relics.json` | 遗物定义 | 4 | C |
 | `enemies.json` | 敌人定义 | 5 | C |
 | `encounters.json` | 遭遇（敌人组合） | 6 | C |
-| `maps/chapter1.json` | 章节地图 | 7 | C |
+| `events.json` | 事件定义 | 7 | C |
+| `maps/chapter1.json` | 章节地图 | 8 | C |
 
 **为什么有顺序**：角色引用卡牌和遗物，遭遇引用敌人，地图引用遭遇。
 被引用的先加载，校验时才能检查"引用是否存在"。
@@ -220,6 +221,7 @@
 | `name` | string | 是 | 中文名 |
 | `enemies` | string[] | 是 | 引用 enemies.json，至少 1 个 |
 | `boss` | bool | 否 | 是否首领战 |
+| `tier` | string | 否 | `battle` / `elite` / `boss`，随机抽遭遇用，默认 `battle` |
 
 ```json
 { "id": "encounter_slime", "name": "史莱姆", "enemies": ["slime"], "boss": false }
@@ -247,6 +249,7 @@
 | `row` | int | 是 | 0 开始 |
 | `type` | string | 是 | `battle` / `elite` / `rest` / `treasure` / `event` / `boss` |
 | `encounter` | string | 战斗/精英/首领必填 | 引用 encounters.json |
+| `event` | string | 事件节点必填 | 引用 events.json |
 | `next` | int[] | 是 | 只能指向 row + 1 的节点；终点为空数组 |
 
 ```json
@@ -261,7 +264,47 @@
 
 ---
 
-## 10. 校验清单（加载器必须检查）
+## 10. `events.json`
+
+对应 `adventure/EventManager.h` 的 `EventDef` / `EventOption`。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 唯一 |
+| `title` | string | 是 | 事件标题 |
+| `body` | string | 否 | 正文描述 |
+| `options` | array | 是 | 至少 1 个选项 |
+
+选项字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `text` | string | 是 | 按钮文字 |
+| `condition` | object | 否 | 显示条件，缺省 `always` |
+| `effects` | array | 否 | 选择后依次结算 |
+| `result` | string | 否 | 结算后展示文本 |
+
+条件 `condition.kind`：`always` / `hp_above` / `hp_below` / `gold_above` / `gold_below` / `has_relic`（配 `relic`）/ `has_card`（配 `card`），阈值用 `value`。
+
+效果 `effects[].kind`：`heal` / `lose_hp` / `gain_gold` / `lose_gold` / `gain_relic` / `gain_card`（配 `card`）/ `remove_card`（配 `card`）/ `gain_max_hp`，数值用 `amount`。
+
+```json
+{
+  "id": "miner", "title": "矿工的交易",
+  "body": "一个浑身煤灰的矿工拦住你……",
+  "options": [
+    { "text": "付出 10 点生命，换一件遗物",
+      "condition": { "kind": "hp_above", "value": 10 },
+      "effects": [ { "kind": "lose_hp", "amount": 10 }, { "kind": "gain_relic" } ],
+      "result": "你付出 10 点生命，从矿工手里换得一件遗物。" },
+    { "text": "离开", "result": "你摇了摇头，从矿工身边走过。" }
+  ]
+}
+```
+
+---
+
+## 11. 校验清单（加载器必须检查）
 
 - [ ] 所有 id 在各自文件内唯一
 - [ ] `characters.starting_deck` 恰好 10 张，且每张都在 cards 里
@@ -276,7 +319,7 @@
 
 ---
 
-## 11. 与 C++ 结构体对照
+## 12. 与 C++ 结构体对照
 
 | JSON 文件 | C++ 结构体 | 头文件 |
 | --- | --- | --- |
@@ -286,6 +329,7 @@
 | enemies | `EnemyDef` / `IntentRule` / `Intent` | `battle/Enemy.h` |
 | relics | `RelicDef` | `adventure/RelicManager.h` |
 | encounters | `EncounterDef` | `common/Types.h`（或 C 自己的结构） |
+| events | `EventDef` / `EventOption` | `adventure/EventManager.h` |
 | maps | `MapNode` | `adventure/MapNode.h` |
 
 > 首版 JSON 已放在 `Resources/data/`，可以直接拿来写加载器；

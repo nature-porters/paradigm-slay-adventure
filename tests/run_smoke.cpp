@@ -65,11 +65,8 @@ int main() {
     check(cfg.players[0].deck.size() >= 30,
           "战斗配置带至少 30 张牌（起手 5 + 手牌堆 25）");
     check(cfg.players[0].retain_block, "铁壁 retain_block=true");
-    check(cfg.enemies.size() == 1 && cfg.enemies[0].def_id == "cultist",
-          "encounter_cultist -> 1 个 cultist");
-    check(!cfg.enemies.empty() && cfg.enemies[0].def != nullptr &&
-              cfg.enemies[0].def->id == "cultist",
-          "敌人带 EnemyDef 指针（内容注册表）");
+    check(!cfg.enemies.empty(), "随机遭遇仍带敌人");
+    check(cfg.enemies[0].def != nullptr, "敌人带 EnemyDef 指针（内容注册表）");
   }
 
   // 4. 战斗结果 + 奖励 + 休息

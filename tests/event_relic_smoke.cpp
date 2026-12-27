@@ -91,21 +91,47 @@ int main() {
       check(ev.ResolveTreasure(&r) == EventOutcome::kGainedRelic, "宝箱得遗物");
       check(r.relics.size() == 2 && r.relics[1] != "iron_heart", "给的是新遗物");
     }
-    // 文本事件：扣血换遗物 / 回血 / 无事。
+    // 数据驱动事件：加载 events.json，验证条件 / 效果。
+    std::string ev_err;
+    check(ev.LoadFromJson("Resources/data/events.json", &ev_err), "加载 events.json");
+    check(ev.events().size() == 10, "10 个事件");
+
+    // PickRandom：同 seed + floor 结果一致（确定性随机）。
     {
       RunState r = run;
-      ev.ResolveTextEvent(&r, 0, 0);
-      check(r.hp == 40 && r.relics.size() == 2, "事件 0：扣 10 血换遗物");
+      r.seed = 12345;
+      r.floor = 3;
+      const EventDef* a = ev.PickRandom(r);
+      const EventDef* b = ev.PickRandom(r);
+      check(a != nullptr && a == b, "PickRandom 同 seed+floor 一致");
     }
+
+    const EventDef* miner = ev.Get("miner");
+    check(miner != nullptr && miner->title == "矿工的交易", "查到矿工事件");
+
+    // 条件：hp=50 >= 10，矿工的两个选项都满足。
     {
+      std::vector<int> opts = ev.EligibleOptions(run, *miner);
+      check(opts.size() == 2, "矿工两个选项都可选");
       RunState r = run;
-      ev.ResolveTextEvent(&r, 1, 0);
-      check(r.hp == 65, "事件 1：回 15 血");
+      EventResult res = ev.Resolve(&r, *miner, 0);
+      check(r.hp == 40 && r.relics.size() == 2 && !res.relic_id.empty(),
+            "矿工：扣 10 血得遗物");
     }
+    // 条件：游商「花 50 金币买遗物」在金币不足时不可选。
     {
-      RunState r = run;
-      ev.ResolveTextEvent(&r, 2, 0);
-      check(r.hp == 50 && r.relics.size() == 1, "事件 2：无事发生");
+      const EventDef* merchant = ev.Get("wandering_merchant");
+      check(merchant != nullptr, "查到游商事件");
+      RunState poor = run;  // gold = 0
+      check(ev.EligibleOptions(poor, *merchant).size() == 1,
+            "金币不足时游商只有「离开」可选");
+      RunState rich = run;
+      rich.gold = 100;
+      check(ev.EligibleOptions(rich, *merchant).size() == 3,
+            "金币充足时游商三选项都可选");
+      EventResult res = ev.Resolve(&rich, *merchant, 0);
+      check(rich.gold == 50 && rich.relics.size() == 2 && !res.relic_id.empty(),
+            "游商：花 50 金币得遗物");
     }
   }
 

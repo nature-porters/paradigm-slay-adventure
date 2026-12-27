@@ -25,6 +25,10 @@ struct MapNode {
   // 其他类型留空。
   std::string encounter;
 
+  // 事件节点（kEvent）必填，对应 events.json 的 id。
+  // 其他类型留空。
+  std::string event;
+
   // 下一行可以去的节点 id。空表示终点（Boss 之后）。
   // 只允许指向 row + 1 的节点，校验器会检查。
   std::vector<int> next;

@@ -49,6 +49,10 @@ NodeType ParseNodeType(const std::string& s) {
 const char* kBattleEncounters[] = {
     "encounter_slime", "encounter_cultist", "encounter_slimes"};
 
+// 事件节点随机挑一个事件。events.json 里的 id。
+const char* kEvents[] = {
+    "miner", "bonfire", "wandering_merchant", "mysterious_altar", "blacksmith"};
+
 }  // namespace
 
 // -----------------------------------------------------------------------------
@@ -221,6 +225,11 @@ void MapManager::Generate(uint64_t seed) {
               kBattleEncounters[rng.Range(0, 2)];
         } else if (t == NodeType::kElite) {
           node.encounter = "encounter_nob";
+        } else if (t == NodeType::kEvent) {
+          node.event =
+              kEvents[rng.Range(0, static_cast<int>(
+                                       sizeof(kEvents) / sizeof(kEvents[0])) -
+                                       1)];
         } else {
           node.encounter = "";
         }
@@ -270,6 +279,7 @@ bool MapManager::LoadFromJson(const std::string& path, std::string* error) {
     node.row = item.value("row", 0);
     node.type = ParseNodeType(item.value("type", "battle"));
     node.encounter = item.value("encounter", "");
+    node.event = item.value("event", "");
     node.next = item.value("next", std::vector<int>{});
     node.visited = false;
     nodes_.push_back(node);

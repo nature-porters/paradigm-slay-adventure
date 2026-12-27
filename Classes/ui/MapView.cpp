@@ -203,7 +203,7 @@ const char* MapView::IconFor(NodeType type) const {
     case NodeType::kRest: return "maps/icon_node_rest.png";
     case NodeType::kTreasure: return "maps/icon_node_treasure.png";
     case NodeType::kBoss: return "maps/icon_node_boss.png";
-    case NodeType::kEvent: return nullptr;  // 暂无事件图标，走色块兜底
+    case NodeType::kEvent: return "maps/random_node.png";
   }
   return nullptr;
 }

@@ -45,9 +45,10 @@ namespace ccg {
         void ShowEventChoice();
         // 获得遗物：展示遗物图标 + 名称 + 描述（代替 MessageBox）
         void ShowRelicObtained(const std::string& relic_id);
-        // 通用弹层：标题 + 一组按钮（label -> 回调）
+        // 通用弹层：标题 + 可选正文 + 一组按钮（label -> 回调）
         void ShowChoiceOverlay(
             const std::string& title,
+            const std::string& body,
             const std::vector<std::pair<std::string, std::function<void()>>>& choices);
         void CloseOverlay();
 

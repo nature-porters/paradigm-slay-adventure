@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "cards/Character.h"  // CharacterDatabase / CharacterDef 完整定义
+#include "common/Rng.h"
 
 #include <nlohmann_json/json.hpp>
 
@@ -27,6 +28,7 @@ constexpr const char* kMapPath = "Resources/data/maps/chapter1.json";
 constexpr const char* kEnemiesPath = "Resources/data/enemies.json";
 constexpr const char* kEncountersPath = "Resources/data/encounters.json";
 constexpr const char* kRelicsPath = "Resources/data/relics.json";
+constexpr const char* kEventsPath = "Resources/data/events.json";
 constexpr const char* kChapterId = "chapter1";
 
 // 每关战斗牌堆的余量规则：
@@ -147,6 +149,9 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   rewards_.SetRelicPool(all_relics);
   // 非战斗节点（休息/宝箱/事件）也需要遗物池。
   events_.SetRelicPool(all_relics);
+  // 数据驱动事件：从 events.json 加载事件定义（缺文件不致命，事件节点走兜底）。
+  std::string events_err;
+  events_.LoadFromJson(kEventsPath, &events_err);
   // 商店与奖励共用同一套卡池/遗物池。
   shop_.SetCardPool(def->card_pool);
   shop_.SetRelicPool(all_relics);
@@ -222,8 +227,21 @@ BattleConfig RunManager::MakeBattleConfig() const {
   config.players.push_back(player);
 
   const MapNode* node = map_.Get(run_.current_node);
-  if (node != nullptr && !node->encounter.empty()) {
-    const EncounterDef* enc = content_.Encounter(node->encounter);
+  if (node != nullptr) {
+    // 节点没写死遭遇时，按难度随机抽一个（确定性：seed + floor）。
+    std::string encounter_id = node->encounter;
+    if (encounter_id.empty()) {
+      const char* tier = (node->type == NodeType::kElite) ? "elite"
+                       : (node->type == NodeType::kBoss) ? "boss"
+                       : "battle";
+      const std::vector<std::string> ids = content_.EncounterIds(tier);
+      if (!ids.empty()) {
+        Rng rng(run_.seed + run_.floor);
+        encounter_id = ids[rng.Range(0, static_cast<int>(ids.size()) - 1)];
+      }
+    }
+
+    const EncounterDef* enc = content_.Encounter(encounter_id);
     if (enc != nullptr) {
       int enemy_id = 0;
       for (const auto& def_id : enc->enemies) {
@@ -391,8 +409,37 @@ EventOutcome RunManager::ResolveTreasure() {
   return events_.ResolveTreasure(&run_);
 }
 
+const EventDef* RunManager::CurrentEvent() const {
+  const MapNode* node = map_.Get(run_.current_node);
+  if (node == nullptr || node->type != NodeType::kEvent) {
+    return nullptr;
+  }
+  // 节点没写死具体事件（event 为空）时，从事件池随机抽一个。
+  if (node->event.empty()) {
+    return events_.PickRandom(run_);
+  }
+  return events_.Get(node->event);
+}
+
+std::vector<int> RunManager::CurrentEventOptions() const {
+  const EventDef* ev = CurrentEvent();
+  if (ev == nullptr) return {};
+  return events_.EligibleOptions(run_, *ev);
+}
+
+EventResult RunManager::ApplyCurrentEvent(int option_index) {
+  const EventDef* ev = CurrentEvent();
+  if (ev == nullptr) return EventResult{};
+  return events_.Resolve(&run_, *ev, option_index);
+}
+
 std::string RunManager::ResolveEvent(int event_id, int choice) {
-  return events_.ResolveTextEvent(&run_, event_id, choice);
+  // 兼容旧接口：event_id 当作 events.json 数组下标，choice 当作选项下标。
+  const auto& evs = events_.events();
+  if (event_id < 0 || event_id >= static_cast<int>(evs.size())) {
+    return "";
+  }
+  return events_.Resolve(&run_, evs[event_id], choice).text;
 }
 
 bool RunManager::Save(const std::string& path) const {
@@ -473,6 +520,9 @@ bool RunManager::Load(const std::string& path) {
   rewards_.SetRelicPool(all_relics);
   events_.SetRelicPool(all_relics);
   shop_.SetRelicPool(all_relics);
+  // 读档也要加载事件定义，否则“继续游戏”后事件节点没有内容。
+  std::string events_err;
+  events_.LoadFromJson(kEventsPath, &events_err);
 
   // 重新加载地图并恢复 visited 标记。
   std::string map_err;

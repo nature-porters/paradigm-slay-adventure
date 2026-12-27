@@ -1,0 +1,244 @@
+[
+  {
+    "id": "miner",
+    "title": "矿工的交易",
+    "body": "一个浑身煤灰的矿工拦住你，愿意用一件遗物交换你的生命。",
+    "options": [
+      {
+        "text": "付出 10 点生命，换一件遗物",
+        "condition": { "kind": "hp_above", "value": 10 },
+        "effects": [
+          { "kind": "lose_hp", "amount": 10 },
+          { "kind": "gain_relic" }
+        ],
+        "result": "你付出 10 点生命，从矿工手里换得一件遗物。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你摇了摇头，从矿工身边走过。"
+      }
+    ]
+  },
+  {
+    "id": "bonfire",
+    "title": "篝火余温",
+    "body": "林间空地里燃着一堆篝火，暖意驱散了寒意。",
+    "options": [
+      {
+        "text": "靠近取暖（回复 15 点生命）",
+        "condition": { "kind": "always" },
+        "effects": [
+          { "kind": "heal", "amount": 15 }
+        ],
+        "result": "你靠近篝火取暖，回复了 15 点生命。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你没有停留，继续前行。"
+      }
+    ]
+  },
+  {
+    "id": "wandering_merchant",
+    "title": "游商",
+    "body": "一个背着货箱的游商向你兜售，他手里确实有些好东西。",
+    "options": [
+      {
+        "text": "花 50 金币买一件遗物",
+        "condition": { "kind": "gold_above", "value": 50 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 50 },
+          { "kind": "gain_relic" }
+        ],
+        "result": "你买下了一件遗物。"
+      },
+      {
+        "text": "花 20 金币回复 15 点生命",
+        "condition": { "kind": "gold_above", "value": 20 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 20 },
+          { "kind": "heal", "amount": 15 }
+        ],
+        "result": "你向游商买了些补给，回复了 15 点生命。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你谢绝了游商的兜售。"
+      }
+    ]
+  },
+  {
+    "id": "mysterious_altar",
+    "title": "神秘祭坛",
+    "body": "一座斑驳的祭坛散发着幽光，似乎在等待祭品。",
+    "options": [
+      {
+        "text": "献祭 8 点生命，提升 2 点最大生命",
+        "condition": { "kind": "hp_above", "value": 8 },
+        "effects": [
+          { "kind": "lose_hp", "amount": 8 },
+          { "kind": "gain_max_hp", "amount": 2 }
+        ],
+        "result": "祭坛吞噬了你的生命，回赠以更坚韧的体魄。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你谨慎地绕过了祭坛。"
+      }
+    ]
+  },
+  {
+    "id": "blacksmith",
+    "title": "铁匠铺",
+    "body": "铁砧前，一位老铁匠正在打磨兵器。",
+    "options": [
+      {
+        "text": "花 40 金币打造一张『重击』",
+        "condition": { "kind": "gold_above", "value": 40 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 40 },
+          { "kind": "gain_card", "card": "heavy_blow" }
+        ],
+        "result": "铁匠为你打造了一张重击。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你向铁匠道谢后离开。"
+      }
+    ]
+  },
+  {
+    "id": "abandoned_camp",
+    "title": "废弃营地",
+    "body": "一座被遗弃的营地，似乎还留着些有用的东西。",
+    "options": [
+      {
+        "text": "搜刮物资（获得 30 金币）",
+        "condition": { "kind": "always" },
+        "effects": [
+          { "kind": "gain_gold", "amount": 30 }
+        ],
+        "result": "你在营地里搜出了 30 金币。"
+      },
+      {
+        "text": "就地休息（回复 10 点生命）",
+        "condition": { "kind": "always" },
+        "effects": [
+          { "kind": "heal", "amount": 10 }
+        ],
+        "result": "你在营地里歇了一晚，回复了 10 点生命。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你没有停留，匆匆离开。"
+      }
+    ]
+  },
+  {
+    "id": "ancient_fountain",
+    "title": "古老喷泉",
+    "body": "一汪清澈的泉水汩汩流淌，泉底似乎压着个投币的凹槽。",
+    "options": [
+      {
+        "text": "投入 20 金币，饮下泉水（回复 25 点生命）",
+        "condition": { "kind": "gold_above", "value": 20 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 20 },
+          { "kind": "heal", "amount": 25 }
+        ],
+        "result": "你投入金币，泉水泛起微光，你感到浑身舒畅。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你没有打扰这汪泉水。"
+      }
+    ]
+  },
+  {
+    "id": "wandering_priest",
+    "title": "流浪牧师",
+    "body": "一位衣衫褴褛的牧师站在路边，微笑着向你颔首。",
+    "options": [
+      {
+        "text": "接受祝福（+5 最大生命）",
+        "condition": { "kind": "always" },
+        "effects": [
+          { "kind": "gain_max_hp", "amount": 5 }
+        ],
+        "result": "牧师为你祈愿，你感到生命力更加充盈。"
+      },
+      {
+        "text": "捐 30 金币（回复 15 点生命）",
+        "condition": { "kind": "gold_above", "value": 30 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 30 },
+          { "kind": "heal", "amount": 15 }
+        ],
+        "result": "你的善举换来了牧师的祝福，回复了 15 点生命。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你与牧师道别后离开。"
+      }
+    ]
+  },
+  {
+    "id": "training_dummy",
+    "title": "训练假人",
+    "body": "一个破旧的训练假人立在路边，正好用来打磨技艺。",
+    "options": [
+      {
+        "text": "练习后移除一张『打击』",
+        "condition": { "kind": "has_card", "card": "strike" },
+        "effects": [
+          { "kind": "remove_card", "card": "strike" }
+        ],
+        "result": "你卸下了笨拙的招式，牌组更加精炼。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你没有理会假人，继续赶路。"
+      }
+    ]
+  },
+  {
+    "id": "merchant_caravan",
+    "title": "商队",
+    "body": "一支商队在路边歇脚，车上的货物琳琅满目。",
+    "options": [
+      {
+        "text": "花 30 金币买一张『快抽』",
+        "condition": { "kind": "gold_above", "value": 30 },
+        "effects": [
+          { "kind": "lose_gold", "amount": 30 },
+          { "kind": "gain_card", "card": "quick_draw" }
+        ],
+        "result": "你买下了一张快抽。"
+      },
+      {
+        "text": "离开",
+        "condition": { "kind": "always" },
+        "effects": [],
+        "result": "你看了一圈，没有出手。"
+      }
+    ]
+  }
+]
