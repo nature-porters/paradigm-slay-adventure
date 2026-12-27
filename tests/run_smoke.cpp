@@ -184,6 +184,33 @@ int main() {
           "读档重建随机地图");
   }
 
+  // 8. 遗物装备 / 卸下
+  {
+    RunManager r(db);
+    r.StartNewRun("ironwall", 5, &err);
+    check(r.IsRelicEquipped("iron_heart"), "初始遗物默认装备");
+
+    check(r.UnequipRelic("iron_heart"), "卸下成功");
+    check(!r.IsRelicEquipped("iron_heart"), "卸下后未装备");
+    BattleConfig cfg = r.MakeBattleConfig();
+    check(cfg.players[0].relics.empty(), "战斗配置不带已卸下遗物");
+
+    check(r.EquipRelic("iron_heart"), "重新装备成功");
+    cfg = r.MakeBattleConfig();
+    check(!cfg.players[0].relics.empty() &&
+              cfg.players[0].relics[0] == "iron_heart",
+          "战斗配置带已装备遗物");
+
+    check(!r.EquipRelic("ember"), "不能装备未拥有的遗物");
+    check(!r.UnequipRelic("ember"), "不能卸下未装备的遗物");
+
+    r.UnequipRelic("iron_heart");
+    check(r.Save("run_save_test.json"), "装备状态存档");
+    RunManager r2(db);
+    check(r2.Load("run_save_test.json"), "装备状态读档");
+    check(!r2.IsRelicEquipped("iron_heart"), "读档后装备状态保留");
+  }
+
   std::printf("\n结果: %d 项失败\n", failed);
   return failed == 0 ? 0 : 1;
 }

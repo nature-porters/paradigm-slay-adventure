@@ -101,6 +101,7 @@ bool ShopManager::BuyRelic(RunState* run, const RelicDefId& relic) {
   if (run->gold < price) return false;
   run->gold -= price;
   run->relics.push_back(relic);
+  run->equipped_relics.push_back(relic);  // 新买到的遗物默认装备
   return true;
 }
 

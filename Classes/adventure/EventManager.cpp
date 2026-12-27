@@ -38,6 +38,7 @@ std::string GrantRandomRelic(RunState* run,
   rng.Shuffle(available);
   const std::string granted = available.front();
   run->relics.push_back(granted);
+  run->equipped_relics.push_back(granted);  // 新获得的遗物默认装备
   return granted;
 }
 
