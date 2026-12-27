@@ -696,14 +696,14 @@ namespace ccg {
                 "images/events/title_" + event_id + ".png";
             if (cocos2d::FileUtils::getInstance()->isFileExist(title_path)) {
                 if (auto* title_sprite = cocos2d::Sprite::create(title_path)) {
-                    const float max_width = size.width * 0.34f;
-                    const float max_height = size.height * 0.16f;
+                    const float max_width = size.width * 0.25f;
+                    const float max_height = size.height * 0.11f;
                     const float scale = std::min(
                         max_width / title_sprite->getContentSize().width,
                         max_height / title_sprite->getContentSize().height);
                     title_sprite->setScale(scale);
                     title_sprite->setPosition(origin + cocos2d::Vec2(
-                        size.width * 0.5f, size.height * 0.90f));
+                        size.width * 0.5f, size.height * 0.92f));
                     overlay->addChild(title_sprite);
                     has_title_image = true;
                 }
@@ -714,9 +714,9 @@ namespace ccg {
         if (!image_path.empty()) {
             if (auto* image = cocos2d::Sprite::create(image_path)) {
                 const float max_width =
-                    size.width * (is_event ? 0.34f : 0.35f);
+                    size.width * (is_event ? 0.42f : 0.35f);
                 const float max_height =
-                    size.height * (is_event ? 0.34f : 0.35f);
+                    size.height * (is_event ? 0.42f : 0.35f);
                 const float scale = std::min(
                     max_width / image->getContentSize().width,
                     max_height / image->getContentSize().height);
@@ -737,7 +737,7 @@ namespace ccg {
                 origin + cocos2d::Vec2(
                     size.width * 0.5f,
                     size.height * (is_event
-                        ? 0.90f
+                        ? 0.92f
                         : (has_image ? 0.82f : 0.74f))));
             overlay->addChild(title_label);
         }
@@ -770,7 +770,7 @@ namespace ccg {
             const float total_h = count > 0
                 ? count * button_h + (count - 1) * padding
                 : 0.0f;
-            const float options_center_y = origin.y + size.height * 0.225f;
+            const float options_center_y = origin.y + size.height * 0.195f;
             const float first_y =
                 options_center_y + total_h * 0.5f - button_h * 0.5f;
 
