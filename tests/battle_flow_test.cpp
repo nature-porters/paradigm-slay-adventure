@@ -423,6 +423,9 @@ int main() {
       battle.StartBattle(config, &cards, &relics, &observer);
       Check(battle.state().players[0].hand.size() == 6,
             "疾行靴：开局手牌 6 张");
+      battle.EndTurn(0);
+      Check(battle.state().players[0].hand.size() == 6,
+            "疾行靴：第二回合手牌仍为 6 张");
     }
 
     // 荆棘之环：每打出第 3 张牌 +3 护盾
