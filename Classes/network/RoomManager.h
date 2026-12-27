@@ -385,9 +385,6 @@ namespace ccg
 
         std::string last_error_;
 
-        // 房主选择的随机地图开关（联机开局用）。
-        bool random_map_ = false;
-
         // ---- 外部数据库（非拥有） ----
 
         const CharacterDatabase* characters_ = nullptr;

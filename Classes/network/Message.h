@@ -59,6 +59,7 @@ struct RoomInfo {
   std::string code;  // 6 位房间码
   RoomPhase phase = RoomPhase::kLobby;
   std::vector<RoomPlayer> players;
+  bool random_map = false;  // 房主选择的随机地图开关
 };
 
 // 出牌请求的 payload。

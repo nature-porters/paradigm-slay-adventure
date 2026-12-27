@@ -611,12 +611,11 @@ void RefreshCharacterCardVisual(
 
     void LobbyScene::OnToggleRandomMap()
     {
-        random_map_ = !random_map_;
-        if (map_label_ != nullptr) {
-            map_label_->setString(
-                random_map_ ? "地图：随机" : "地图：固定"
-            );
+        auto& manager = GameContext::Get().room();
+        if (!manager.IsHost()) {
+            return;
         }
+        manager.SetRandomMap(!manager.room().random_map);
     }
 
     void LobbyScene::RefreshMode()
@@ -728,8 +727,7 @@ void RefreshCharacterCardVisual(
             return;
         }
 
-        // 房主把地图模式告知房间管理器，再开始游戏。
-        manager.SetRandomMap(random_map_);
+        // 地图模式已由房主在切换按钮时写入 room_.random_map，StartGame 内部会读取。
         manager.StartGame();
 
         RefreshRoomInfo();
@@ -943,6 +941,13 @@ void RefreshCharacterCardVisual(
 
         join_item_->setVisible(!inRoom);
         join_item_->setEnabled(!inRoom);
+
+        // 地图模式按钮：只在房间里显示；房主可改，访客只看房主的选择。
+        map_item_->setVisible(inRoom);
+        map_item_->setEnabled(inRoom && manager.IsHost());
+        map_label_->setString(
+            room.random_map ? "地图：随机" : "地图：固定"
+        );
 
         // 加入房间后显示角色选择按钮
         ironwall_item_->setVisible(inRoom);

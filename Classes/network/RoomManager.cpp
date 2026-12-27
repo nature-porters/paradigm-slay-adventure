@@ -86,6 +86,7 @@ namespace ccg
             return {
                 {"code", room.code},
                 {"phase", static_cast<int>(room.phase)},
+                {"random_map", room.random_map},
                 {"players", players}};
         }
 
@@ -114,6 +115,8 @@ namespace ccg
                 }
 
                 result.phase = static_cast<RoomPhase>(phase);
+
+                result.random_map = data.value("random_map", false);
 
                 const auto &players = data.at("players");
 
@@ -750,8 +753,16 @@ namespace ccg
 
     void RoomManager::SetRandomMap(bool random_map)
     {
-        // 只在房主端生效；开局时据此选择随机/固定地图。
-        random_map_ = random_map;
+        if (!is_host_) {
+            last_error_ = "只有房主可以修改地图模式";
+            return;
+        }
+        if (room_.phase != RoomPhase::kLobby) {
+            last_error_ = "当前阶段不能修改地图模式";
+            return;
+        }
+        room_.random_map = random_map;
+        BroadcastRoomInfo();
     }
 
     // ============================================================
@@ -979,7 +990,7 @@ namespace ccg
             guest->character,
             seed,
             &error,
-            random_map_
+            room_.random_map
         )) {
             last_error_ = "初始化双人冒险失败: " + error;
             return;

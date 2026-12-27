@@ -65,7 +65,6 @@ namespace ccg {
         // 地图模式切换
         cocos2d::MenuItemLabel* map_item_ = nullptr;
         cocos2d::Label* map_label_ = nullptr;
-        bool random_map_ = false;
 
         // 联机模式
         enum class ConnectionMode
