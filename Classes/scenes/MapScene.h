@@ -45,11 +45,12 @@ namespace ccg {
         void ShowEventChoice();
         // 获得遗物：展示遗物图标 + 名称 + 描述（代替 MessageBox）
         void ShowRelicObtained(const std::string& relic_id);
-        // 通用弹层：标题 + 可选正文 + 一组按钮（label -> 回调）
+        // 通用弹层：标题 + 可选正文/图片 + 一组按钮（label -> 回调）
         void ShowChoiceOverlay(
             const std::string& title,
             const std::string& body,
-            const std::vector<std::pair<std::string, std::function<void()>>>& choices);
+            const std::vector<std::pair<std::string, std::function<void()>>>& choices,
+            const std::string& image_path = "");
         void CloseOverlay();
 
         // 背包：展示当前遗物和已解锁卡牌，点击遗物显示“已装备”。

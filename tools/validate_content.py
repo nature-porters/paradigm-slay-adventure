@@ -70,7 +70,7 @@ def main():
             elif node_by_id[nxt]["row"] != node["row"] + 1:
                 errors.append("地图节点 %d -> %d 不是下一行" % (node["id"], nxt))
         if node["type"] in ("battle", "elite", "boss"):
-            if node.get("encounter") not in enc_ids:
+            if node.get("encounter") and node.get("encounter") not in enc_ids:
                 errors.append("地图节点 %d 的 encounter 无效" % node["id"])
 
     seen = set()

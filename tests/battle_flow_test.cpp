@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "adventure/RelicManager.h"
 #include "battle/BattleManager.h"
 #include "cards/CardManager.h"
 
@@ -368,6 +369,104 @@ int main() {
       }
     }
     Check(shuffled, "洗牌事件 kShuffle 已触发");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. 战斗开始遗物：铁之心 +1 能量不能被首次回合回能覆盖
+  // ---------------------------------------------------------------------------
+  {
+    EnemyDef slime = MakeSlime(30);
+    RecordingObserver observer;
+    RelicManager relics;
+    std::string relic_error;
+    Check(relics.LoadFromJson("Resources/data/relics.json", &relic_error),
+          "加载 relics.json");
+    BattleConfig config = MakeConfig(
+        80, 30, std::vector<CardDefId>(10, "strike"), &slime, 99);
+    config.players[0].relics = {"iron_heart"};
+    relics.Attach(0, config.players[0].relics);
+    BattleManager battle;
+    battle.StartBattle(config, &cards, &relics, &observer);
+    Check(battle.state().players[0].energy == 4,
+          "铁之心：开局能量 4（3 + 1）");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. 其余遗物：回合开始 / 抽牌 / 每 3 张牌 / 回合结束 / 胜利回血
+  // ---------------------------------------------------------------------------
+  {
+    EnemyDef slime = MakeSlime(30);
+    RecordingObserver observer;
+    RelicManager relics;
+    std::string relic_error;
+    relics.LoadFromJson("Resources/data/relics.json", &relic_error);
+
+    // 余烬：回合开始 +1 护盾
+    {
+      BattleConfig config = MakeConfig(
+          80, 30, std::vector<CardDefId>(10, "strike"), &slime, 100);
+      config.players[0].relics = {"ember"};
+      relics.Attach(0, config.players[0].relics);
+      BattleManager battle;
+      battle.StartBattle(config, &cards, &relics, &observer);
+      Check(battle.state().players[0].block == 1,
+            "余烬：回合开始获得 1 护盾");
+    }
+
+    // 疾行靴：回合开始抽 1 张牌
+    {
+      BattleConfig config = MakeConfig(
+          80, 30, std::vector<CardDefId>(10, "strike"), &slime, 101);
+      config.players[0].relics = {"swift_boots"};
+      relics.Attach(0, config.players[0].relics);
+      BattleManager battle;
+      battle.StartBattle(config, &cards, &relics, &observer);
+      Check(battle.state().players[0].hand.size() == 6,
+            "疾行靴：开局手牌 6 张");
+    }
+
+    // 荆棘之环：每打出第 3 张牌 +3 护盾
+    {
+      BattleConfig config = MakeConfig(
+          80, 30, std::vector<CardDefId>(10, "strike"), &slime, 102);
+      config.players[0].relics = {"thorn_ring"};
+      relics.Attach(0, config.players[0].relics);
+      BattleManager battle;
+      battle.StartBattle(config, &cards, &relics, &observer);
+      for (int i = 0; i < 3; ++i) {
+        Play(&battle, battle.state().players[0].hand[0].instance_id, 0);
+      }
+      Check(battle.state().players[0].block == 3,
+            "荆棘之环：第 3 张牌触发 +3 护盾");
+    }
+
+    // 守夜灯：回合结束 +3 护盾，能挡住敌人 3 点伤害
+    {
+      BattleConfig config = MakeConfig(
+          80, 30, std::vector<CardDefId>(10, "strike"), &slime, 103);
+      config.players[0].relics = {"night_lamp"};
+      relics.Attach(0, config.players[0].relics);
+      BattleManager battle;
+      battle.StartBattle(config, &cards, &relics, &observer);
+      battle.EndTurn(0);
+      Check(battle.state().players[0].hp == 76,
+            "守夜灯：回合结束 +3 护盾，敌人 7 伤只掉 4");
+    }
+
+    // 战利品袋：战斗胜利回复 6 生命
+    {
+      BattleConfig config = MakeConfig(
+          80, 1, std::vector<CardDefId>(10, "strike"), &slime, 104);
+      config.players[0].hp = 50;
+      config.players[0].relics = {"trophy_bag"};
+      relics.Attach(0, config.players[0].relics);
+      BattleManager battle;
+      battle.StartBattle(config, &cards, &relics, &observer);
+      Play(&battle, battle.state().players[0].hand[0].instance_id, 0);
+      Check(battle.state().result == BattleResult::kVictory &&
+                battle.state().players[0].hp == 56,
+            "战利品袋：胜利回复 6 生命");
+    }
   }
 
   std::printf("\n");

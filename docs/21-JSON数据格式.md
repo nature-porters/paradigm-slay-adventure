@@ -73,6 +73,7 @@
 | `text` | string | 否 | 描述；空则用效果拼 |
 | `type` | string | 是 | `attack` / `skill` / `power` / `status` / `curse` |
 | `target` | string | 是 | `none` / `self` / `single_enemy` / `all_enemies` / `single_ally` / `all_allies` |
+| `rarity` | string | 否 | `common` / `uncommon` / `rare`，默认 `common`，用于奖励/商店权重和价格 |
 | `cost` | int | 是 | 0–3 |
 | `exhaust` | bool | 否 | 打出后进消耗堆 |
 | `unplayable` | bool | 否 | 状态牌/诅咒，不能主动打出 |
@@ -126,8 +127,8 @@
   "id": "ironwall", "name": "铁壁",
   "mechanic_text": "护盾在回合开始时不消失，可以跨回合累积。",
   "max_hp": 80, "max_energy": 3, "retain_block": true,
-  "starting_deck": ["strike","strike","strike","strike","strike",
-                    "defend","defend","defend","defend","heavy_blow"],
+  "starting_deck": ["strike","strike","strike","strike","strike","strike",
+                    "defend","quick_draw","bandage","adrenaline"],
   "starting_relics": ["iron_heart"],
   "card_pool": ["heavy_blow","iron_wall","brace","iron_slam","twin_strike"]
 }
@@ -193,6 +194,7 @@
 | `id` | string | 是 | 唯一 |
 | `name` | string | 是 | 中文名 |
 | `text` | string | 是 | 描述 |
+| `rarity` | string | 否 | `common` / `rare` / `boss`，默认 `common`，用于奖励/商店权重和价格 |
 | `trigger` | string | 是 | `battle_start` / `turn_start` / `card_played` / `turn_end` / `battle_end` / `damage_taken` / `enemy_killed` |
 | `every_n` | int | 否 | 0 = 每次；N = 每 N 次 |
 | `priority` | int | 否 | 同机时大者先 |

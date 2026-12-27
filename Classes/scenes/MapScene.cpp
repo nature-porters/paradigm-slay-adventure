@@ -556,7 +556,14 @@ namespace ccg {
             });
         }
 
-        ShowChoiceOverlay(ev->title, ev->body, choices);
+        // 随机事件弹窗使用图片：优先 images/events/<event_id>.png，
+        // 没有专用图时退回随机事件节点图。
+        std::string image_path = "images/events/" + ev->id + ".png";
+        if (!cocos2d::FileUtils::getInstance()->isFileExist(image_path)) {
+            image_path = "maps/random_node.png";
+        }
+
+        ShowChoiceOverlay(ev->title, ev->body, choices, image_path);
     }
 
     void MapScene::ShowRelicObtained(const std::string& relic_id)
@@ -592,7 +599,8 @@ namespace ccg {
     void MapScene::ShowChoiceOverlay(
         const std::string& title,
         const std::string& body,
-        const std::vector<std::pair<std::string, std::function<void()>>>& choices)
+        const std::vector<std::pair<std::string, std::function<void()>>>& choices,
+        const std::string& image_path)
     {
         CloseOverlay();
 
@@ -606,15 +614,32 @@ namespace ccg {
         addChild(overlay, 20);
         overlay_ = overlay;
 
+        bool has_image = false;
+        if (!image_path.empty()) {
+            if (auto* image = cocos2d::Sprite::create(image_path)) {
+                const float max_width = size.width * 0.35f;
+                const float max_height = size.height * 0.35f;
+                const float scale = std::min(
+                    max_width / image->getContentSize().width,
+                    max_height / image->getContentSize().height);
+                image->setScale(scale);
+                image->setPosition(origin + cocos2d::Vec2(
+                    size.width * 0.5f, size.height * 0.58f));
+                overlay->addChild(image);
+                has_image = true;
+            }
+        }
+
         auto* title_label = cocos2d::Label::createWithSystemFont(
             title, ui_theme::kFont, 32);
         title_label->setColor(cocos2d::Color3B(230, 180, 80));
         title_label->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.74f));
+            origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * (has_image ? 0.82f : 0.74f)));
         overlay->addChild(title_label);
 
-        // 可选正文：事件描述，放在标题下方，支持换行。
-        if (!body.empty()) {
+        // 事件弹窗用图片代替正文；非事件弹层仍显示正文。
+        if (!has_image && !body.empty()) {
             auto* body_label = cocos2d::Label::createWithSystemFont(
                 body, ui_theme::kFont, 20);
             body_label->setColor(cocos2d::Color3B(235, 235, 245));
@@ -638,7 +663,8 @@ namespace ccg {
 
         menu->alignItemsVerticallyWithPadding(16.0f);
         menu->setPosition(
-            origin + cocos2d::Vec2(size.width * 0.5f, size.height * 0.34f));
+            origin + cocos2d::Vec2(
+                size.width * 0.5f, size.height * (has_image ? 0.30f : 0.34f)));
         overlay->addChild(menu);
     }
 

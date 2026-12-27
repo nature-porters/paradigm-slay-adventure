@@ -132,13 +132,10 @@ void BattleManager::StartBattle(const BattleConfig& config, CardManager* cards,
   started.text = "战斗开始";
   Emit(started);
 
-  // 战斗开始遗物：在第一个回合开始前结算，符合"抽完起手后触发"的约定。
-  if (relics_ != nullptr) {
-    for (const auto& player : players_) {
-      relics_->OnTrigger(RelicTrigger::kBattleStart, *this, player->id());
-    }
-  }
+  battle_start_done_.assign(players_.size(), false);
 
+  // 战斗开始遗物改到每个玩家第一次回合的抽牌后、回合开始遗物前结算，
+  // 避免“开局能量”被 BeginPlayerTurn 的 ResetEnergy 覆盖。
   turns_.StartBattle();
   RefreshIntents();
   CheckBattleEnd();
@@ -551,6 +548,17 @@ void BattleManager::BeginPlayerTurnInternal(int player_id) {
 
   DrawCards(player_id, kDrawPerTurn);
 
+  // 战斗开始遗物：每个玩家第一次回合抽完起手后触发一次，
+  // 此时能量已回满，像铁之心的 +1 能量不会被覆盖。
+  if (turns_.round() == 1 && player_id >= 0 &&
+      player_id < static_cast<int>(battle_start_done_.size()) &&
+      !battle_start_done_[player_id]) {
+    battle_start_done_[player_id] = true;
+    if (relics_ != nullptr) {
+      relics_->OnTrigger(RelicTrigger::kBattleStart, *this, player_id);
+    }
+  }
+
   if (relics_ != nullptr) {
     relics_->OnTrigger(RelicTrigger::kTurnStart, *this, player_id);
   }
@@ -884,6 +892,11 @@ void BattleManager::CheckBattleEnd() {
       relics_->OnTrigger(RelicTrigger::kBattleEnd, *this, player->id());
     }
   }
+
+  // 战利品袋等“战斗结束回血”遗物会改玩家 HP，先刷新内部快照，
+  // 让 OnBattleEnd 回调读到最新血量；这里不通知 OnStateChanged，
+  // 避免联机房主在 seq 递增前提前结算，最终状态由外层 PublishState 发送。
+  state_ = BuildSnapshot();
 
   if (observer_ != nullptr) {
     observer_->OnBattleEnd(state_.result);

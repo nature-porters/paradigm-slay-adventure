@@ -1,4 +1,4 @@
-﻿# =============================================================================
+# =============================================================================
 # 编译并运行 A 的端到端战斗测试
 # 用 tests/stubs_cards.cpp 代替 B 的 DeckManager / CardManager，
 # 不依赖 B 的实现就能跑完整一局。
@@ -42,6 +42,7 @@ $sources = @(
 "Classes\cards\CardManager.cpp",
 "Classes\cards\CardFactory.cpp",
 "Classes\cards\Character.cpp",
+"Classes\adventure\RelicManager.cpp",
 "tests\battle_flow_test.cpp"
 )
 

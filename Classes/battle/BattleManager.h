@@ -238,6 +238,7 @@ class BattleManager : public BattleContext {
   IBattleObserver* observer_ = nullptr;  // 不拥有
 
   uint32_t next_event_seq_ = 1;  // 事件序号，从 1 开始
+  std::vector<bool> battle_start_done_;  // 每个玩家第一次回合是否已结算战斗开始遗物
 };
 
 }  // namespace ccg

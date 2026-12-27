@@ -98,6 +98,7 @@ add_executable(battle_flow_test
   Classes/cards/CardManager.cpp
   Classes/cards/CardFactory.cpp
   Classes/cards/Character.cpp
+  Classes/adventure/RelicManager.cpp
   tests/battle_flow_test.cpp )
 target_include_directories(battle_flow_test PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/Classes

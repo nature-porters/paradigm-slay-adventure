@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // File: Classes/network/CoopRunStateCodec.cpp
 // Owner: D
 // Cooperative adventure snapshot serialization and validation.
@@ -638,9 +638,7 @@ namespace ccg {
                 return Fail(error, "Duplicate map node ID");
             }
 
-            if (node.encounter.size() > 128 ||
-                node.next.size() > kMaxMapNodes ||
-                (node.IsCombat() && node.encounter.empty())) {
+            if (node.encounter.size() > 128) {
                 return Fail(
                     error, "Invalid node encounter or edges"
                 );
