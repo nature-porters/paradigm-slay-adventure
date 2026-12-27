@@ -50,6 +50,8 @@
 - Visual Studio 2022（C++ 桌面开发）
 - CMake 3.16+
 - Cocos2d-x 3.17.2
+- nlohmann/json 3.11.3（已随仓库提供）
+- LXGW WenKai 字体（已随 `Resources/fonts/` 提供）
 
 ### 构建 Cocos
 
@@ -67,6 +69,20 @@ D:\paradigm-slay-adventure\build_cocos\bin\paradigm-slay-adventure\Debug\paradig
 ```
 
 > 注意：Cocos 3.17.2 的 Win32 构建必须用 `-A Win32`，不要用 x64。
+
+### 构建 Release 并启动
+
+```powershell
+cmake --build build_cocos --config Release --target paradigm-slay-adventure
+```
+
+Release 可执行文件：
+
+```text
+D:\paradigm-slay-adventure\build_cocos\bin\paradigm-slay-adventure\Release\paradigm-slay-adventure.exe
+```
+
+> 可执行文件旁的 `Resources/` 和 DLL 是运行必需文件，提交或换机时需要一起复制。
 
 ### 只跑逻辑层
 
@@ -86,6 +102,18 @@ powershell -ExecutionPolicy Bypass -File tools\run_all_checks.ps1
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\run_ctest.ps1
 ```
+
+---
+
+## 🌐 联机准备步骤
+
+1. 两台电脑连接到**同一个局域网**（同一 Wi-Fi 或同一路由器），关闭 VPN/代理。
+2. Windows 防火墙允许 `paradigm-slay-adventure.exe` 通过专用网络；首次启动弹窗时选择“允许访问”。
+3. 两台电脑启动**同一版本**的游戏。
+4. 房主：开始游戏 → 联机模式 → 创建房间 → 选择角色 → 准备。
+5. 客机：开始游戏 → 联机模式 → 加入房间 → 搜索局域网房间，或输入房主 IP 和端口 → 选择角色 → 准备。
+6. 双方都准备后，由房主点击开始；战斗结束后可继续联机冒险或返回大厅。
+7. 如果搜索不到房间：确认两台电脑在同一网段、房主 IP 正确、防火墙已放行，再尝试 IP 直连。
 
 ---
 
