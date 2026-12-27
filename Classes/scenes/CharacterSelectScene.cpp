@@ -149,31 +149,38 @@ bool CharacterSelectScene::init() {
         menu->addChild(selectItem);
     }
 
-    // 随机地图开关：默认固定 chapter1.json，点一下切到随机生成地图。
+    // 地图模式按钮：右上角，一张无字按钮图 + 动态文字。
     {
-        auto* fixedMapLabel =
-            ui_theme::CreateLabel("地图：固定", ui_theme::kFont, 22);
-        fixedMapLabel->setColor(cocos2d::Color3B(200, 200, 210));
-        auto* randomMapLabel =
-            ui_theme::CreateLabel("地图：随机", ui_theme::kFont, 22);
-        randomMapLabel->setColor(cocos2d::Color3B(230, 180, 80));
+        const float button_scale = 0.55f;
+        const float button_x = origin.x + size.width - 140.0f;
+        const float button_y = origin.y + size.height - 64.0f;
 
-        // MenuItemToggle 需要 MenuItem*，先把 Label 包成 MenuItemLabel。
-        auto* fixedMapItem = cocos2d::MenuItemLabel::create(
-            fixedMapLabel, [](cocos2d::Ref*) {});
-        auto* randomMapItem = cocos2d::MenuItemLabel::create(
-            randomMapLabel, [](cocos2d::Ref*) {});
+        auto* mapLabel = ui_theme::CreateLabel(
+            random_map_ ? "地图：随机" : "地图：固定",
+            ui_theme::kFont, 22);
+        mapLabel->setColor(random_map_
+            ? cocos2d::Color3B(230, 180, 80)
+            : cocos2d::Color3B(235, 235, 245));
+        mapLabel->setPosition(cocos2d::Vec2(
+            button_x + 16.0f, button_y));
+        addChild(mapLabel, 4);
 
-        auto* mapToggle = cocos2d::MenuItemToggle::createWithCallback(
-            [this](cocos2d::Ref* sender) {
-                auto* toggle =
-                    static_cast<cocos2d::MenuItemToggle*>(sender);
-                random_map_ = (toggle->getSelectedIndex() == 1);
-            },
-            fixedMapItem, randomMapItem, nullptr);
-        mapToggle->setPosition(
-            cocos2d::Vec2(centerX, origin.y + 140.0f));
-        menu->addChild(mapToggle);
+        auto* mapButton = cocos2d::MenuItemImage::create(
+            "images/select/btn_which_map.png",
+            "images/select/btn_which_map.png",
+            [this, mapLabel](cocos2d::Ref*) {
+                random_map_ = !random_map_;
+                mapLabel->setString(
+                    random_map_ ? "地图：随机" : "地图：固定");
+                mapLabel->setColor(random_map_
+                    ? cocos2d::Color3B(230, 180, 80)
+                    : cocos2d::Color3B(235, 235, 245));
+            });
+        if (mapButton != nullptr) {
+            mapButton->setScale(button_scale);
+            mapButton->setPosition(cocos2d::Vec2(button_x, button_y));
+            menu->addChild(mapButton);
+        }
     }
 
     // 鼠标移动：进入卡面区域时翻到卡背，移出时翻回正面。
