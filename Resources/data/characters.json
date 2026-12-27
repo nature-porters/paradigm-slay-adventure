@@ -8,8 +8,8 @@
     "max_energy": 3,
     "retain_block": true,
     "starting_deck": [
-      "strike", "strike", "strike", "strike", "strike", "strike",
-      "defend", "quick_draw", "bandage", "adrenaline"
+      "strike", "strike", "strike", "strike", "strike",
+      "defend", "defend", "quick_draw", "bandage", "adrenaline"
     ],
     "starting_relics": ["iron_heart"],
     "card_pool": [

@@ -399,7 +399,7 @@ void BattleScene::BuildLayout() {
   auto* log_item = cocos2d::MenuItemLabel::create(
       log_label, [this](cocos2d::Ref*) { ShowLogOverlay(); });
   auto* log_menu = cocos2d::Menu::create(log_item, nullptr);
-  log_menu->setPosition(cocos2d::Vec2(visible.width - 130.0f,
+  log_menu->setPosition(cocos2d::Vec2(visible.width - 160.0f,
                                       visible.height - 40.0f));
   addChild(log_menu, 10);
 }
