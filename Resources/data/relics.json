@@ -2,6 +2,7 @@
   {
     "id": "iron_heart",
     "name": "铁之心",
+    "rarity": "boss",
     "text": "战斗开始时获得 1 点能量。",
     "trigger": "battle_start",
     "every_n": 0,
@@ -14,6 +15,7 @@
   {
     "id": "ember",
     "name": "余烬",
+    "rarity": "common",
     "text": "每回合开始时获得 1 点护盾。",
     "trigger": "turn_start",
     "every_n": 0,
@@ -26,6 +28,7 @@
   {
     "id": "thorn_ring",
     "name": "荆棘之环",
+    "rarity": "rare",
     "text": "每打出第 3 张牌，获得 3 点护盾。",
     "trigger": "card_played",
     "every_n": 3,
@@ -38,6 +41,7 @@
   {
     "id": "night_lamp",
     "name": "守夜灯",
+    "rarity": "common",
     "text": "回合结束时获得 3 点护盾。",
     "trigger": "turn_end",
     "every_n": 0,
@@ -50,6 +54,7 @@
   {
     "id": "swift_boots",
     "name": "疾行靴",
+    "rarity": "rare",
     "text": "每回合开始时抽 1 张牌。",
     "trigger": "turn_start",
     "every_n": 0,
@@ -62,6 +67,7 @@
   {
     "id": "trophy_bag",
     "name": "战利品袋",
+    "rarity": "common",
     "text": "战斗胜利时回复 6 点生命。",
     "trigger": "battle_end",
     "every_n": 0,

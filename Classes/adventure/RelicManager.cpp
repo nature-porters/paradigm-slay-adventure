@@ -60,6 +60,7 @@ bool RelicManager::LoadFromJson(const std::string& path, std::string* error) {
     def.every_n = item.value("every_n", 0);
     def.priority = item.value("priority", 0);
     def.target = item.value("target", "");
+    def.rarity = ParseRarity(item.value("rarity", "common"));
 
     for (const auto& e : item.value("effects", nlohmann::json::array())) {
       EffectDef eff;

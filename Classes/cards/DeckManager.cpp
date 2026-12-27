@@ -49,7 +49,13 @@ namespace ccg {
         }
 
         // 6. 洗乱初始牌堆
-        rng_->Shuffle(draw_);
+        // 加权洗牌：稀有度越高的牌越倾向于排到抽牌堆后面（更难抽到）。
+        draw_ = rng_->WeightedDraw(draw_, [this](const CardInstance& c) {
+            const Card* card = cards_ != nullptr
+                ? cards_->GetPrototype(c.def_id) : nullptr;
+            const Rarity r = card != nullptr ? card->rarity() : Rarity::kCommon;
+            return CardWeightByRarity(r);
+        }, static_cast<int>(draw_.size()));
     }
 
 
@@ -214,7 +220,13 @@ namespace ccg {
         discard_.clear();
 
         // 使用外部随机数生成器洗牌
-        rng_->Shuffle(draw_);
+        // 加权洗牌：稀有度越高的牌越倾向于排到抽牌堆后面（更难抽到）。
+        draw_ = rng_->WeightedDraw(draw_, [this](const CardInstance& c) {
+            const Card* card = cards_ != nullptr
+                ? cards_->GetPrototype(c.def_id) : nullptr;
+            const Rarity r = card != nullptr ? card->rarity() : Rarity::kCommon;
+            return CardWeightByRarity(r);
+        }, static_cast<int>(draw_.size()));
     }
 
 }  // namespace ccg

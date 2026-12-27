@@ -3,8 +3,8 @@
 // 负责人：C
 //
 // 商店的商品刷新与购买结算：
-//   1. RollStock 从卡池/遗物池抽候选（不重复、确定性随机）；
-//   2. BuyCard / BuyRelic 校验金币后扣钱并写回 RunState。
+//   1. RollStock 从卡池/遗物池按稀有度加权抽候选（不重复、确定性随机）；
+//   2. BuyCard / BuyRelic 按稀有度定价，校验金币后扣钱并写回 RunState。
 //
 // 随机源：Rng(run.seed + run.floor)，与 RewardManager 一致。
 // =============================================================================
@@ -26,18 +26,45 @@ void ShopManager::SetRelicPool(std::vector<RelicDefId> pool) {
   relic_pool_ = std::move(pool);
 }
 
+void ShopManager::SetCardRarity(std::map<CardDefId, Rarity> rarity) {
+  card_rarity_ = std::move(rarity);
+}
+
+void ShopManager::SetRelicRarity(std::map<RelicDefId, Rarity> rarity) {
+  relic_rarity_ = std::move(rarity);
+}
+
+Rarity ShopManager::CardRarity(const CardDefId& card) const {
+  auto it = card_rarity_.find(card);
+  return it == card_rarity_.end() ? Rarity::kCommon : it->second;
+}
+
+Rarity ShopManager::RelicRarity(const RelicDefId& relic) const {
+  auto it = relic_rarity_.find(relic);
+  return it == relic_rarity_.end() ? Rarity::kCommon : it->second;
+}
+
+int ShopManager::CardPrice(const CardDefId& card) const {
+  return CardPriceByRarity(CardRarity(card));
+}
+
+int ShopManager::RelicPrice(const RelicDefId& relic) const {
+  return RelicPriceByRarity(RelicRarity(relic));
+}
+
 ShopStock ShopManager::RollStock(const RunState& run) const {
   ShopStock stock;
   Rng rng(run.seed + run.floor);
 
-  // 卡牌：洗牌后取前 kShopCardCount 张，天然不重复。
-  std::vector<CardDefId> cards = card_pool_;
-  rng.Shuffle(cards);
-  int n = static_cast<int>(cards.size());
-  if (n > kShopCardCount) n = kShopCardCount;
-  stock.cards.assign(cards.begin(), cards.begin() + n);
+  // 卡牌：按稀有度加权抽 kShopCardCount 张，不重复。
+  stock.cards = rng.WeightedDraw(card_pool_, [this](const CardDefId& id) {
+    return CardWeightByRarity(CardRarity(id));
+  }, kShopCardCount);
+  for (const auto& card : stock.cards) {
+    stock.card_prices.push_back(CardPrice(card));
+  }
 
-  // 遗物：排除已拥有的，再洗牌取 1 件。
+  // 遗物：排除已拥有的，再按稀有度加权抽 1 件。
   std::vector<RelicDefId> available;
   for (const auto& relic : relic_pool_) {
     if (std::find(run.relics.begin(), run.relics.end(), relic) ==
@@ -46,28 +73,33 @@ ShopStock ShopManager::RollStock(const RunState& run) const {
     }
   }
   if (!available.empty()) {
-    rng.Shuffle(available);
-    stock.relic = available.front();
+    auto picked = rng.WeightedDraw(available, [this](const RelicDefId& id) {
+      return RelicWeightByRarity(RelicRarity(id));
+    }, 1);
+    stock.relic = picked.front();
+    stock.relic_price = RelicPrice(stock.relic);
   }
   return stock;
 }
 
 bool ShopManager::BuyCard(RunState* run, const CardDefId& card) {
   if (run == nullptr || card.empty()) return false;
-  if (run->gold < kShopCardPrice) return false;
-  run->gold -= kShopCardPrice;
+  const int price = CardPrice(card);
+  if (run->gold < price) return false;
+  run->gold -= price;
   run->deck.push_back(card);
   return true;
 }
 
 bool ShopManager::BuyRelic(RunState* run, const RelicDefId& relic) {
   if (run == nullptr || relic.empty()) return false;
-  if (run->gold < kShopRelicPrice) return false;
   if (std::find(run->relics.begin(), run->relics.end(), relic) !=
       run->relics.end()) {
     return false;  // 已拥有
   }
-  run->gold -= kShopRelicPrice;
+  const int price = RelicPrice(relic);
+  if (run->gold < price) return false;
+  run->gold -= price;
   run->relics.push_back(relic);
   return true;
 }

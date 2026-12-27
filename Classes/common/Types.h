@@ -66,8 +66,24 @@ inline constexpr int kEliteGoldReward = 25;   // 精英战斗胜利掉落金币
 inline constexpr int kBossGoldReward = 50;    // Boss 战斗胜利掉落金币
 inline constexpr int kShopCardCount = 3;      // 商店每次刷新几张卡牌
 inline constexpr int kShopRelicCount = 1;     // 商店每次刷新几件遗物
-inline constexpr int kShopCardPrice = 30;     // 商店卡牌单价
-inline constexpr int kShopRelicPrice = 100;   // 商店遗物单价
+inline constexpr int kShopCardPrice = 30;     // 商店卡牌单价（旧，普通价）
+inline constexpr int kShopRelicPrice = 100;   // 商店遗物单价（旧，普通价）
+
+// 稀有度分档价格（商店）。
+inline constexpr int kShopCardPriceCommon   = 30;
+inline constexpr int kShopCardPriceUncommon = 45;
+inline constexpr int kShopCardPriceRare     = 60;
+inline constexpr int kShopRelicPriceCommon  = 100;
+inline constexpr int kShopRelicPriceRare    = 150;
+inline constexpr int kShopRelicPriceBoss    = 200;
+
+// 稀有度抽取权重（越高越容易抽到；稀有度越低权重越高 = 越少见）。
+inline constexpr int kCardWeightCommon      = 60;
+inline constexpr int kCardWeightUncommon    = 30;
+inline constexpr int kCardWeightRare        = 10;
+inline constexpr int kRelicWeightCommon     = 60;
+inline constexpr int kRelicWeightRare       = 30;
+inline constexpr int kRelicWeightBoss       = 10;
 
 // -----------------------------------------------------------------------------
 // 三、战斗阶段
@@ -120,6 +136,14 @@ enum class NodeType {
   kBoss,      // 首领战
 };
 
+// 卡牌/遗物稀有度。common 最常见，boss 遗物最稀有。
+enum class Rarity {
+  kCommon,    // 普通
+  kUncommon,  // 罕见（卡牌用）
+  kRare,      // 稀有
+  kBoss,      // 首领（遗物专用）
+};
+
 // 房间阶段。联机大厅用。
 enum class RoomPhase {
   kLobby,     // 选角色、准备
@@ -160,6 +184,42 @@ enum class RejectReason {
   kStaleSeq,           // 客户端的状态版本落后（联机时）
   kUnknownCard,        // 卡牌定义不存在（内容配错了）
 };
+
+// -----------------------------------------------------------------------------
+// 稀有度辅助：JSON 字符串解析 + 价格/权重查表
+// -----------------------------------------------------------------------------
+
+// "common"/"uncommon"/"rare"/"boss" -> Rarity，未知按 common 兜底。
+inline Rarity ParseRarity(const std::string& s) {
+  if (s == "uncommon") return Rarity::kUncommon;
+  if (s == "rare") return Rarity::kRare;
+  if (s == "boss") return Rarity::kBoss;
+  return Rarity::kCommon;
+}
+
+// 卡牌商店价 / 抽取权重。
+inline int CardPriceByRarity(Rarity r) {
+  if (r == Rarity::kUncommon) return kShopCardPriceUncommon;
+  if (r == Rarity::kRare) return kShopCardPriceRare;
+  return kShopCardPriceCommon;
+}
+inline int CardWeightByRarity(Rarity r) {
+  if (r == Rarity::kUncommon) return kCardWeightUncommon;
+  if (r == Rarity::kRare) return kCardWeightRare;
+  return kCardWeightCommon;
+}
+
+// 遗物商店价 / 抽取权重。
+inline int RelicPriceByRarity(Rarity r) {
+  if (r == Rarity::kRare) return kShopRelicPriceRare;
+  if (r == Rarity::kBoss) return kShopRelicPriceBoss;
+  return kShopRelicPriceCommon;
+}
+inline int RelicWeightByRarity(Rarity r) {
+  if (r == Rarity::kRare) return kRelicWeightRare;
+  if (r == Rarity::kBoss) return kRelicWeightBoss;
+  return kRelicWeightCommon;
+}
 
 // 把拒绝原因转成中文提示，UI 直接显示在 toast 上。
 // 实现放在 src/common/Types.cpp（由 A 写）。

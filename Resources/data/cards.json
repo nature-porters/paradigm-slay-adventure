@@ -5,6 +5,7 @@
     "type": "attack",
     "target": "single_enemy",
     "cost": 1,
+    "rarity": "common",
     "text": "造成 6 点伤害。",
     "effects": [
       { "kind": "damage", "amount": 6, "times": 1, "target": "single_enemy" }
@@ -16,6 +17,7 @@
     "type": "skill",
     "target": "self",
     "cost": 1,
+    "rarity": "common",
     "text": "获得 5 点护盾。",
     "effects": [
       { "kind": "block", "amount": 5, "target": "self" }
@@ -27,6 +29,7 @@
     "type": "attack",
     "target": "single_enemy",
     "cost": 2,
+    "rarity": "uncommon",
     "text": "造成 14 点伤害。",
     "effects": [
       { "kind": "damage", "amount": 14, "times": 1, "target": "single_enemy" }
@@ -38,6 +41,7 @@
     "type": "skill",
     "target": "self",
     "cost": 2,
+    "rarity": "uncommon",
     "text": "获得 8 点护盾。",
     "effects": [
       { "kind": "block", "amount": 8, "target": "self" }
@@ -49,6 +53,7 @@
     "type": "skill",
     "target": "self",
     "cost": 1,
+    "rarity": "common",
     "text": "获得 3 点护盾，抽 1 张牌。",
     "effects": [
       { "kind": "block", "amount": 3, "target": "self" },
@@ -61,6 +66,7 @@
     "type": "attack",
     "target": "single_enemy",
     "cost": 2,
+    "rarity": "uncommon",
     "text": "造成 10 点伤害，获得 3 点护盾。",
     "effects": [
       { "kind": "damage", "amount": 10, "times": 1, "target": "single_enemy" },
@@ -73,6 +79,7 @@
     "type": "attack",
     "target": "single_enemy",
     "cost": 1,
+    "rarity": "common",
     "text": "造成 4 点伤害，共 2 段。",
     "effects": [
       { "kind": "damage", "amount": 4, "times": 2, "target": "single_enemy" }
@@ -84,6 +91,7 @@
     "type": "skill",
     "target": "none",
     "cost": 1,
+    "rarity": "common",
     "text": "抽 2 张牌。",
     "effects": [
       { "kind": "draw", "amount": 2, "target": "self" }
@@ -95,6 +103,7 @@
     "type": "skill",
     "target": "single_ally",
     "cost": 1,
+    "rarity": "common",
     "text": "回复 4 点生命。",
     "effects": [
       { "kind": "heal", "amount": 4, "target": "single_ally" }
@@ -106,6 +115,7 @@
     "type": "skill",
     "target": "none",
     "cost": 0,
+    "rarity": "rare",
     "text": "获得 1 点能量，抽 1 张牌。",
     "effects": [
       { "kind": "gain_energy", "amount": 1, "target": "self" },
@@ -118,6 +128,7 @@
     "type": "skill",
     "target": "single_enemy",
     "cost": 1,
+    "rarity": "common",
     "text": "施加 3 层中毒。",
     "effects": [
       { "kind": "apply_status", "status": "poison", "stacks": 3,
@@ -130,6 +141,7 @@
     "type": "skill",
     "target": "single_enemy",
     "cost": 1,
+    "rarity": "uncommon",
     "text": "消耗目标全部中毒层数，每层造成 2 点伤害。",
     "effects": [
       { "kind": "consume_status", "status": "poison", "per_stack": 2,
@@ -142,6 +154,7 @@
     "type": "attack",
     "target": "single_enemy",
     "cost": 1,
+    "rarity": "uncommon",
     "text": "造成 4 点伤害，施加 2 层中毒。",
     "effects": [
       { "kind": "damage", "amount": 4, "times": 1, "target": "single_enemy" },
@@ -155,6 +168,7 @@
     "type": "skill",
     "target": "self",
     "cost": 1,
+    "rarity": "common",
     "text": "获得 4 点护盾，抽 1 张牌。",
     "effects": [
       { "kind": "block", "amount": 4, "target": "self" },

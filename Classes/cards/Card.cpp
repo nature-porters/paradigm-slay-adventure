@@ -14,7 +14,7 @@ namespace ccg {
 
     Card::Card(std::string def_id, std::string name, CardType type, int cost,
         TargetType target, bool exhaust, bool unplayable,
-        std::string description)
+        std::string description, Rarity rarity)
         : def_id_(std::move(def_id)),
         name_(std::move(name)),
         type_(type),
@@ -22,7 +22,8 @@ namespace ccg {
         target_(target),
         exhaust_(exhaust),
         unplayable_(unplayable),
-        description_(std::move(description)) {
+        description_(std::move(description)),
+        rarity_(rarity) {
     }
 
     void Card::AddEffect(std::unique_ptr<CardEffect> effect) {
@@ -63,26 +64,26 @@ namespace ccg {
         case CardType::kAttack:
             new_card = std::make_unique<AttackCard>(
                 def_id_, name_, type_, cost_,
-                target_, exhaust_, unplayable_, description_);
+                target_, exhaust_, unplayable_, description_, rarity_);
             break;
 
         case CardType::kSkill:
             new_card = std::make_unique<SkillCard>(
                 def_id_, name_, type_, cost_,
-                target_, exhaust_, unplayable_, description_);
+                target_, exhaust_, unplayable_, description_, rarity_);
             break;
 
         case CardType::kPower:
             new_card = std::make_unique<PowerCard>(
                 def_id_, name_, type_, cost_,
-                target_, exhaust_, unplayable_, description_);
+                target_, exhaust_, unplayable_, description_, rarity_);
             break;
 
         case CardType::kStatus:
         case CardType::kCurse:
             new_card = std::make_unique<Card>(
                 def_id_, name_, type_, cost_,
-                target_, exhaust_, unplayable_, description_);
+                target_, exhaust_, unplayable_, description_, rarity_);
             break;
         }
 

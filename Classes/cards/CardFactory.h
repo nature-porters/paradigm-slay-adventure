@@ -46,6 +46,7 @@ struct CardDef {
   CardType type = CardType::kAttack;
   TargetType target = TargetType::kNone;
   int cost = 1;
+  Rarity rarity = Rarity::kCommon;  // 稀有度：定价/加权/战斗抽牌
   bool exhaust = false;
   bool unplayable = false;
   std::vector<EffectDef> effects;

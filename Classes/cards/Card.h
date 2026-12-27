@@ -27,7 +27,7 @@ class Card {
  public:
   Card(std::string def_id, std::string name, CardType type, int cost,
        TargetType target, bool exhaust, bool unplayable,
-       std::string description);
+       std::string description, Rarity rarity = Rarity::kCommon);
   virtual ~Card() = default;
 
   const std::string& def_id() const { return def_id_; }
@@ -41,6 +41,9 @@ class Card {
   bool unplayable() const { return unplayable_; }
 
   const std::string& description() const { return description_; }
+
+  // 稀有度：战斗抽牌 / 商店定价 / 奖励加权都会用到。
+  Rarity rarity() const { return rarity_; }
 
   // 加一个效果。只在 CardFactory 构造卡牌时调用。
   void AddEffect(std::unique_ptr<CardEffect> effect);
@@ -67,6 +70,7 @@ class Card {
   bool exhaust_;
   bool unplayable_;
   std::string description_;
+  Rarity rarity_ = Rarity::kCommon;
   std::vector<std::unique_ptr<CardEffect>> effects_;
 };
 

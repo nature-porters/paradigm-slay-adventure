@@ -27,6 +27,24 @@ void RewardManager::SetRelicPool(std::vector<RelicDefId> pool) {
   relic_pool_ = std::move(pool);
 }
 
+void RewardManager::SetCardRarity(std::map<CardDefId, Rarity> rarity) {
+  card_rarity_ = std::move(rarity);
+}
+
+void RewardManager::SetRelicRarity(std::map<RelicDefId, Rarity> rarity) {
+  relic_rarity_ = std::move(rarity);
+}
+
+Rarity RewardManager::CardRarity(const CardDefId& card) const {
+  auto it = card_rarity_.find(card);
+  return it == card_rarity_.end() ? Rarity::kCommon : it->second;
+}
+
+Rarity RewardManager::RelicRarity(const RelicDefId& relic) const {
+  auto it = relic_rarity_.find(relic);
+  return it == relic_rarity_.end() ? Rarity::kCommon : it->second;
+}
+
 std::vector<CardDefId> RewardManager::RollCardChoices(const RunState& run,
                                                       int count) {
   Rng rng(run.seed + run.floor);
@@ -38,18 +56,19 @@ std::vector<CardDefId> RewardManager::RollCardChoices(const RunState& run,
       pool.push_back(card);
     }
   }
-  rng.Shuffle(pool);  // 洗牌后取前 count 个，天然不重复
 
   if (count < 0) count = 0;
-  if (count > static_cast<int>(pool.size())) count = static_cast<int>(pool.size());
-  return std::vector<CardDefId>(pool.begin(), pool.begin() + count);
+  // 按稀有度加权抽取（稀有度越高权重越低，越少见）。
+  return rng.WeightedDraw(pool, [this](const CardDefId& id) {
+    return CardWeightByRarity(CardRarity(id));
+  }, count);
 }
 
 std::vector<RelicDefId> RewardManager::RollRelicChoices(const RunState& run,
                                                         int count) {
   Rng rng(run.seed + run.floor);
 
-  // 先排除已经拥有的遗物，再洗牌抽取。
+  // 先排除已经拥有的遗物，再按稀有度加权抽取。
   std::vector<RelicDefId> available;
   for (const auto& relic : relic_pool_) {
     if (std::find(run.relics.begin(), run.relics.end(), relic) ==
@@ -57,13 +76,11 @@ std::vector<RelicDefId> RewardManager::RollRelicChoices(const RunState& run,
       available.push_back(relic);
     }
   }
-  rng.Shuffle(available);
 
   if (count < 0) count = 0;
-  if (count > static_cast<int>(available.size())) {
-    count = static_cast<int>(available.size());
-  }
-  return std::vector<RelicDefId>(available.begin(), available.begin() + count);
+  return rng.WeightedDraw(available, [this](const RelicDefId& id) {
+    return RelicWeightByRarity(RelicRarity(id));
+  }, count);
 }
 
 bool RewardManager::ApplyCardChoice(RunState* run, const CardDefId& card) {

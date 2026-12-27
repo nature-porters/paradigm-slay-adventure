@@ -88,7 +88,8 @@ namespace ccg {
                 def.target,
                 def.exhaust,
                 def.unplayable,
-                def.text
+                def.text,
+                def.rarity
             );
             break;
 
@@ -101,7 +102,8 @@ namespace ccg {
                 def.target,
                 def.exhaust,
                 def.unplayable,
-                def.text
+                def.text,
+                def.rarity
             );
             break;
 
@@ -114,7 +116,8 @@ namespace ccg {
                 def.target,
                 def.exhaust,
                 def.unplayable,
-                def.text
+                def.text,
+                def.rarity
             );
             break;
 
@@ -130,7 +133,8 @@ namespace ccg {
                 def.target,
                 def.exhaust,
                 def.unplayable,
-                def.text
+                def.text,
+                def.rarity
             );
             break;
 

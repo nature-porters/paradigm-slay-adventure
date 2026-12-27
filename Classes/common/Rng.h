@@ -81,6 +81,37 @@ class Rng {
     }
   }
 
+  // 加权抽取 count 个不重复元素（不放回）。
+  // weight_fn(item) 返回该元素的权重（必须 > 0）。
+  // 返回顺序 = 抽取顺序：权重越高越可能排在最前。
+  // 用法：稀有度加权（普通权重高、稀有权重低），让稀有内容更少见。
+  template <typename T, typename WeightFn>
+  std::vector<T> WeightedDraw(std::vector<T> pool, WeightFn weight_fn,
+                              int count) {
+    std::vector<T> result;
+    while (!pool.empty() && static_cast<int>(result.size()) < count) {
+      int total = 0;
+      std::vector<int> weights(pool.size());
+      for (size_t i = 0; i < pool.size(); ++i) {
+        weights[i] = weight_fn(pool[i]);
+        total += weights[i];
+      }
+      const int roll = Range(0, total - 1);
+      int idx = 0;
+      int cum = 0;
+      for (size_t i = 0; i < pool.size(); ++i) {
+        cum += weights[i];
+        if (roll < cum) {
+          idx = static_cast<int>(i);
+          break;
+        }
+      }
+      result.push_back(pool[idx]);
+      pool.erase(pool.begin() + idx);
+    }
+    return result;
+  }
+
   // 下面两个用于快照/存档：把 (state, inc) 存下来，
   // 下次恢复后能继续产生同样的序列（用于回放和调试）。
   uint64_t state() const { return state_; }

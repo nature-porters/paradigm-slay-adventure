@@ -79,6 +79,39 @@ int main() {
     check(!shop.BuyRelic(&r, "thorn_ring"), "金币不足买遗物被拒");
   }
 
+  // 5. 稀有度定价 + 加权抽取。
+  {
+    ShopManager rshop;
+    rshop.SetCardPool({"c1", "c2", "u1", "r1"});
+    rshop.SetCardRarity({{"c1", Rarity::kCommon}, {"c2", Rarity::kCommon},
+                         {"u1", Rarity::kUncommon}, {"r1", Rarity::kRare}});
+    check(rshop.CardPrice("c1") == kShopCardPriceCommon, "普通卡价 30");
+    check(rshop.CardPrice("u1") == kShopCardPriceUncommon, "罕见卡价 45");
+    check(rshop.CardPrice("r1") == kShopCardPriceRare, "稀有卡价 60");
+
+    RunState r = run;
+    r.gold = kShopCardPriceRare;  // 60
+    check(rshop.BuyCard(&r, "r1"), "够钱买稀有卡");
+    check(r.gold == 0, "稀有卡扣 60");
+    r.gold = kShopCardPriceCommon;  // 30
+    check(!rshop.BuyCard(&r, "r1"), "金币不足买稀有卡被拒");
+
+    // 加权：普通卡比稀有卡更常出现在商品里。
+    int common_count = 0;
+    int rare_count = 0;
+    for (int seed = 1; seed <= 200; ++seed) {
+      RunState rr;
+      rr.seed = seed;
+      rr.floor = 1;
+      const auto s = rshop.RollStock(rr);
+      for (const auto& id : s.cards) {
+        if (id == "r1") ++rare_count;
+        else ++common_count;
+      }
+    }
+    check(common_count > rare_count, "普通卡出现次数多于稀有卡");
+  }
+
   std::printf("\n结果: %d 项失败\n", failed);
   return failed == 0 ? 0 : 1;
 }

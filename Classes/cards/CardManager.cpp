@@ -79,6 +79,9 @@ namespace ccg {
             def.exhaust = item.value("exhaust", false);
             def.unplayable = item.value("unplayable", false);
 
+            // rarity 是可选字段，缺省 common
+            def.rarity = ParseRarity(item.value("rarity", "common"));
+
             // 检查基本信息
             if (def.id.empty() || def.name.empty() || def.cost < 0) {
                 if (error != nullptr) {

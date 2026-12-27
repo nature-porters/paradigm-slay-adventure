@@ -34,6 +34,8 @@ struct RelicDef {
   std::string name;  // "荆棘之环"
   std::string text;  // 展示描述
 
+  Rarity rarity = Rarity::kCommon;  // 稀有度：商店定价/奖励加权用
+
   RelicTrigger trigger = RelicTrigger::kBattleStart;
 
   // 0 表示每次都触发；N 表示每累计 N 次触发一次（例如每 3 张牌）。

@@ -60,6 +60,46 @@ bool LoadRelicIds(const std::string& path, std::vector<RelicDefId>* out) {
   return true;
 }
 
+// 从 cards.json / relics.json 读稀有度表（商店定价 + 奖励加权用）。
+// 读不到某个文件就跳过，稀有度缺省 common。
+void LoadRarityMaps(std::map<CardDefId, Rarity>* card_rarity,
+                    std::map<RelicDefId, Rarity>* relic_rarity) {
+  {
+    std::ifstream in("Resources/data/cards.json");
+    if (in.is_open()) {
+      nlohmann::json j;
+      try {
+        in >> j;
+      } catch (const std::exception&) {
+        return;
+      }
+      if (j.is_array()) {
+        for (const auto& item : j) {
+          (*card_rarity)[item.value("id", "")] =
+              ParseRarity(item.value("rarity", "common"));
+        }
+      }
+    }
+  }
+  {
+    std::ifstream in("Resources/data/relics.json");
+    if (in.is_open()) {
+      nlohmann::json j;
+      try {
+        in >> j;
+      } catch (const std::exception&) {
+        return;
+      }
+      if (j.is_array()) {
+        for (const auto& item : j) {
+          (*relic_rarity)[item.value("id", "")] =
+              ParseRarity(item.value("rarity", "common"));
+        }
+      }
+    }
+  }
+}
+
 // 卡牌的直接伤害合计（amount × times），用于保证每关初始手牌堆
 // 的总伤害足够打败本轮敌人。
 int CardDamagePotential(const CardDefId& id) {
@@ -159,6 +199,15 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   // 商店与奖励共用同一套卡池/遗物池。
   shop_.SetCardPool(def->card_pool);
   shop_.SetRelicPool(all_relics);
+
+  // 稀有度表：商店定价 + 奖励加权抽取。
+  std::map<CardDefId, Rarity> card_rarity;
+  std::map<RelicDefId, Rarity> relic_rarity;
+  LoadRarityMaps(&card_rarity, &relic_rarity);
+  rewards_.SetCardRarity(card_rarity);
+  rewards_.SetRelicRarity(relic_rarity);
+  shop_.SetCardRarity(card_rarity);
+  shop_.SetRelicRarity(relic_rarity);
 
   return true;
 }
@@ -527,6 +576,14 @@ bool RunManager::Load(const std::string& path) {
   // 读档也要加载事件定义，否则“继续游戏”后事件节点没有内容。
   std::string events_err;
   events_.LoadFromJson(kEventsPath, &events_err);
+  // 读档恢复稀有度表。
+  std::map<CardDefId, Rarity> card_rarity;
+  std::map<RelicDefId, Rarity> relic_rarity;
+  LoadRarityMaps(&card_rarity, &relic_rarity);
+  rewards_.SetCardRarity(card_rarity);
+  rewards_.SetRelicRarity(relic_rarity);
+  shop_.SetCardRarity(card_rarity);
+  shop_.SetRelicRarity(relic_rarity);
 
   // 重新加载地图并恢复 visited 标记。随机地图用 seed 重建。
   if (run_.map_id == "random") {

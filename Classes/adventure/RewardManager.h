@@ -18,6 +18,7 @@
 // =============================================================================
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -35,11 +36,15 @@ class RewardManager {
   void SetCardPool(std::vector<CardDefId> pool);
   void SetRelicPool(std::vector<RelicDefId> pool);
 
-  // 抽 count 张候选牌（一般 3 张），不重复。
+  // 设置稀有度表。RunManager 开局时调用，加权抽取用。
+  void SetCardRarity(std::map<CardDefId, Rarity> rarity);
+  void SetRelicRarity(std::map<RelicDefId, Rarity> rarity);
+
+  // 按稀有度加权抽 count 张候选牌（一般 3 张），不重复。
   // 池子不够时返回全部，不报错。
   std::vector<CardDefId> RollCardChoices(const RunState& run, int count);
 
-  // 抽 count 件候选遗物，自动排除已经拥有的。
+  // 按稀有度加权抽 count 件候选遗物，自动排除已经拥有的。
   std::vector<RelicDefId> RollRelicChoices(const RunState& run, int count);
 
   // 玩家选中后写回：
@@ -53,8 +58,13 @@ class RewardManager {
   bool RemoveCard(RunState* run, const CardDefId& card);
 
  private:
+  Rarity CardRarity(const CardDefId& card) const;
+  Rarity RelicRarity(const RelicDefId& relic) const;
+
   std::vector<CardDefId> card_pool_;
   std::vector<RelicDefId> relic_pool_;
+  std::map<CardDefId, Rarity> card_rarity_;
+  std::map<RelicDefId, Rarity> relic_rarity_;
 };
 
 }  // namespace ccg

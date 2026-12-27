@@ -16,6 +16,7 @@
 // =============================================================================
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -25,10 +26,12 @@ namespace ccg {
 
 struct RunState;  // 前向声明，避免和 RunManager.h 循环 include
 
-// 一次商店刷新出的商品：三张卡 + 一件遗物。
+// 一次商店刷新出的商品：三张卡 + 一件遗物，每件带各自售价。
 struct ShopStock {
   std::vector<CardDefId> cards;  // 最多 kShopCardCount 张
+  std::vector<int> card_prices;  // 与 cards 一一对应的售价
   RelicDefId relic;              // 空串表示遗物已全部拥有
+  int relic_price = 0;           // 遗物售价（relic 为空时为 0）
 };
 
 class ShopManager {
@@ -39,20 +42,30 @@ class ShopManager {
   void SetCardPool(std::vector<CardDefId> pool);
   void SetRelicPool(std::vector<RelicDefId> pool);
 
-  // 刷新商品：卡牌从卡池抽 kShopCardCount 张（不重复），
-  // 遗物从遗物池抽 kShopRelicCount 件（排除已拥有）。池子不够时返回全部。
+  // 设置稀有度表。RunManager 开局时调用，定价/加权抽取用。
+  void SetCardRarity(std::map<CardDefId, Rarity> rarity);
+  void SetRelicRarity(std::map<RelicDefId, Rarity> rarity);
+
+  // 刷新商品：卡牌按稀有度加权抽 kShopCardCount 张（不重复），
+  // 遗物排除已拥有后按稀有度加权抽 1 件。池子不够时返回全部。
   ShopStock RollStock(const RunState& run) const;
 
-  int CardPrice() const { return kShopCardPrice; }
-  int RelicPrice() const { return kShopRelicPrice; }
+  // 按稀有度查单件售价（UI 显示 + 购买扣费都用它）。
+  int CardPrice(const CardDefId& card) const;
+  int RelicPrice(const RelicDefId& relic) const;
 
   // 购买：金币足够才扣钱并写回。失败返回 false（金币不足 / 空 id / 已拥有）。
   bool BuyCard(RunState* run, const CardDefId& card);
   bool BuyRelic(RunState* run, const RelicDefId& relic);
 
  private:
+  Rarity CardRarity(const CardDefId& card) const;
+  Rarity RelicRarity(const RelicDefId& relic) const;
+
   std::vector<CardDefId> card_pool_;
   std::vector<RelicDefId> relic_pool_;
+  std::map<CardDefId, Rarity> card_rarity_;
+  std::map<RelicDefId, Rarity> relic_rarity_;
 };
 
 }  // namespace ccg

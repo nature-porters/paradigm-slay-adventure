@@ -179,8 +179,10 @@ void ShopScene::Refresh() {
 
   std::vector<ShopCardEntry> cards;
   cards.reserve(stock_.cards.size());
-  for (const auto& id : stock_.cards) {
-    cards.push_back({id, kShopCardPrice});
+  for (int i = 0; i < static_cast<int>(stock_.cards.size()); ++i) {
+    const int price = (i < static_cast<int>(stock_.card_prices.size()))
+                          ? stock_.card_prices[i] : kShopCardPrice;
+    cards.push_back({stock_.cards[i], price});
   }
 
   ShopRelicEntry relic;
@@ -190,7 +192,7 @@ void ShopScene::Refresh() {
     relic.id = stock_.relic;
     relic.name = (def != nullptr) ? def->name : stock_.relic;
     relic.text = (def != nullptr) ? def->text : "";
-    relic.price = kShopRelicPrice;
+    relic.price = stock_.relic_price;
     relic_ptr = &relic;
   }
 
