@@ -31,6 +31,7 @@ namespace ccg {
         void FlipCard(HeroCard* card, bool show_back);
 
         std::vector<std::unique_ptr<HeroCard>> cards_;
+        bool random_map_ = false;  // 随机地图开关（默认固定地图）
     };
 
 } // namespace ccg

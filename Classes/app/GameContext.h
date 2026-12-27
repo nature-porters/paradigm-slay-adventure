@@ -20,10 +20,12 @@ namespace ccg {
         bool Initialize(std::string* error);
 
         // 开始一局新的单机冒险
+        // random_map = true 时使用随机生成的地图。
         bool StartNewRun(
             const CharacterId& character,
             uint64_t seed,
-            std::string* error
+            std::string* error,
+            bool random_map = false
         );
 
         // 开始当前地图节点的战斗

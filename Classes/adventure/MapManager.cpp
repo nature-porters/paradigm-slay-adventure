@@ -45,14 +45,6 @@ NodeType ParseNodeType(const std::string& s) {
   return NodeType::kBattle;  // 默认，也覆盖 "battle"
 }
 
-// 战斗节点随机挑一个遭遇。encounters.json 里的 id。
-const char* kBattleEncounters[] = {
-    "encounter_slime", "encounter_cultist", "encounter_slimes"};
-
-// 事件节点随机挑一个事件。events.json 里的 id。
-const char* kEvents[] = {
-    "miner", "bonfire", "wandering_merchant", "mysterious_altar", "blacksmith"};
-
 }  // namespace
 
 // -----------------------------------------------------------------------------
@@ -195,15 +187,17 @@ void MapManager::Generate(uint64_t seed) {
     }
   }
 
-  // 5. 分配节点类型与遭遇。
+  // 5. 分配节点类型。
   //    规则（参考 StS）：首行=战斗，末行=Boss，Boss 前一行=休息；
   //    中间行加权随机，战斗为主，混入精英/休息/宝箱/事件。
+  //    遭遇/事件留空（""）：进入节点时由 RunManager 按难度从 JSON 池随机抽，
+  //    这样生成地图能自动吃到最新的敌人/事件配置。
   for (int r = 0; r < kMapRows; ++r) {
     for (int c = 0; c < count[r]; ++c) {
       MapNode& node = nodes_[at(r, c)];
       if (r == 0) {
         node.type = NodeType::kBattle;
-        node.encounter = "encounter_slime";
+        node.encounter = "";
       } else if (r == kMapRows - 1) {
         node.type = NodeType::kBoss;
         node.encounter = "encounter_slime_boss";
@@ -220,18 +214,10 @@ void MapManager::Generate(uint64_t seed) {
         else t = NodeType::kEvent;
 
         node.type = t;
-        if (t == NodeType::kBattle) {
-          node.encounter =
-              kBattleEncounters[rng.Range(0, 2)];
-        } else if (t == NodeType::kElite) {
-          node.encounter = "encounter_nob";
-        } else if (t == NodeType::kEvent) {
-          node.event =
-              kEvents[rng.Range(0, static_cast<int>(
-                                       sizeof(kEvents) / sizeof(kEvents[0])) -
-                                       1)];
+        if (t == NodeType::kEvent) {
+          node.event = "";      // 进入时随机抽事件
         } else {
-          node.encounter = "";
+          node.encounter = "";  // 战斗/精英进入时随机抽遭遇
         }
       }
     }

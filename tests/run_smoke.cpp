@@ -156,6 +156,34 @@ int main() {
           "首领战斗：起手 5 + 手牌堆 50");
   }
 
+  // 7. 随机地图模式
+  {
+    RunManager r(db);
+    check(r.StartNewRun("ironwall", 999, &err, true), "随机地图开新局");
+    check(r.run().map_id == "random", "map_id 是 random");
+    check(r.map().rows() == 7, "随机地图 7 行");
+
+    // 同 seed 同地图（确定性）。
+    RunManager r2(db);
+    r2.StartNewRun("ironwall", 999, &err, true);
+    bool same_map = r.map().nodes().size() == r2.map().nodes().size();
+    for (size_t i = 0; same_map && i < r.map().nodes().size(); ++i) {
+      const MapNode& a = r.map().nodes()[i];
+      const MapNode& b = r2.map().nodes()[i];
+      if (a.id != b.id || a.row != b.row || a.type != b.type ||
+          a.next != b.next) same_map = false;
+    }
+    check(same_map, "同 seed 随机地图一致");
+
+    // 随机地图存档读档（map_id=random 用 seed 重建）。
+    r.EnterNode(r.ReachableNodes().front(), &err);
+    check(r.Save("run_save_test.json"), "随机地图存档");
+    RunManager r3(db);
+    check(r3.Load("run_save_test.json"), "随机地图读档");
+    check(r3.run().map_id == "random" && r3.map().rows() == 7,
+          "读档重建随机地图");
+  }
+
   std::printf("\n结果: %d 项失败\n", failed);
   return failed == 0 ? 0 : 1;
 }

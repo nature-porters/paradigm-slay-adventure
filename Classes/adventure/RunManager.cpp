@@ -101,7 +101,7 @@ RunManager::RunManager(const CharacterDatabase& characters)
     : characters_(characters) {}
 
 bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
-                             std::string* error) {
+                             std::string* error, bool random_map) {
   auto fail = [&](const std::string& msg) {
     if (error != nullptr) *error = msg;
     return false;
@@ -112,10 +112,14 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
     return fail("未知角色: " + character);
   }
 
-  // 1. 地图：优先 chapter1.json，读不到就按 seed 生成兜底。
-  std::string map_err;
-  if (!map_.LoadFromJson(kMapPath, &map_err)) {
+  // 1. 地图：随机地图模式按 seed 生成；否则优先读 chapter1.json，读不到再兜底。
+  if (random_map) {
     map_.Generate(seed);
+  } else {
+    std::string map_err;
+    if (!map_.LoadFromJson(kMapPath, &map_err)) {
+      map_.Generate(seed);
+    }
   }
 
   // 2. 内容注册表（敌人 + 遭遇）+ 遗物池（奖励抽取用）。
@@ -138,7 +142,7 @@ bool RunManager::StartNewRun(const CharacterId& character, uint64_t seed,
   run_.gold = kStartingGold;
   run_.deck = def->starting_deck;
   run_.relics = def->starting_relics;
-  run_.map_id = kChapterId;
+  run_.map_id = random_map ? "random" : kChapterId;
   run_.current_node = map_.start_node();
   run_.floor = 0;
   run_.finished = false;
@@ -524,10 +528,14 @@ bool RunManager::Load(const std::string& path) {
   std::string events_err;
   events_.LoadFromJson(kEventsPath, &events_err);
 
-  // 重新加载地图并恢复 visited 标记。
-  std::string map_err;
-  if (!map_.LoadFromJson(kMapPath, &map_err)) {
+  // 重新加载地图并恢复 visited 标记。随机地图用 seed 重建。
+  if (run_.map_id == "random") {
     map_.Generate(run_.seed);
+  } else {
+    std::string map_err;
+    if (!map_.LoadFromJson(kMapPath, &map_err)) {
+      map_.Generate(run_.seed);
+    }
   }
   for (int id : run_.visited) {
     map_.MarkVisited(id);

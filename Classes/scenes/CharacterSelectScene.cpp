@@ -149,6 +149,33 @@ bool CharacterSelectScene::init() {
         menu->addChild(selectItem);
     }
 
+    // 随机地图开关：默认固定 chapter1.json，点一下切到随机生成地图。
+    {
+        auto* fixedMapLabel =
+            ui_theme::CreateLabel("地图：固定", ui_theme::kFont, 22);
+        fixedMapLabel->setColor(cocos2d::Color3B(200, 200, 210));
+        auto* randomMapLabel =
+            ui_theme::CreateLabel("地图：随机", ui_theme::kFont, 22);
+        randomMapLabel->setColor(cocos2d::Color3B(230, 180, 80));
+
+        // MenuItemToggle 需要 MenuItem*，先把 Label 包成 MenuItemLabel。
+        auto* fixedMapItem = cocos2d::MenuItemLabel::create(
+            fixedMapLabel, [](cocos2d::Ref*) {});
+        auto* randomMapItem = cocos2d::MenuItemLabel::create(
+            randomMapLabel, [](cocos2d::Ref*) {});
+
+        auto* mapToggle = cocos2d::MenuItemToggle::createWithCallback(
+            [this](cocos2d::Ref* sender) {
+                auto* toggle =
+                    static_cast<cocos2d::MenuItemToggle*>(sender);
+                random_map_ = (toggle->getSelectedIndex() == 1);
+            },
+            fixedMapItem, randomMapItem, nullptr);
+        mapToggle->setPosition(
+            cocos2d::Vec2(centerX, origin.y + 140.0f));
+        menu->addChild(mapToggle);
+    }
+
     // 鼠标移动：进入卡面区域时翻到卡背，移出时翻回正面。
     auto* mouseListener = cocos2d::EventListenerMouse::create();
     mouseListener->onMouseMove = [this](cocos2d::Event* event) {
@@ -253,7 +280,7 @@ void CharacterSelectScene::OnCharacterPicked(const CharacterId& id) {
 
     auto& context = GameContext::Get();
 
-    if (!context.StartNewRun(id, seed, &error)) {
+    if (!context.StartNewRun(id, seed, &error, random_map_)) {
         cocos2d::MessageBox(error.c_str(), "Start New Run Failed");
         return;
     }

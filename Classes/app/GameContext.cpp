@@ -91,14 +91,15 @@ namespace ccg {
     bool GameContext::StartNewRun(
         const CharacterId& character,
         uint64_t seed,
-        std::string* error)
+        std::string* error,
+        bool random_map)
     {
         if (!Initialize(error)) {
             return false;
         }
 
         return run_manager_.StartNewRun(
-            character, seed, error
+            character, seed, error, random_map
         );
     }
 

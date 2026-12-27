@@ -57,8 +57,9 @@ class RunManager {
   explicit RunManager(const CharacterDatabase& characters);
 
   // 开新局：按角色初始牌组/遗物/血量初始化，落在地图起点。
+  // random_map = true 时用 seed 生成随机地图（而非读 chapter1.json）。
   bool StartNewRun(const CharacterId& character, uint64_t seed,
-                   std::string* error);
+                   std::string* error, bool random_map = false);
 
   // 当前节点能去的下一批节点。空表示已到终点。
   std::vector<int> ReachableNodes() const;
