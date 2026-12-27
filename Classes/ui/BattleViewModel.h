@@ -33,6 +33,7 @@ struct PlayerViewData {
   int exhaust_count = 0;
   bool alive = true;
   bool is_active = false;  // 现在是不是他的回合
+  std::vector<RelicSnapshot> relics;
   std::vector<CardSnapshot> hand;
   std::vector<CardSnapshot> draw_pile;
   std::vector<CardSnapshot> discard_pile;

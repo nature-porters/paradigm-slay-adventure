@@ -15,6 +15,8 @@
 
 #include "ui/BattleHud.h"
 
+#include "ui/RelicBar.h"
+
 #include "ui/CoopBattleView.h"
 
 #include "app/GameContext.h"
@@ -186,6 +188,17 @@ void BattleScene::BuildLayout() {
   hud_ = BattleHud::Create();
   hud_->setPosition(cocos2d::Vec2(40.0f, visible.height - 40.0f));
   addChild(hud_, 10);
+
+  // 已装备遗物：放在 HUD 下方，单机和联机都能看到自己的遗物。
+  auto* relic_label = MakeLabel("遗物", kSmallSize, kAccentColor);
+  relic_label->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+  relic_label->setPosition(cocos2d::Vec2(40.0f, visible.height - 150.0f));
+  addChild(relic_label, 10);
+  relic_bar_ = RelicBar::Create(0.80f);
+  if (relic_bar_ != nullptr) {
+    relic_bar_->setPosition(cocos2d::Vec2(82.0f, visible.height - 150.0f));
+    addChild(relic_bar_, 10);
+  }
 
   // D: Use the dedicated dual-player HUD in co-op.
   if (is_coop) {
@@ -407,6 +420,15 @@ void BattleScene::Refresh() {
 
   if (end_turn_item_ != nullptr) {
     end_turn_item_->setEnabled(driver_->CanAct());
+  }
+
+  if (relic_bar_ != nullptr) {
+    for (const auto& player : data.players) {
+      if (player.player_id == local_player_) {
+        relic_bar_->SetRelics(player.relics);
+        break;
+      }
+    }
   }
 }
 
