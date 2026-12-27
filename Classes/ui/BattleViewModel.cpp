@@ -31,6 +31,7 @@ BattleViewData BuildBattleView(const GameState& state) {
     data.exhaust_count = player.exhaust_count;
     data.alive = player.alive;
     data.is_active = (state.active_player == player.player_id);
+    data.relics = player.relics;
     data.hand = player.hand;
     data.draw_pile = player.draw_pile;
     data.discard_pile = player.discard_pile;

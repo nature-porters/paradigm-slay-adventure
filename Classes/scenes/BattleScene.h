@@ -29,6 +29,7 @@ class BattleHud;
 class CharacterView;
 class Card;
 class CoopBattleView;
+class RelicBar;
 
 class BattleScene : public cocos2d::Layer, public IBattleObserver {
  public:
@@ -81,6 +82,7 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
 
   BattleHud* hud_ = nullptr;
   CharacterView* character_ = nullptr;
+  RelicBar* relic_bar_ = nullptr;
 
   // D: Co-op battle presentation.
   CoopBattleView* coop_view_ = nullptr;
