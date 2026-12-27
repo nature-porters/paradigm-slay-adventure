@@ -127,8 +127,8 @@
   "id": "ironwall", "name": "铁壁",
   "mechanic_text": "护盾在回合开始时不消失，可以跨回合累积。",
   "max_hp": 80, "max_energy": 3, "retain_block": true,
-  "starting_deck": ["strike","strike","strike","strike","strike","strike",
-                    "defend","quick_draw","bandage","adrenaline"],
+  "starting_deck": ["strike","strike","strike","strike","strike",
+                    "defend","defend","quick_draw","bandage","adrenaline"],
   "starting_relics": ["iron_heart"],
   "card_pool": ["heavy_blow","iron_wall","brace","iron_slam","twin_strike"]
 }

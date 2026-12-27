@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/battle/LocalBattleDriver.cpp
 // 模块：battle（单机驱动）
 // 所有者：A
@@ -16,6 +16,7 @@ void LocalBattleDriver::Start(const BattleConfig& config, CardManager* cards,
                               IRelicService* relics, IBattleObserver* observer,
                               int local_player) {
   local_player_ = local_player;
+  last_error_.clear();
   battle_.StartBattle(config, cards, relics, observer);
 }
 
@@ -33,10 +34,13 @@ void LocalBattleDriver::SubmitPlayCard(int card_instance_id,
   request.target_player_id = target_player_id;
   // 单机没有网络延迟，直接用当前版本号，一定不会过期。
   request.expected_seq = battle_.state().seq;
-  battle_.PlayCard(request);
+  const PlayCardResult result = battle_.PlayCard(request);
+  last_error_ = result.ok ? "" : result.message;
 }
 
-void LocalBattleDriver::SubmitEndTurn() { battle_.EndTurn(local_player_); }
+void LocalBattleDriver::SubmitEndTurn() {
+  last_error_ = battle_.EndTurn(local_player_) ? "" : "当前不能结束回合";
+}
 
 const GameState& LocalBattleDriver::state() const { return battle_.state(); }
 

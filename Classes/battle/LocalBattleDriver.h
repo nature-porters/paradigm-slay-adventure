@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 文件：Classes/battle/LocalBattleDriver.h
 // 模块：battle（单机驱动）
 // 所有者：A
@@ -13,6 +13,8 @@
 // 两者都实现 IBattleDriver，BattleScene 只认接口。
 // =============================================================================
 #pragma once
+
+#include <string>
 
 #include "battle/BattleManager.h"
 #include "common/Interfaces.h"
@@ -40,9 +42,16 @@ class LocalBattleDriver : public IBattleDriver {
   const GameState& state() const override;
   bool CanAct() const override;
 
+  // 最近一次 SubmitPlayCard/SubmitEndTurn 的拒绝原因；成功时为空。
+  const std::string& last_error() const { return last_error_; }
+
+  // 当前战斗的完整事件日志（供战斗界面的日志面板读取）。
+  const BattleLog& log() const { return battle_.log(); }
+
  private:
   BattleManager battle_;
   int local_player_ = 0;
+  std::string last_error_;
 };
 
 }  // namespace ccg

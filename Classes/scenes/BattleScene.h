@@ -54,6 +54,7 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void OnDiscardPileClicked();
   void ShowPileOverlay(bool draw_pile);
   void ClosePileOverlay();
+  void ShowLogOverlay();
 
   // 战斗结束回调，D 的 SceneManager 或 C 的 RewardScene 可以接。
   void SetOnBattleEnd(std::function<void(BattleResult)> callback);
@@ -71,6 +72,7 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   void RebuildHand(const BattleViewData& data);
   void RebuildEnemies(const BattleViewData& data);
   void AppendLog(const std::string& text);
+  void ShowActionError();
   void SpawnFloatingText(const std::string& text,
                          const cocos2d::Vec2& position,
                          const cocos2d::Color3B& color);
@@ -102,6 +104,8 @@ class BattleScene : public cocos2d::Layer, public IBattleObserver {
   int selected_card_ = kNoCard;
   uint32_t last_seq_ = 0;
   bool battle_end_handled_ = false;
+  std::string last_action_error_;
+  std::vector<std::string> log_lines_;
   std::function<void(BattleResult)> on_battle_end_;
   std::function<void()> on_back_;
 };
